@@ -1,4 +1,4 @@
-import {
+﻿import {
   ArrowUpOutlined,
   AudioOutlined,
   DatabaseOutlined,
@@ -536,7 +536,7 @@ export default function ChatPage() {
         border: '1px solid #e5e7eb',
         borderRadius: 18,
         boxShadow: '0 10px 32px rgba(15, 23, 42, 0.07)',
-        padding: '16px 18px 0',
+        padding: '12px 16px 0',
       }}
     >
       <Input.TextArea
@@ -544,7 +544,7 @@ export default function ChatPage() {
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder={t('pages.chat.heroPlaceholder')}
-        autoSize={{ minRows: 3, maxRows: 8 }}
+        autoSize={{ minRows: 2, maxRows: 6 }}
         style={{ padding: 0, fontSize: 15, resize: 'none' }}
         onPressEnter={(event) => {
           if (!event.shiftKey) {
@@ -553,7 +553,7 @@ export default function ChatPage() {
           }
         }}
       />
-      <Space size={8} style={{ margin: '10px 0 14px' }} wrap>
+      <Space size={8} style={{ margin: '6px 0 8px' }} wrap>
         {[
           {
             key: 'attach',
@@ -582,7 +582,7 @@ export default function ChatPage() {
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          padding: '10px 0',
+          padding: '6px 0',
         }}
       >
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -602,7 +602,7 @@ export default function ChatPage() {
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          padding: '12px 0',
+          padding: '8px 0',
         }}
       >
         <Button
@@ -645,196 +645,222 @@ export default function ChatPage() {
   );
 
   return (
-    <div style={{ padding: '36px 24px 48px' }}>
-      <div style={{ maxWidth: 900, margin: '0 auto' }}>
-        {!hasConversation ? (
-          <div style={{ textAlign: 'center', marginBottom: 26 }}>
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                margin: '0 auto 16px',
-                borderRadius: 14,
-                border: '1px solid #dbeafe',
-                background: '#f5f9ff',
-                color: PRIMARY,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 24,
-              }}
-            >
-              <RobotOutlined />
-            </div>
-            <Typography.Title
-              level={1}
-              style={{ margin: 0, fontSize: 34, letterSpacing: '-0.5px' }}
-            >
-              {t('pages.chat.heroTitle')}
-            </Typography.Title>
-            <Typography.Paragraph
-              type="secondary"
-              style={{ margin: '10px 0 0', fontSize: 15 }}
-            >
-              {t('pages.chat.heroSubtitle')}
-            </Typography.Paragraph>
-          </div>
-        ) : (
-          <div style={{ marginBottom: 14 }}>
-            <Space size={8}>
-              <RobotOutlined style={{ color: PRIMARY }} />
-              <Typography.Text strong>
-                {t('pages.chat.heroTitle')}
-              </Typography.Text>
-              <Button type="link" size="small" onClick={newChat}>
-                {t('pages.chat.newChat')}
-              </Button>
-            </Space>
-          </div>
-        )}
-
-        {error ? (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 14 }}
-            title={t('pages.chat.errorTitle')}
-            description={error}
-          />
-        ) : null}
-
-        {hasConversation ? (
-          <div style={{ marginBottom: 16 }}>
-            <ChatTimeline
-              rows={timeline}
-              preparingTool={preparingTool}
-              hasMore={hasMore}
-              loadingOlder={loadingOlder}
-              onLoadOlder={() => void loadOlder()}
-            />
-            {savedId ? (
-              <div style={{ textAlign: 'right', marginTop: 6 }}>
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => navigate(`/analysis/${savedId}`)}
-                >
-                  {t('pages.chat.savedAs', { id: savedId })}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {composer}
-
-        {!hasConversation ? (
-          <>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'center',
-                gap: 10,
-                marginTop: 18,
-              }}
-            >
-              {SUGGESTIONS.map((key) => (
-                <Button
-                  key={key}
-                  onClick={() => setDraft(t(key))}
-                  style={{
-                    borderRadius: 999,
-                    color: '#475569',
-                    borderColor: '#e5e7eb',
-                    background: '#fff',
-                  }}
-                >
-                  <Space size={6}>
-                    {t(key)}
-                    <ArrowUpOutlined rotate={45} style={{ fontSize: 11 }} />
-                  </Space>
-                </Button>
-              ))}
-            </div>
-
-            <div style={{ marginTop: 36 }}>
-              <Button
-                type="text"
-                onClick={toggleRecent}
-                style={{ paddingInline: 0, color: '#334155' }}
+    <div
+      style={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        padding: '24px 24px 12px',
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 900,
+          margin: '0 auto',
+          flex: '1 1 auto',
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div
+          style={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflowY: 'auto',
+            paddingRight: 4,
+          }}
+        >
+          {!hasConversation ? (
+            <div style={{ textAlign: 'center', marginBottom: 26 }}>
+              <div
+                style={{
+                  width: 52,
+                  height: 52,
+                  margin: '0 auto 16px',
+                  borderRadius: 14,
+                  border: '1px solid #dbeafe',
+                  background: '#f5f9ff',
+                  color: PRIMARY,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 24,
+                }}
               >
-                <Space size={6}>
-                  <RightOutlined
-                    style={{
-                      fontSize: 10,
-                      transition: 'transform .2s',
-                      transform: recentOpen ? 'rotate(90deg)' : 'none',
-                    }}
-                  />
-                  {t('pages.chat.recent')}
-                </Space>
-              </Button>
-              {recentOpen ? (
-                <div style={{ marginTop: 8 }}>
-                  {recentLoading ? (
-                    <Spin size="small" />
-                  ) : recent.length ? (
-                    recent.map((item) => (
-                      <Button
-                        key={item.id}
-                        type="link"
-                        block
-                        style={{
-                          textAlign: 'left',
-                          color: '#475569',
-                          paddingInline: 0,
-                        }}
-                        onClick={() => navigate(`/analysis/${item.id}`)}
-                      >
-                        {item.question}
-                      </Button>
-                    ))
-                  ) : (
-                    <Typography.Text type="secondary">
-                      {t('pages.chat.recentEmpty')}
-                    </Typography.Text>
-                  )}
+                <RobotOutlined />
+              </div>
+              <Typography.Title
+                level={1}
+                style={{ margin: 0, fontSize: 34, letterSpacing: '-0.5px' }}
+              >
+                {t('pages.chat.heroTitle')}
+              </Typography.Title>
+              <Typography.Paragraph
+                type="secondary"
+                style={{ margin: '10px 0 0', fontSize: 15 }}
+              >
+                {t('pages.chat.heroSubtitle')}
+              </Typography.Paragraph>
+            </div>
+          ) : (
+            <div style={{ marginBottom: 14 }}>
+              <Space size={8}>
+                <RobotOutlined style={{ color: PRIMARY }} />
+                <Typography.Text strong>
+                  {t('pages.chat.heroTitle')}
+                </Typography.Text>
+                <Button type="link" size="small" onClick={newChat}>
+                  {t('pages.chat.newChat')}
+                </Button>
+              </Space>
+            </div>
+          )}
+
+          {error ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 14 }}
+              title={t('pages.chat.errorTitle')}
+              description={error}
+            />
+          ) : null}
+
+          {hasConversation ? (
+            <div style={{ marginBottom: 16 }}>
+              <ChatTimeline
+                rows={timeline}
+                preparingTool={preparingTool}
+                hasMore={hasMore}
+                loadingOlder={loadingOlder}
+                onLoadOlder={() => void loadOlder()}
+              />
+              {savedId ? (
+                <div style={{ textAlign: 'right', marginTop: 6 }}>
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => navigate(`/analysis/${savedId}`)}
+                  >
+                    {t('pages.chat.savedAs', { id: savedId })}
+                  </Button>
                 </div>
               ) : null}
             </div>
+          ) : null}
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 16,
-                marginTop: 34,
-                paddingTop: 14,
-                borderTop: '1px solid #f0f2f5',
-                color: '#8c8c8c',
-                fontSize: 12,
-              }}
-            >
-              <span>
-                {t('pages.chat.dataVersion', {
-                  version: datasetVersionId || '-',
-                })}
-              </span>
-              <span style={{ flex: 1, textAlign: 'center' }}>
-                {t('pages.chat.traceable')}
-              </span>
-              <Button
-                type="link"
-                size="small"
-                onClick={() => navigate('/model')}
-                style={{ paddingInline: 0 }}
+          {!hasConversation ? (
+            <>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  gap: 10,
+                  marginTop: 18,
+                }}
               >
-                {t('pages.chat.dataScope')}
-              </Button>
-            </div>
-          </>
-        ) : null}
+                {SUGGESTIONS.map((key) => (
+                  <Button
+                    key={key}
+                    onClick={() => setDraft(t(key))}
+                    style={{
+                      borderRadius: 999,
+                      color: '#475569',
+                      borderColor: '#e5e7eb',
+                      background: '#fff',
+                    }}
+                  >
+                    <Space size={6}>
+                      {t(key)}
+                      <ArrowUpOutlined rotate={45} style={{ fontSize: 11 }} />
+                    </Space>
+                  </Button>
+                ))}
+              </div>
+
+              <div style={{ marginTop: 36 }}>
+                <Button
+                  type="text"
+                  onClick={toggleRecent}
+                  style={{ paddingInline: 0, color: '#334155' }}
+                >
+                  <Space size={6}>
+                    <RightOutlined
+                      style={{
+                        fontSize: 10,
+                        transition: 'transform .2s',
+                        transform: recentOpen ? 'rotate(90deg)' : 'none',
+                      }}
+                    />
+                    {t('pages.chat.recent')}
+                  </Space>
+                </Button>
+                {recentOpen ? (
+                  <div style={{ marginTop: 8 }}>
+                    {recentLoading ? (
+                      <Spin size="small" />
+                    ) : recent.length ? (
+                      recent.map((item) => (
+                        <Button
+                          key={item.id}
+                          type="link"
+                          block
+                          style={{
+                            textAlign: 'left',
+                            color: '#475569',
+                            paddingInline: 0,
+                          }}
+                          onClick={() => navigate(`/analysis/${item.id}`)}
+                        >
+                          {item.question}
+                        </Button>
+                      ))
+                    ) : (
+                      <Typography.Text type="secondary">
+                        {t('pages.chat.recentEmpty')}
+                      </Typography.Text>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 16,
+                  marginTop: 34,
+                  paddingTop: 14,
+                  borderTop: '1px solid #f0f2f5',
+                  color: '#8c8c8c',
+                  fontSize: 12,
+                }}
+              >
+                <span>
+                  {t('pages.chat.dataVersion', {
+                    version: datasetVersionId || '-',
+                  })}
+                </span>
+                <span style={{ flex: 1, textAlign: 'center' }}>
+                  {t('pages.chat.traceable')}
+                </span>
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => navigate('/model')}
+                  style={{ paddingInline: 0 }}
+                >
+                  {t('pages.chat.dataScope')}
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </div>
+        <div style={{ flex: '0 0 auto', paddingTop: 12 }}>{composer}</div>
       </div>
 
       <Modal

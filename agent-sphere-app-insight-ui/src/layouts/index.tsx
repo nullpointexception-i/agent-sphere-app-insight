@@ -145,33 +145,56 @@ export default function InsightLayout() {
   }, [historyOpen, token]);
 
   return (
-    <Layout style={{ minHeight: '100vh', background: '#f5f7fa' }}>
+    <Layout
+      style={{
+        height: 'calc(100vh - 160px)',
+        minHeight: 480,
+        overflow: 'hidden',
+        background: '#f5f7fa',
+      }}
+    >
       <Layout.Sider
         width={SIDER_WIDTH}
         theme="light"
-        style={{ borderRight: '1px solid #f0f0f0' }}
+        style={{
+          height: '100%',
+          overflow: 'hidden',
+          borderRight: '1px solid #f0f0f0',
+        }}
       >
-        <div style={{ padding: '18px 16px 10px' }}>
-          <Typography.Text strong>{t('menu.brand')}</Typography.Text>
-          <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t('menu.brandSub')}
-            </Typography.Text>
+        <div
+          style={{
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ padding: '18px 16px 10px', flex: '0 0 auto' }}>
+            <Typography.Text strong>{t('menu.brand')}</Typography.Text>
+            <div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {t('menu.brandSub')}
+              </Typography.Text>
+            </div>
+          </div>
+          <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+            <Menu
+              mode="inline"
+              selectedKeys={[current.key]}
+              defaultOpenKeys={['more']}
+              items={menuItems}
+              style={{ borderInlineEnd: 0 }}
+              onClick={({ key }) => go(key)}
+            />
           </div>
         </div>
-        <Menu
-          mode="inline"
-          selectedKeys={[current.key]}
-          defaultOpenKeys={['more']}
-          items={menuItems}
-          style={{ borderInlineEnd: 0 }}
-          onClick={({ key }) => go(key)}
-        />
       </Layout.Sider>
 
-      <Layout>
+      <Layout style={{ height: '100%', overflow: 'hidden' }}>
         <Layout.Header
           style={{
+            flex: '0 0 56px',
             background: '#fff',
             borderBottom: '1px solid #f0f0f0',
             padding: '0 20px',
@@ -210,17 +233,27 @@ export default function InsightLayout() {
           </Dropdown>
         </Layout.Header>
 
-        <Layout.Content style={{ padding: 0 }}>
+        <Layout.Content
+          style={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflow: 'auto',
+            padding: 0,
+          }}
+        >
           <Outlet />
         </Layout.Content>
 
         <div
           style={{
-            margin: '0 24px 24px',
-            padding: '12px 16px',
+            flex: '0 0 auto',
+            margin: '0 24px 12px',
+            padding: '8px 14px',
             background: '#fff',
             border: '1px solid #f0f0f0',
             borderRadius: 8,
+            maxHeight: 64,
+            overflowY: 'auto',
           }}
         >
           <Typography.Text strong>{t('guide.title')}</Typography.Text>
