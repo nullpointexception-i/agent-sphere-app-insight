@@ -527,7 +527,13 @@ export default function ChatPage() {
         onChange={(event) => setDraft(event.target.value)}
         placeholder={t('pages.chat.heroPlaceholder')}
         autoSize={{ minRows: 1, maxRows: 4 }}
-        style={{ padding: 0, fontSize: 14, resize: 'none' }}
+        style={{
+          padding: 0,
+          fontSize: 14,
+          resize: 'none',
+          outline: 'none',
+          boxShadow: 'none',
+        }}
         onPressEnter={(event) => {
           if (!event.shiftKey) {
             event.preventDefault();
