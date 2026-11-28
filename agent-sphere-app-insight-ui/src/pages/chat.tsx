@@ -6,7 +6,7 @@
   RightOutlined,
   RobotOutlined,
 } from '@ant-design/icons';
-import { useIntl, useNavigate } from '@umijs/max';
+import { useIntl, useLocation, useNavigate } from '@umijs/max';
 import { Alert, Button, Input, Space, Spin, Tooltip, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { ChatTimeline } from '@/components/chat/ChatTimeline';
@@ -51,6 +51,7 @@ const COMPLETED = 'COMPLETED';
 export default function ChatPage() {
   const intl = useIntl();
   const navigate = useNavigate();
+  const location = useLocation();
   const shell = useShell();
   const token = shell.getToken();
   const user = shell.getUser();
@@ -61,7 +62,6 @@ export default function ChatPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedId, setSavedId] = useState<number | null>(null);
   const [preparingTool, setPreparingTool] = useState<{ name?: string } | null>(
     null,
   );
@@ -191,14 +191,13 @@ export default function ChatPage() {
     if (!answer || !question) return;
     savedRunsRef.current.add(runId);
     try {
-      const saved = await createAnalysis(token, {
+      await createAnalysis(token, {
         question,
         answer,
         sessionId: sid,
         runId,
         datasetVersionId: datasetVersionId || undefined,
       });
-      setSavedId(saved.id);
     } catch {
       savedRunsRef.current.delete(runId);
     }
@@ -396,7 +395,6 @@ export default function ChatPage() {
     disconnect();
     setTimelineRows(() => []);
     setBusy(false);
-    setSavedId(null);
     setPreparingTool(null);
     newestSeqRef.current = null;
     oldestSeqRef.current = null;
@@ -452,7 +450,6 @@ export default function ChatPage() {
     setSessionId(null);
     setTimelineRows(() => []);
     setBusy(false);
-    setSavedId(null);
     setPreparingTool(null);
     pendingQuestionRef.current = '';
     activeRunRef.current = null;
@@ -460,6 +457,16 @@ export default function ChatPage() {
     oldestSeqRef.current = null;
     setError(null);
   };
+
+  // The shell header owns the "new chat" action; it navigates with a fresh
+  // `?new=` token so already-mounted chat state is cleared exactly once.
+  const newChatToken = new URLSearchParams(location.search).get('new');
+  const handledNewChatRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!newChatToken || handledNewChatRef.current === newChatToken) return;
+    handledNewChatRef.current = newChatToken;
+    newChat();
+  }, [newChatToken]);
 
   const send = async (text = draft) => {
     const question = text.trim();
@@ -475,7 +482,6 @@ export default function ChatPage() {
     }
     setError(null);
     setBusy(true);
-    setSavedId(null);
     setDraft('');
     setPreparingTool(null);
     pendingQuestionRef.current = question;
@@ -661,19 +667,7 @@ export default function ChatPage() {
                 {t('pages.chat.heroSubtitle')}
               </Typography.Paragraph>
             </div>
-          ) : (
-            <div style={{ marginBottom: 14 }}>
-              <Space size={8}>
-                <RobotOutlined style={{ color: PRIMARY }} />
-                <Typography.Text strong>
-                  {t('pages.chat.heroTitle')}
-                </Typography.Text>
-                <Button type="link" size="small" onClick={newChat}>
-                  {t('pages.chat.newChat')}
-                </Button>
-              </Space>
-            </div>
-          )}
+          ) : null}
 
           {error ? (
             <Alert
@@ -694,17 +688,6 @@ export default function ChatPage() {
                 loadingOlder={loadingOlder}
                 onLoadOlder={() => void loadOlder()}
               />
-              {savedId ? (
-                <div style={{ textAlign: 'right', marginTop: 6 }}>
-                  <Button
-                    type="link"
-                    size="small"
-                    onClick={() => navigate(`/analysis/${savedId}`)}
-                  >
-                    {t('pages.chat.savedAs', { id: savedId })}
-                  </Button>
-                </div>
-              ) : null}
             </div>
           ) : null}
 

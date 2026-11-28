@@ -150,8 +150,7 @@
   color: #334155;
 }
 
-.insightLoadOlder,
-.insightInternalToggle {
+.insightLoadOlder {
   display: flex;
   justify-content: center;
 }

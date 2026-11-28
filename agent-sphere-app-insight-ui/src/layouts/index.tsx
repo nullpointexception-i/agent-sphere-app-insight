@@ -9,6 +9,7 @@
   FileTextOutlined,
   HistoryOutlined,
   MessageOutlined,
+  PlusOutlined,
   SearchOutlined,
   SettingOutlined,
   WarningOutlined,
@@ -33,6 +34,7 @@ import { useShell } from '@/shell/context';
 
 const SIDER_WIDTH = 208;
 const PERIOD_KEY = 'insight.period';
+const CHAT_PATH = '/ask';
 
 function periodOptions() {
   const now = new Date();
@@ -204,6 +206,15 @@ export default function InsightLayout() {
           <Typography.Text type="secondary">/</Typography.Text>
           <Typography.Text strong>{t(current.titleKey)}</Typography.Text>
           <span style={{ flex: 1 }} />
+          {current.path === CHAT_PATH ? (
+            <Button
+              size="small"
+              icon={<PlusOutlined />}
+              onClick={() => navigate(`${CHAT_PATH}?new=${Date.now()}`)}
+            >
+              {t('pages.chat.newChat')}
+            </Button>
+          ) : null}
           <Badge count={0} showZero={false}>
             <Button size="small" onClick={() => navigate('/actions')}>
               {t('menu.actions')}

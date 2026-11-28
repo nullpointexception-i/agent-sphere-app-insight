@@ -44,15 +44,13 @@ export function ChatTimeline({
   onLoadOlder,
 }: Props) {
   const intl = useIntl();
-  const [showInternal, setShowInternal] = useState(false);
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id }, values);
   const preparedRows = useMemo(() => withFinishFallback(rows), [rows]);
   const visibleRows = useMemo(
-    () => preparedRows.filter((row) => showInternal || !isInternalTool(row)),
-    [preparedRows, showInternal],
+    () => preparedRows.filter((row) => !isInternalTool(row)),
+    [preparedRows],
   );
-  const hasInternal = rows.some(isInternalTool);
 
   return (
     <div className={styles.insightChatTimeline}>
@@ -66,19 +64,6 @@ export function ChatTimeline({
       {visibleRows.map((row) => (
         <TimelineRow key={row.seq} row={row} preparingTool={preparingTool} />
       ))}
-      {hasInternal ? (
-        <div className={styles.internalToggle}>
-          <Button
-            type="link"
-            size="small"
-            onClick={() => setShowInternal((v) => !v)}
-          >
-            {showInternal
-              ? t('pages.chat.timeline.hideInternal')
-              : t('pages.chat.timeline.showInternal')}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
