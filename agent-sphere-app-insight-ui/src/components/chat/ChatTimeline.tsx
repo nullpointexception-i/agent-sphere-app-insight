@@ -9,7 +9,7 @@
 } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
 import { Button, Divider, Space, Tag, Typography } from 'antd';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Markdown } from '@/components/Markdown';
 import type { ChatTimelineRow } from '@/services/chat';
 import styles from './ChatTimeline.module.css';
@@ -163,6 +163,19 @@ function AssistantRow({
   const [thinkingOpen, setThinkingOpen] = useState(
     Boolean(running && !reply && thinking),
   );
+  const thinkingToggledRef = useRef(false);
+  // Collapse the live thinking block once the answer starts streaming or the
+  // step reaches a terminal state, unless the user expanded it manually. The
+  // timeline may also emit the reply as a separate row, so the state check is
+  // required in addition to the reply text.
+  useEffect(() => {
+    if (thinkingToggledRef.current) return;
+    if (reply || !running) setThinkingOpen(false);
+  }, [reply, running]);
+  const toggleThinking = () => {
+    thinkingToggledRef.current = true;
+    setThinkingOpen((value) => !value);
+  };
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id }, values);
   const seconds =
@@ -177,7 +190,7 @@ function AssistantRow({
           <button
             type="button"
             className={styles.insightThinkingToggle}
-            onClick={() => setThinkingOpen((v) => !v)}
+            onClick={toggleThinking}
           >
             {running && !reply
               ? t('pages.chat.timeline.thinking')

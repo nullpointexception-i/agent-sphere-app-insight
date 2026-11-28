@@ -47,6 +47,10 @@ const SUGGESTIONS = [
 ];
 const RUNNING = 'RUNNING';
 const COMPLETED = 'COMPLETED';
+/** Distance in px from the bottom that still counts as "following the reply". */
+const AUTO_SCROLL_THRESHOLD = 48;
+/** How long a wheel/touch gesture marks subsequent scrolls as user-driven. */
+const USER_SCROLL_INTENT_MS = 600;
 
 export default function ChatPage() {
   const intl = useIntl();
@@ -70,6 +74,11 @@ export default function ChatPage() {
   const [recent, setRecent] = useState<AnalysisItem[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
   const timelineRef = useRef<ChatTimelineRow[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const userScrollIntentRef = useRef(false);
+  const userScrollTimerRef = useRef<number | null>(null);
   const sessionRef = useRef<number | null>(null);
   const activeRunRef = useRef<number | null>(null);
   const pendingQuestionRef = useRef('');
@@ -91,6 +100,67 @@ export default function ChatPage() {
   );
   const hasConversation = timeline.length > 0;
   const sessionKey = `${SESSION_KEY_PREFIX}${sceneId}.${user.id ?? 0}`;
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (gap < AUTO_SCROLL_THRESHOLD) {
+      stickToBottomRef.current = true;
+      return;
+    }
+    // Browser scroll anchoring also fires scroll events; only an explicit user
+    // gesture may opt the viewport out of following the reply.
+    if (userScrollIntentRef.current) {
+      stickToBottomRef.current = false;
+    }
+  };
+
+  const markUserScrollIntent = () => {
+    userScrollIntentRef.current = true;
+    if (userScrollTimerRef.current != null) {
+      window.clearTimeout(userScrollTimerRef.current);
+    }
+    userScrollTimerRef.current = window.setTimeout(() => {
+      userScrollIntentRef.current = false;
+      userScrollTimerRef.current = null;
+    }, USER_SCROLL_INTENT_MS);
+  };
+
+  // Follow new thinking/reply content only while the user is parked at the
+  // bottom; scrolling up means they are reading history and must not be pulled.
+  useEffect(() => {
+    if (!stickToBottomRef.current) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const frame = window.requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [timeline]);
+
+  // Streamed markdown and collapsing thinking blocks change the content height
+  // without a state update, so keep the viewport pinned while the user follows.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (!stickToBottomRef.current) return;
+      scroller.scrollTop = scroller.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (userScrollTimerRef.current != null) {
+        window.clearTimeout(userScrollTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const setTimelineRows = (
     updater: (previous: ChatTimelineRow[]) => ChatTimelineRow[],
@@ -393,6 +463,7 @@ export default function ChatPage() {
     requestEpochRef.current += 1;
     const stored = Number(localStorage.getItem(sessionKey) ?? 0);
     disconnect();
+    stickToBottomRef.current = true;
     setTimelineRows(() => []);
     setBusy(false);
     setPreparingTool(null);
@@ -445,6 +516,7 @@ export default function ChatPage() {
 
   const newChat = () => {
     disconnect();
+    stickToBottomRef.current = true;
     localStorage.removeItem(sessionKey);
     sessionRef.current = null;
     setSessionId(null);
@@ -482,6 +554,7 @@ export default function ChatPage() {
     }
     setError(null);
     setBusy(true);
+    stickToBottomRef.current = true;
     setDraft('');
     setPreparingTool(null);
     pendingQuestionRef.current = question;
@@ -628,6 +701,11 @@ export default function ChatPage() {
         }}
       >
         <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          onWheel={markUserScrollIntent}
+          onPointerDown={markUserScrollIntent}
+          onTouchMove={markUserScrollIntent}
           style={{
             flex: '1 1 auto',
             minHeight: 0,
@@ -635,169 +713,171 @@ export default function ChatPage() {
             paddingRight: 4,
           }}
         >
-          {!hasConversation ? (
-            <div style={{ textAlign: 'center', marginBottom: 26 }}>
-              <div
-                style={{
-                  width: 52,
-                  height: 52,
-                  margin: '0 auto 16px',
-                  borderRadius: 14,
-                  border: '1px solid #dbeafe',
-                  background: '#f5f9ff',
-                  color: PRIMARY,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 24,
-                }}
-              >
-                <RobotOutlined />
+          <div ref={contentRef}>
+            {!hasConversation ? (
+              <div style={{ textAlign: 'center', marginBottom: 26 }}>
+                <div
+                  style={{
+                    width: 52,
+                    height: 52,
+                    margin: '0 auto 16px',
+                    borderRadius: 14,
+                    border: '1px solid #dbeafe',
+                    background: '#f5f9ff',
+                    color: PRIMARY,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 24,
+                  }}
+                >
+                  <RobotOutlined />
+                </div>
+                <Typography.Title
+                  level={1}
+                  style={{ margin: 0, fontSize: 34, letterSpacing: '-0.5px' }}
+                >
+                  {t('pages.chat.heroTitle')}
+                </Typography.Title>
+                <Typography.Paragraph
+                  type="secondary"
+                  style={{ margin: '10px 0 0', fontSize: 15 }}
+                >
+                  {t('pages.chat.heroSubtitle')}
+                </Typography.Paragraph>
               </div>
-              <Typography.Title
-                level={1}
-                style={{ margin: 0, fontSize: 34, letterSpacing: '-0.5px' }}
-              >
-                {t('pages.chat.heroTitle')}
-              </Typography.Title>
-              <Typography.Paragraph
-                type="secondary"
-                style={{ margin: '10px 0 0', fontSize: 15 }}
-              >
-                {t('pages.chat.heroSubtitle')}
-              </Typography.Paragraph>
-            </div>
-          ) : null}
+            ) : null}
 
-          {error ? (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 14 }}
-              title={t('pages.chat.errorTitle')}
-              description={error}
-            />
-          ) : null}
-
-          {hasConversation ? (
-            <div style={{ marginBottom: 16 }}>
-              <ChatTimeline
-                rows={timeline}
-                preparingTool={preparingTool}
-                hasMore={hasMore}
-                loadingOlder={loadingOlder}
-                onLoadOlder={() => void loadOlder()}
+            {error ? (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 14 }}
+                title={t('pages.chat.errorTitle')}
+                description={error}
               />
-            </div>
-          ) : null}
+            ) : null}
 
-          {!hasConversation ? (
-            <>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  gap: 10,
-                  marginTop: 18,
-                }}
-              >
-                {SUGGESTIONS.map((key) => (
+            {hasConversation ? (
+              <div style={{ marginBottom: 16 }}>
+                <ChatTimeline
+                  rows={timeline}
+                  preparingTool={preparingTool}
+                  hasMore={hasMore}
+                  loadingOlder={loadingOlder}
+                  onLoadOlder={() => void loadOlder()}
+                />
+              </div>
+            ) : null}
+
+            {!hasConversation ? (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    gap: 10,
+                    marginTop: 18,
+                  }}
+                >
+                  {SUGGESTIONS.map((key) => (
+                    <Button
+                      key={key}
+                      onClick={() => setDraft(t(key))}
+                      style={{
+                        borderRadius: 999,
+                        color: '#475569',
+                        borderColor: '#e5e7eb',
+                        background: '#fff',
+                      }}
+                    >
+                      <Space size={6}>
+                        {t(key)}
+                        <ArrowUpOutlined rotate={45} style={{ fontSize: 11 }} />
+                      </Space>
+                    </Button>
+                  ))}
+                </div>
+
+                <div style={{ marginTop: 36 }}>
                   <Button
-                    key={key}
-                    onClick={() => setDraft(t(key))}
-                    style={{
-                      borderRadius: 999,
-                      color: '#475569',
-                      borderColor: '#e5e7eb',
-                      background: '#fff',
-                    }}
+                    type="text"
+                    onClick={toggleRecent}
+                    style={{ paddingInline: 0, color: '#334155' }}
                   >
                     <Space size={6}>
-                      {t(key)}
-                      <ArrowUpOutlined rotate={45} style={{ fontSize: 11 }} />
+                      <RightOutlined
+                        style={{
+                          fontSize: 10,
+                          transition: 'transform .2s',
+                          transform: recentOpen ? 'rotate(90deg)' : 'none',
+                        }}
+                      />
+                      {t('pages.chat.recent')}
                     </Space>
                   </Button>
-                ))}
-              </div>
+                  {recentOpen ? (
+                    <div style={{ marginTop: 8 }}>
+                      {recentLoading ? (
+                        <Spin size="small" />
+                      ) : recent.length ? (
+                        recent.map((item) => (
+                          <Button
+                            key={item.id}
+                            type="link"
+                            block
+                            style={{
+                              textAlign: 'left',
+                              color: '#475569',
+                              paddingInline: 0,
+                            }}
+                            onClick={() => navigate(`/analysis/${item.id}`)}
+                          >
+                            {item.question}
+                          </Button>
+                        ))
+                      ) : (
+                        <Typography.Text type="secondary">
+                          {t('pages.chat.recentEmpty')}
+                        </Typography.Text>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
 
-              <div style={{ marginTop: 36 }}>
-                <Button
-                  type="text"
-                  onClick={toggleRecent}
-                  style={{ paddingInline: 0, color: '#334155' }}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 16,
+                    marginTop: 34,
+                    paddingTop: 14,
+                    borderTop: '1px solid #f0f2f5',
+                    color: '#8c8c8c',
+                    fontSize: 12,
+                  }}
                 >
-                  <Space size={6}>
-                    <RightOutlined
-                      style={{
-                        fontSize: 10,
-                        transition: 'transform .2s',
-                        transform: recentOpen ? 'rotate(90deg)' : 'none',
-                      }}
-                    />
-                    {t('pages.chat.recent')}
-                  </Space>
-                </Button>
-                {recentOpen ? (
-                  <div style={{ marginTop: 8 }}>
-                    {recentLoading ? (
-                      <Spin size="small" />
-                    ) : recent.length ? (
-                      recent.map((item) => (
-                        <Button
-                          key={item.id}
-                          type="link"
-                          block
-                          style={{
-                            textAlign: 'left',
-                            color: '#475569',
-                            paddingInline: 0,
-                          }}
-                          onClick={() => navigate(`/analysis/${item.id}`)}
-                        >
-                          {item.question}
-                        </Button>
-                      ))
-                    ) : (
-                      <Typography.Text type="secondary">
-                        {t('pages.chat.recentEmpty')}
-                      </Typography.Text>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 16,
-                  marginTop: 34,
-                  paddingTop: 14,
-                  borderTop: '1px solid #f0f2f5',
-                  color: '#8c8c8c',
-                  fontSize: 12,
-                }}
-              >
-                <span>
-                  {t('pages.chat.dataVersion', {
-                    version: datasetVersionId || '-',
-                  })}
-                </span>
-                <span style={{ flex: 1, textAlign: 'center' }}>
-                  {t('pages.chat.traceable')}
-                </span>
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => navigate('/model')}
-                  style={{ paddingInline: 0 }}
-                >
-                  {t('pages.chat.dataScope')}
-                </Button>
-              </div>
-            </>
-          ) : null}
+                  <span>
+                    {t('pages.chat.dataVersion', {
+                      version: datasetVersionId || '-',
+                    })}
+                  </span>
+                  <span style={{ flex: 1, textAlign: 'center' }}>
+                    {t('pages.chat.traceable')}
+                  </span>
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => navigate('/model')}
+                    style={{ paddingInline: 0 }}
+                  >
+                    {t('pages.chat.dataScope')}
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </div>
         </div>
         <div style={{ flex: '0 0 auto', paddingTop: 8 }}>{composer}</div>
       </div>
