@@ -7,16 +7,7 @@
   RobotOutlined,
 } from '@ant-design/icons';
 import { useIntl, useNavigate } from '@umijs/max';
-import {
-  Alert,
-  Button,
-  Divider,
-  Input,
-  Space,
-  Spin,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Alert, Button, Input, Space, Spin, Tooltip, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { ChatTimeline } from '@/components/chat/ChatTimeline';
 import {
@@ -525,9 +516,9 @@ export default function ChatPage() {
       style={{
         background: '#fff',
         border: '1px solid #e5e7eb',
-        borderRadius: 18,
-        boxShadow: '0 10px 32px rgba(15, 23, 42, 0.07)',
-        padding: '12px 16px 0',
+        borderRadius: 16,
+        boxShadow: '0 6px 20px rgba(15, 23, 42, 0.06)',
+        padding: '8px 10px 6px 12px',
       }}
     >
       <Input.TextArea
@@ -535,8 +526,8 @@ export default function ChatPage() {
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder={t('pages.chat.heroPlaceholder')}
-        autoSize={{ minRows: 2, maxRows: 6 }}
-        style={{ padding: 0, fontSize: 15, resize: 'none' }}
+        autoSize={{ minRows: 1, maxRows: 4 }}
+        style={{ padding: 0, fontSize: 14, resize: 'none' }}
         onPressEnter={(event) => {
           if (!event.shiftKey) {
             event.preventDefault();
@@ -544,7 +535,14 @@ export default function ChatPage() {
           }
         }}
       />
-      <Space size={8} style={{ margin: '6px 0 8px' }} wrap>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          marginTop: 2,
+        }}
+      >
         {[
           {
             key: 'attach',
@@ -558,46 +556,40 @@ export default function ChatPage() {
           },
           { key: 'voice', icon: <AudioOutlined />, label: 'pages.chat.voice' },
         ].map((item) => (
-          <Tooltip key={item.key} title={t('pages.chat.notConnected')}>
-            <span>
-              <Button size="small" icon={item.icon} disabled>
-                {t(item.label)}
-              </Button>
-            </span>
+          <Tooltip
+            key={item.key}
+            title={`${t(item.label)} · ${t('pages.chat.notConnected')}`}
+          >
+            <Button
+              type="text"
+              size="small"
+              icon={item.icon}
+              disabled
+              style={{ color: '#94a3b8' }}
+            />
           </Tooltip>
         ))}
-      </Space>
-      <Divider style={{ margin: 0 }} />
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr auto 1fr',
-          alignItems: 'center',
-          gap: 12,
-          padding: '10px 0',
-        }}
-      >
-        <span />
+        <span style={{ flex: 1 }} />
         <Button
-          type="primary"
-          size="large"
-          loading={busy}
-          onClick={() => void send()}
-          style={{ minWidth: 128, height: 42, borderRadius: 10 }}
-        >
-          <Space size={6}>
-            {t('pages.chat.send')}
-            <ArrowUpOutlined />
-          </Space>
-        </Button>
-        <Button
-          type="link"
+          type="text"
           size="small"
           onClick={() => navigate('/datasources')}
-          style={{ justifySelf: 'end' }}
+          style={{ color: '#64748b', fontSize: 12 }}
         >
           {t('pages.chat.supplementData')}
         </Button>
+        <Tooltip title={t('pages.chat.send')}>
+          <Button
+            type="primary"
+            shape="circle"
+            size="small"
+            icon={<ArrowUpOutlined />}
+            loading={busy}
+            disabled={!draft.trim() && !busy}
+            onClick={() => void send()}
+            style={{ width: 30, height: 30, marginLeft: 4 }}
+          />
+        </Tooltip>
       </div>
     </div>
   );
@@ -609,7 +601,7 @@ export default function ChatPage() {
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        padding: '24px 24px 12px',
+        padding: '18px 24px 8px',
       }}
     >
       <div
@@ -818,7 +810,7 @@ export default function ChatPage() {
             </>
           ) : null}
         </div>
-        <div style={{ flex: '0 0 auto', paddingTop: 12 }}>{composer}</div>
+        <div style={{ flex: '0 0 auto', paddingTop: 8 }}>{composer}</div>
       </div>
     </div>
   );
