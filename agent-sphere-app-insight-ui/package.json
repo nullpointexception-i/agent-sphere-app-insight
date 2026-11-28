@@ -1,0 +1,31 @@
+{
+  "name": "agent-sphere-app-insight-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Operations analysis UI, mounted as a qiankun slave by AgentSphere",
+  "scripts": {
+    "dev": "cross-env PORT=8001 max dev",
+    "build": "max build",
+    "setup": "max setup",
+    "typecheck": "tsc --noEmit",
+    "lint": "npm run typecheck",
+    "test": "jest --passWithNoTests",
+    "biome": "biome check --write"
+  },
+  "dependencies": {
+    "@umijs/max": "^4.6.51",
+    "antd": "^6.4.3",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.13",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^25.9.1",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "cross-env": "^10.1.0",
+    "jest": "^30.4.1",
+    "typescript": "^6.0.3"
+  }
+}

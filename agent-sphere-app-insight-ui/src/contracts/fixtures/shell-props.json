@@ -1,0 +1,5 @@
+{
+  "basename": "/apps/insight",
+  "user": { "id": 7, "name": "tester", "tenantId": 3 },
+  "locale": "zh-CN"
+}

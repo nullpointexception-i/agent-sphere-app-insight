@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insight-api
+  namespace: insight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: insight-api
+  template:
+    metadata:
+      labels:
+        app: insight-api
+    spec:
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: insight-api
+          image: registry.example.com/insight/insight-api:latest
+          ports:
+            - containerPort: 8082
+          env:
+            - name: AS_BASE_URL
+              value: http://agent-sphere-api:8080
+            - name: INSIGHT_JOB_POLL_MS
+              value: "3000"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75"
+          envFrom:
+            - secretRef:
+                name: insight-secrets
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 40
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: insight-api
+  namespace: insight
+spec:
+  selector:
+    app: insight-api
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082

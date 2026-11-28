@@ -1,0 +1,13 @@
+package com.buukle.agent.insight.module.job.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+/** Request to enqueue a background job. */
+public record JobCreateDTO(
+        @NotBlank String type,
+        Long datasetVersionId,
+        String period,
+        String scope,
+        Long datasourceId,
+        String idempotencyKey) {
+}

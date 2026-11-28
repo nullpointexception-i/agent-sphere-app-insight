@@ -1,0 +1,10 @@
+{
+  "active": true,
+  "userId": 7,
+  "username": "tester",
+  "tenantId": 3,
+  "tenantCode": "tenant-3",
+  "tenantStatus": "ACTIVE",
+  "roles": ["ANALYST"],
+  "expiresAt": "2026-12-31T23:59:59Z"
+}

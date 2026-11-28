@@ -1,0 +1,482 @@
+import { InboxOutlined } from '@ant-design/icons';
+import { useIntl } from '@umijs/max';
+import {
+  Alert,
+  Button,
+  Divider,
+  Input,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Typography,
+  Upload,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import { PageShell } from '@/components/PageShell';
+import {
+  type FieldMapping,
+  getMappings,
+  getQuality,
+  type ImportResult,
+  importWorkbook,
+  previewWorkbook,
+  type QualityCheckItem,
+  registerJdbc,
+  runQuality,
+  saveMappings,
+  type WorkbookPreview,
+} from '@/services/insight';
+import { useShell } from '@/shell/context';
+
+const SEMANTIC_OPTIONS = [
+  'net_revenue',
+  'gross_profit',
+  'contribution',
+  'receivable_amount',
+  'overdue_days',
+  'on_time',
+  'delivered',
+  'order_line',
+].map((value) => ({ value, label: value }));
+
+function rowObject(values: string[]) {
+  return Object.fromEntries(
+    values.map((value, index) => [String(index), value]),
+  );
+}
+
+export default function DataSourcesPage() {
+  const intl = useIntl();
+  const shell = useShell();
+  const token = shell.getToken();
+  const [preview, setPreview] = useState<WorkbookPreview | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [activeVersionId, setActiveVersionId] = useState<number>(() => {
+    const raw = localStorage.getItem('insight.datasetVersionId');
+    const value = raw ? Number(raw) : 0;
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  });
+  const [loading, setLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [mappings, setMappings] = useState<FieldMapping[]>([]);
+  const [mappingSaving, setMappingSaving] = useState(false);
+  const [mappingMessage, setMappingMessage] = useState<string | null>(null);
+  const [quality, setQuality] = useState<QualityCheckItem[]>([]);
+  const [qualityBusy, setQualityBusy] = useState(false);
+  const [qualityMessage, setQualityMessage] = useState<string | null>(null);
+  const [jdbc, setJdbc] = useState({
+    name: '',
+    url: '',
+    username: '',
+    passwordEnv: '',
+    table: '',
+    columns: '',
+  });
+  const [jdbcBusy, setJdbcBusy] = useState(false);
+  const [jdbcMessage, setJdbcMessage] = useState<string | null>(null);
+  const t = (id: string, values?: Record<string, string | number>) =>
+    intl.formatMessage({ id }, values);
+
+  useEffect(() => {
+    if (!token || !activeVersionId) {
+      return;
+    }
+    let cancelled = false;
+    getMappings(token, activeVersionId)
+      .then((items) => {
+        if (!cancelled) setMappings(items);
+      })
+      .catch(() => {
+        // Keep the previous mapping table; the user can retry by importing again.
+      });
+    getQuality(token, activeVersionId)
+      .then((items) => {
+        if (!cancelled) setQuality(items);
+      })
+      .catch(() => {
+        // Quality results are optional until the first check runs.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, activeVersionId]);
+
+  const handleFile = async (file: File) => {
+    if (!token) {
+      setError(t('pages.datasources.noToken'));
+      return;
+    }
+    setFile(file);
+    setResult(null);
+    setImportError(null);
+    setMappings([]);
+    setMappingMessage(null);
+    setLoading(true);
+    setError(null);
+    try {
+      setPreview(await previewWorkbook(token, file));
+    } catch {
+      setError(t('pages.datasources.failed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!token || !file) {
+      setImportError(t('pages.datasources.noToken'));
+      return;
+    }
+    setImporting(true);
+    setImportError(null);
+    try {
+      const imported = await importWorkbook(token, file, {
+        sheet: preview?.sheets[0]?.name,
+      });
+      localStorage.setItem(
+        'insight.datasetVersionId',
+        String(imported.datasetVersionId),
+      );
+      setResult(imported);
+      setActiveVersionId(imported.datasetVersionId);
+      try {
+        setMappings(await getMappings(token, imported.datasetVersionId));
+        setMappingMessage(null);
+      } catch {
+        setMappings([]);
+        setMappingMessage(t('pages.datasources.mappingFailed'));
+      }
+    } catch {
+      setImportError(t('pages.datasources.importFailed'));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const persistMappings = async () => {
+    if (!token || !activeVersionId) {
+      return;
+    }
+    setMappingSaving(true);
+    setMappingMessage(null);
+    try {
+      setMappings(await saveMappings(token, activeVersionId, mappings));
+      setMappingMessage(t('pages.datasources.mappingSaved'));
+    } catch {
+      setMappingMessage(t('pages.datasources.mappingFailed'));
+    } finally {
+      setMappingSaving(false);
+    }
+  };
+
+  const checkQuality = async () => {
+    if (!token || !activeVersionId) {
+      return;
+    }
+    setQualityBusy(true);
+    setQualityMessage(null);
+    try {
+      setQuality(await runQuality(token, activeVersionId));
+      setQualityMessage(t('pages.datasources.qualityDone'));
+    } catch {
+      setQualityMessage(t('pages.datasources.qualityFailed'));
+    } finally {
+      setQualityBusy(false);
+    }
+  };
+
+  const submitJdbc = async () => {
+    if (!token) {
+      return;
+    }
+    setJdbcBusy(true);
+    setJdbcMessage(null);
+    try {
+      const saved = await registerJdbc(token, {
+        ...jdbc,
+        columns: jdbc.columns
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      });
+      setJdbcMessage(t('pages.datasources.jdbcQueued', { job: saved.job.id }));
+    } catch {
+      setJdbcMessage(t('pages.datasources.jdbcFailed'));
+    } finally {
+      setJdbcBusy(false);
+    }
+  };
+
+  return (
+    <PageShell
+      title={t('pages.datasources.title')}
+      description={t('pages.datasources.description')}
+    >
+      <Upload.Dragger
+        accept=".xlsx,.xls"
+        multiple={false}
+        showUploadList={false}
+        beforeUpload={(file) => {
+          void handleFile(file as File);
+          return false;
+        }}
+      >
+        <p className="ant-upload-drag-icon">
+          <InboxOutlined />
+        </p>
+        <p className="ant-upload-text">{t('pages.datasources.upload')}</p>
+        <p className="ant-upload-hint">{t('pages.datasources.uploadHint')}</p>
+      </Upload.Dragger>
+
+      {error ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginTop: 16 }}
+          title={t('pages.datasources.failedTitle')}
+          description={error}
+        />
+      ) : null}
+
+      {preview ? (
+        <Space style={{ marginTop: 16 }}>
+          <Button type="primary" loading={importing} onClick={handleImport}>
+            {t('pages.datasources.import')}
+          </Button>
+        </Space>
+      ) : null}
+
+      {importError ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginTop: 16 }}
+          title={t('pages.datasources.importFailedTitle')}
+          description={importError}
+        />
+      ) : null}
+
+      {result ? (
+        <Alert
+          type="success"
+          showIcon
+          style={{ marginTop: 16 }}
+          title={t('pages.datasources.importSuccess')}
+          description={t('pages.datasources.importSuccessDesc', {
+            rows: result.rowCount,
+            version: result.version,
+            id: result.datasetVersionId,
+          })}
+        />
+      ) : null}
+
+      {activeVersionId ? (
+        <div style={{ marginTop: 20 }}>
+          <Typography.Title level={5}>
+            {t('pages.datasources.mappingsTitle')}
+          </Typography.Title>
+          <Table
+            size="small"
+            rowKey="physicalColumn"
+            pagination={false}
+            dataSource={mappings}
+            columns={[
+              {
+                title: t('pages.datasources.physicalColumn'),
+                dataIndex: 'physicalColumn',
+              },
+              {
+                title: t('pages.datasources.semanticField'),
+                dataIndex: 'semanticField',
+                width: 240,
+                render: (value: string, _row, index) => (
+                  <Select
+                    value={value}
+                    options={SEMANTIC_OPTIONS}
+                    style={{ width: '100%' }}
+                    onChange={(next: string) =>
+                      setMappings((previous) =>
+                        previous.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, semanticField: next }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                ),
+              },
+              {
+                title: t('pages.datasources.type'),
+                dataIndex: 'dataType',
+                width: 120,
+                render: (value: string) => <Tag>{value}</Tag>,
+              },
+            ]}
+          />
+          <Space style={{ marginTop: 12 }}>
+            <Button loading={mappingSaving} onClick={persistMappings}>
+              {t('pages.datasources.saveMappings')}
+            </Button>
+            {mappingMessage ? (
+              <Typography.Text type="secondary">
+                {mappingMessage}
+              </Typography.Text>
+            ) : null}
+          </Space>
+        </div>
+      ) : null}
+
+      {activeVersionId ? (
+        <div style={{ marginTop: 20 }}>
+          <Typography.Title level={5}>
+            {t('pages.datasources.qualityTitle')}
+          </Typography.Title>
+          <Space style={{ marginBottom: 12 }}>
+            <Button loading={qualityBusy} onClick={checkQuality}>
+              {t('pages.datasources.qualityRun')}
+            </Button>
+            {qualityMessage ? (
+              <Typography.Text type="secondary">
+                {qualityMessage}
+              </Typography.Text>
+            ) : null}
+          </Space>
+          <Table
+            size="small"
+            rowKey="checkType"
+            pagination={false}
+            dataSource={quality}
+            locale={{ emptyText: t('pages.datasources.qualityEmpty') }}
+            columns={[
+              {
+                title: t('pages.datasources.qualityType'),
+                dataIndex: 'checkType',
+              },
+              {
+                title: t('pages.datasources.qualityStatus'),
+                dataIndex: 'status',
+                width: 100,
+                render: (value: string) => (
+                  <Tag color={value === 'PASS' ? 'green' : 'orange'}>
+                    {value}
+                  </Tag>
+                ),
+              },
+              {
+                title: t('pages.datasources.qualityDetail'),
+                dataIndex: 'detail',
+                ellipsis: true,
+              },
+            ]}
+          />
+        </div>
+      ) : null}
+
+      <Divider />
+      <Typography.Title level={5}>
+        {t('pages.datasources.jdbcTitle')}
+      </Typography.Title>
+      <Typography.Paragraph type="secondary">
+        {t('pages.datasources.jdbcHint')}
+      </Typography.Paragraph>
+      <Space direction="vertical" style={{ width: 420, marginBottom: 12 }}>
+        <Input
+          value={jdbc.name}
+          onChange={(event) => setJdbc({ ...jdbc, name: event.target.value })}
+          placeholder={t('pages.datasources.jdbcName')}
+        />
+        <Input
+          value={jdbc.url}
+          onChange={(event) => setJdbc({ ...jdbc, url: event.target.value })}
+          placeholder="jdbc:postgresql://host:5432/db"
+        />
+        <Input
+          value={jdbc.username}
+          onChange={(event) =>
+            setJdbc({ ...jdbc, username: event.target.value })
+          }
+          placeholder={t('pages.datasources.jdbcUsername')}
+        />
+        <Input
+          value={jdbc.passwordEnv}
+          onChange={(event) =>
+            setJdbc({ ...jdbc, passwordEnv: event.target.value })
+          }
+          placeholder={t('pages.datasources.jdbcPasswordEnv')}
+        />
+        <Input
+          value={jdbc.table}
+          onChange={(event) => setJdbc({ ...jdbc, table: event.target.value })}
+          placeholder={t('pages.datasources.jdbcTable')}
+        />
+        <Input
+          value={jdbc.columns}
+          onChange={(event) =>
+            setJdbc({ ...jdbc, columns: event.target.value })
+          }
+          placeholder={t('pages.datasources.jdbcColumns')}
+        />
+        <Space>
+          <Button type="primary" loading={jdbcBusy} onClick={submitJdbc}>
+            {t('pages.datasources.jdbcSync')}
+          </Button>
+          {jdbcMessage ? (
+            <Typography.Text type="secondary">{jdbcMessage}</Typography.Text>
+          ) : null}
+        </Space>
+      </Space>
+
+      <Spin spinning={loading}>
+        {preview ? (
+          <div style={{ marginTop: 20 }}>
+            <Typography.Title level={5}>{preview.fileName}</Typography.Title>
+            {preview.sheets.map((sheet) => (
+              <div key={sheet.name} style={{ marginBottom: 20 }}>
+                <Space style={{ marginBottom: 8 }}>
+                  <Typography.Text strong>{sheet.name}</Typography.Text>
+                  <Tag>{`${sheet.rowCount} ${t('pages.datasources.rows')}`}</Tag>
+                </Space>
+                <Table
+                  size="small"
+                  rowKey={(_, index) => String(index)}
+                  pagination={false}
+                  scroll={{ x: 'max-content' }}
+                  columns={sheet.headers.map((header, index) => ({
+                    title: header,
+                    dataIndex: String(index),
+                  }))}
+                  dataSource={sheet.rows.map((row) => rowObject(row))}
+                />
+                <Table
+                  size="small"
+                  style={{ marginTop: 8 }}
+                  rowKey="name"
+                  pagination={false}
+                  columns={[
+                    {
+                      title: t('pages.datasources.column'),
+                      dataIndex: 'name',
+                    },
+                    {
+                      title: t('pages.datasources.type'),
+                      dataIndex: 'type',
+                      width: 120,
+                      render: (value: string) => <Tag>{value}</Tag>,
+                    },
+                  ]}
+                  dataSource={sheet.columns}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Spin>
+    </PageShell>
+  );
+}

@@ -1,0 +1,284 @@
+import { useIntl } from '@umijs/max';
+import type { TableColumnsType } from 'antd';
+import { Alert, Button, Modal, Space, Table, Tag, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { PageShell } from '@/components/PageShell';
+import {
+  type EvidenceItem,
+  type FindingItem,
+  getEvidence,
+  getFindings,
+  scanFindings,
+  updateFindingStatus,
+} from '@/services/insight';
+import { useShell } from '@/shell/context';
+
+interface FindingRow {
+  key: string;
+  id: number | null;
+  rule: string;
+  object: string;
+  amount: number;
+  status: string;
+}
+
+interface EvidenceState {
+  finding: FindingRow | null;
+  items: EvidenceItem[];
+  failed: boolean;
+}
+
+const DATASET_VERSION_KEY = 'insight.datasetVersionId';
+const EMPTY_EVIDENCE: EvidenceState = {
+  finding: null,
+  items: [],
+  failed: false,
+};
+
+export default function FindingsPage() {
+  const intl = useIntl();
+  const shell = useShell();
+  const token = shell.getToken();
+  const datasetVersionId = Number(
+    localStorage.getItem(DATASET_VERSION_KEY) ?? 0,
+  );
+  const [rows, setRows] = useState<FindingRow[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [hasDataset, setHasDataset] = useState(true);
+  const [scanning, setScanning] = useState(false);
+  const [evidence, setEvidence] = useState<EvidenceState>(EMPTY_EVIDENCE);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const t = (id: string) => intl.formatMessage({ id });
+
+  const applyItems = (items: FindingItem[]) => {
+    setRows(
+      items.map((item, index) => ({
+        key: String(item.id ?? `${item.ruleId}-${index}`),
+        id: item.id ?? null,
+        rule: item.ruleId,
+        object: item.objectKey,
+        amount: item.amount,
+        status: item.status,
+      })),
+    );
+  };
+
+  useEffect(() => {
+    if (!token || !Number.isFinite(datasetVersionId) || datasetVersionId <= 0) {
+      setHasDataset(false);
+      return;
+    }
+    let active = true;
+    getFindings(token, datasetVersionId)
+      .then((items: FindingItem[]) => {
+        if (!active) return;
+        applyItems(items);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const handleScan = async () => {
+    if (!token || datasetVersionId <= 0) {
+      setHasDataset(false);
+      return;
+    }
+    setScanning(true);
+    try {
+      applyItems(await scanFindings(token, datasetVersionId));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const openEvidence = async (row: FindingRow) => {
+    if (!token || !row.id) {
+      return;
+    }
+    setEvidence({ finding: row, items: [], failed: false });
+    try {
+      const items = await getEvidence(token, row.id);
+      setEvidence({ finding: row, items, failed: false });
+    } catch {
+      setEvidence({ finding: row, items: [], failed: true });
+    }
+  };
+
+  const changeStatus = async (row: FindingRow, status: string) => {
+    if (!token || !row.id) {
+      return;
+    }
+    try {
+      const updated = await updateFindingStatus(token, row.id, status);
+      setRows((previous) =>
+        previous.map((item) =>
+          item.key === row.key ? { ...item, status: updated.status } : item,
+        ),
+      );
+      setStatusMessage(t('pages.findings.statusUpdated'));
+    } catch {
+      setStatusMessage(t('pages.findings.statusFailed'));
+    }
+  };
+
+  const columns: TableColumnsType<FindingRow> = [
+    { title: t('pages.overview.table.rule'), dataIndex: 'rule', width: 80 },
+    { title: t('pages.overview.table.object'), dataIndex: 'object' },
+    {
+      title: t('pages.overview.table.amount'),
+      dataIndex: 'amount',
+      width: 140,
+      render: (value: number) => (value ? value.toLocaleString() : '-'),
+    },
+    {
+      title: t('pages.overview.table.status'),
+      dataIndex: 'status',
+      width: 140,
+      render: (value: string) => (
+        <Tag>
+          {value === 'PENDING'
+            ? t('pages.overview.status.pending')
+            : value === 'ACKNOWLEDGED'
+              ? t('pages.overview.status.acknowledged')
+              : value === 'RESOLVED'
+                ? t('pages.overview.status.resolved')
+                : value}
+        </Tag>
+      ),
+    },
+    {
+      title: '',
+      width: 170,
+      render: (_, row) => (
+        <Space size={0}>
+          {row.status === 'PENDING' ? (
+            <Button
+              type="link"
+              size="small"
+              disabled={!row.id}
+              onClick={() => void changeStatus(row, 'ACKNOWLEDGED')}
+            >
+              {t('pages.findings.acknowledge')}
+            </Button>
+          ) : null}
+          {row.status !== 'RESOLVED' ? (
+            <Button
+              type="link"
+              size="small"
+              disabled={!row.id}
+              onClick={() => void changeStatus(row, 'RESOLVED')}
+            >
+              {t('pages.findings.resolve')}
+            </Button>
+          ) : null}
+        </Space>
+      ),
+    },
+    {
+      title: '',
+      width: 100,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          disabled={!row.id}
+          onClick={() => void openEvidence(row)}
+        >
+          {t('pages.findings.evidence')}
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <PageShell
+      title={t('pages.findings.title')}
+      description={t('pages.findings.description')}
+    >
+      {!hasDataset ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={t('pages.findings.noDatasetTitle')}
+          description={t('pages.findings.noDataset')}
+        />
+      ) : null}
+      {failed ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={t('pages.findings.loadFailed')}
+        />
+      ) : null}
+      <Space style={{ marginBottom: 12 }}>
+        <Button
+          type="primary"
+          loading={scanning}
+          disabled={!hasDataset}
+          onClick={handleScan}
+        >
+          {t('pages.findings.scan')}
+        </Button>
+        {statusMessage ? (
+          <Typography.Text type="secondary">{statusMessage}</Typography.Text>
+        ) : null}
+      </Space>
+      <Table
+        size="small"
+        rowKey="key"
+        columns={columns}
+        dataSource={rows}
+        pagination={false}
+        locale={{ emptyText: t('pages.findings.empty') }}
+      />
+
+      <Modal
+        open={Boolean(evidence.finding)}
+        title={t('pages.findings.evidenceTitle')}
+        footer={null}
+        width={640}
+        onCancel={() => setEvidence(EMPTY_EVIDENCE)}
+      >
+        <Typography.Paragraph type="secondary">
+          {evidence.finding?.object ?? ''}
+        </Typography.Paragraph>
+        {evidence.failed ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={t('pages.findings.evidenceFailed')}
+          />
+        ) : (
+          <Table
+            size="small"
+            rowKey="id"
+            pagination={false}
+            dataSource={evidence.items}
+            locale={{ emptyText: t('pages.findings.evidenceEmpty') }}
+            columns={[
+              {
+                title: t('pages.findings.evidenceSource'),
+                dataIndex: 'sourceObject',
+              },
+              {
+                title: t('pages.findings.evidenceRef'),
+                dataIndex: 'queryRef',
+                width: 120,
+              },
+            ]}
+          />
+        )}
+      </Modal>
+    </PageShell>
+  );
+}

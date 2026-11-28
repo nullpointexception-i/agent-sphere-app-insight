@@ -1,0 +1,31 @@
+{
+  "tools": [
+    {
+      "name": "metric.query",
+      "description": "Query a metric for a period and optional dimensions",
+      "risk": "READ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "period": { "type": "string" },
+          "filters": { "type": "object" }
+        },
+        "required": ["code", "period"]
+      }
+    },
+    {
+      "name": "finding.list",
+      "description": "List findings for a period",
+      "risk": "READ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "period": { "type": "string" },
+          "ruleId": { "type": "string" }
+        },
+        "required": ["period"]
+      }
+    }
+  ]
+}

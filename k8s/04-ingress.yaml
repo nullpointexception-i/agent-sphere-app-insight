@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: insight
+  namespace: insight
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+spec:
+  rules:
+    - host: as.example.com
+      http:
+        paths:
+          - path: /apps/insight
+            pathType: Prefix
+            backend:
+              service:
+                name: insight-ui
+                port:
+                  number: 80
+          - path: /industry/insight
+            pathType: Prefix
+            backend:
+              service:
+                name: insight-api
+                port:
+                  number: 8082

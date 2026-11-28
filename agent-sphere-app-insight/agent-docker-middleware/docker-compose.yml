@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: insight-postgres
+    environment:
+      POSTGRES_DB: ${INSIGHT_DB_NAME:-buukle_insight_20260101}
+      POSTGRES_USER: ${INSIGHT_DB_USERNAME:-insight}
+      POSTGRES_PASSWORD: ${INSIGHT_DB_PASSWORD:-insight}
+    ports:
+      - "${INSIGHT_DB_PORT:-5434}:5432"
+    volumes:
+      - insight-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${INSIGHT_DB_USERNAME:-insight} -d ${INSIGHT_DB_NAME:-buukle_insight_20260101}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: insight-redis
+    ports:
+      - "${INSIGHT_REDIS_PORT:-6381}:6379"
+    volumes:
+      - insight-redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: insight-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "${INSIGHT_PGADMIN_PORT:-5052}:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - insight-pgadmin:/var/lib/pgadmin
+
+volumes:
+  insight-pgdata:
+  insight-redisdata:
+  insight-pgadmin:
