@@ -172,11 +172,6 @@ export default function InsightLayout() {
         >
           <div style={{ padding: '18px 16px 10px', flex: '0 0 auto' }}>
             <Typography.Text strong>{t('menu.brand')}</Typography.Text>
-            <div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {t('menu.brandSub')}
-              </Typography.Text>
-            </div>
           </div>
           <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
             <Menu
@@ -243,26 +238,6 @@ export default function InsightLayout() {
         >
           <Outlet />
         </Layout.Content>
-
-        <div
-          style={{
-            flex: '0 0 auto',
-            margin: '0 24px 12px',
-            padding: '8px 14px',
-            background: '#fff',
-            border: '1px solid #f0f0f0',
-            borderRadius: 8,
-            maxHeight: 64,
-            overflowY: 'auto',
-          }}
-        >
-          <Typography.Text strong>{t('guide.title')}</Typography.Text>
-          <div>
-            <Typography.Text type="secondary">
-              {t(current.guideKey)}
-            </Typography.Text>
-          </div>
-        </div>
       </Layout>
 
       <Drawer

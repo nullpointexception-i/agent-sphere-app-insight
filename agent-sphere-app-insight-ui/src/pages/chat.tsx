@@ -1,12 +1,10 @@
 ﻿import {
   ArrowUpOutlined,
   AudioOutlined,
-  DatabaseOutlined,
   PaperClipOutlined,
   PictureOutlined,
   RightOutlined,
   RobotOutlined,
-  SettingOutlined,
 } from '@ant-design/icons';
 import { useIntl, useNavigate } from '@umijs/max';
 import {
@@ -14,7 +12,6 @@ import {
   Button,
   Divider,
   Input,
-  Modal,
   Space,
   Spin,
   Tooltip,
@@ -46,7 +43,6 @@ import { useShell } from '@/shell/context';
 
 const SCENE_KEY = 'insight.chatSceneId';
 const DATASET_VERSION_KEY = 'insight.datasetVersionId';
-const PERIOD_KEY = 'insight.period';
 const SESSION_KEY_PREFIX = 'insight.chatSession.';
 const PRIMARY = '#1677ff';
 const SUGGESTIONS = [
@@ -67,8 +63,6 @@ export default function ChatPage() {
   const token = shell.getToken();
   const user = shell.getUser();
   const [sceneId, setSceneId] = useState(localStorage.getItem(SCENE_KEY) ?? '');
-  const [sceneDraft, setSceneDraft] = useState(sceneId);
-  const [sceneOpen, setSceneOpen] = useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [timeline, setTimeline] = useState<ChatTimelineRow[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -83,10 +77,6 @@ export default function ChatPage() {
   const [recentOpen, setRecentOpen] = useState(false);
   const [recent, setRecent] = useState<AnalysisItem[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
-  const [period] = useState(
-    () =>
-      localStorage.getItem(PERIOD_KEY) ?? new Date().toISOString().slice(0, 7),
-  );
   const timelineRef = useRef<ChatTimelineRow[]>([]);
   const sessionRef = useRef<number | null>(null);
   const activeRunRef = useRef<number | null>(null);
@@ -457,12 +447,6 @@ export default function ChatPage() {
     if (next) loadRecent();
   };
 
-  const saveScene = () => {
-    localStorage.setItem(SCENE_KEY, sceneDraft.trim());
-    setSceneId(sceneDraft.trim());
-    setSceneOpen(false);
-  };
-
   const newChat = () => {
     disconnect();
     localStorage.removeItem(sessionKey);
@@ -579,47 +563,14 @@ export default function ChatPage() {
       <Divider style={{ margin: 0 }} />
       <div
         style={{
-          display: 'flex',
+          display: 'grid',
+          gridTemplateColumns: '1fr auto 1fr',
           alignItems: 'center',
           gap: 12,
-          padding: '6px 0',
+          padding: '10px 0',
         }}
       >
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {t('pages.chat.confirmScope', {
-            period,
-            version: datasetVersionId || '-',
-          })}
-        </Typography.Text>
-        <span style={{ flex: 1 }} />
-        <Button type="link" size="small" onClick={() => navigate('/settings')}>
-          {t('pages.chat.editScope')}
-        </Button>
-      </div>
-      <Divider style={{ margin: 0 }} />
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '8px 0',
-        }}
-      >
-        <Button
-          type="text"
-          size="small"
-          icon={<DatabaseOutlined />}
-          onClick={() => {
-            setSceneDraft(sceneId);
-            setSceneOpen(true);
-          }}
-          style={{ color: '#64748b', paddingInline: 0 }}
-        >
-          {sceneId
-            ? t('pages.chat.sceneConnected')
-            : t('pages.chat.sceneUnset')}
-        </Button>
-        <span style={{ flex: 1 }} />
+        <span />
         <Button
           type="primary"
           size="large"
@@ -632,11 +583,11 @@ export default function ChatPage() {
             <ArrowUpOutlined />
           </Space>
         </Button>
-        <span style={{ flex: 1 }} />
         <Button
           type="link"
           size="small"
           onClick={() => navigate('/datasources')}
+          style={{ justifySelf: 'end' }}
         >
           {t('pages.chat.supplementData')}
         </Button>
@@ -862,28 +813,6 @@ export default function ChatPage() {
         </div>
         <div style={{ flex: '0 0 auto', paddingTop: 12 }}>{composer}</div>
       </div>
-
-      <Modal
-        open={sceneOpen}
-        title={
-          <Space size={8}>
-            <SettingOutlined />
-            {t('pages.chat.sceneTitle')}
-          </Space>
-        }
-        okText={t('pages.chat.saveScene')}
-        onOk={saveScene}
-        onCancel={() => setSceneOpen(false)}
-      >
-        <Typography.Paragraph type="secondary">
-          {t('pages.chat.sceneHint')}
-        </Typography.Paragraph>
-        <Input
-          value={sceneDraft}
-          onChange={(event) => setSceneDraft(event.target.value)}
-          placeholder={t('pages.chat.scenePlaceholder')}
-        />
-      </Modal>
     </div>
   );
 }
