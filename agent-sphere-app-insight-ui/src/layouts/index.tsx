@@ -1,4 +1,4 @@
-import {
+﻿import {
   ApartmentOutlined,
   BarChartOutlined,
   BookOutlined,
@@ -147,7 +147,7 @@ export default function InsightLayout() {
   return (
     <Layout
       style={{
-        height: 'calc(100vh - 160px)',
+        height: 'calc(100vh - 200px)',
         minHeight: 480,
         overflow: 'hidden',
         background: '#f5f7fa',
