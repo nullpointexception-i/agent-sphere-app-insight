@@ -156,7 +156,7 @@ export default {
   'pages.chat.title': 'Operations Assistant',
   'pages.chat.description':
     'Calls AgentSphere Chat directly; the AS owns sessions, SSE, and auth.',
-  'pages.chat.scenePlaceholder': 'Chat scene ID',
+  'pages.chat.scenePlaceholder': 'For example 1001',
   'pages.chat.saveScene': 'Save scene',
   'pages.chat.noScene': 'Save a chat scene ID on the Settings page first.',
   'pages.chat.empty':
@@ -170,6 +170,41 @@ export default {
   'pages.chat.errorTitle': 'Chat failed',
   'pages.chat.sendFailed':
     'Unable to complete this turn. Check the AS chat scene and sign-in state.',
+  'pages.chat.noToken':
+    'No AS session found. Open this app from the AgentSphere workspace.',
+  'pages.chat.heroTitle': 'Ask your operating questions directly.',
+  'pages.chat.heroSubtitle':
+    'Get the conclusion first, then the evidence. Ask follow-ups as needed.',
+  'pages.chat.heroPlaceholder': 'For example: why did profit drop this month?',
+  'pages.chat.attach': 'Add file',
+  'pages.chat.image': 'Recognize image',
+  'pages.chat.voice': 'Voice',
+  'pages.chat.notConnected': 'Not connected in this release',
+  'pages.chat.confirmScope': 'Scope: {period} · dataset version #{version}',
+  'pages.chat.editScope': 'Change',
+  'pages.chat.sceneTitle': 'Chat scene',
+  'pages.chat.sceneHint':
+    'Enter the chat scene ID configured for this app in AgentSphere. Users and tenants still come from AS.',
+  'pages.chat.sceneConnected': 'AS scene connected',
+  'pages.chat.sceneUnset': 'AS scene not configured',
+  'pages.chat.supplementData': 'Add business tables',
+  'pages.chat.newChat': 'New conversation',
+  'pages.chat.savedAs': 'Saved as analysis #{id}',
+  'pages.chat.recent': 'Recent questions',
+  'pages.chat.recentEmpty': 'No previous questions yet',
+  'pages.chat.dataVersion': 'Dataset version #{version}',
+  'pages.chat.traceable': 'Traceable conclusions; business review recommended',
+  'pages.chat.dataScope': 'Data and capability scope',
+  'pages.chat.suggestion.profit': 'Why did profit drop this month?',
+  'pages.chat.suggestion.business': 'How is the business performing overall?',
+  'pages.chat.suggestion.focus':
+    'Which customers and products need the most attention?',
+  'pages.chat.suggestion.discount':
+    'The customer asks for a discount. Should we take the order?',
+  'pages.chat.suggestion.order':
+    'How much do we actually earn across the full order flow?',
+  'pages.chat.suggestion.cash':
+    'Will cash be sufficient over the next 13 weeks?',
   'pages.jobs.title': 'Background Jobs',
   'pages.jobs.description':
     'Execution state for rule scans, report builds, and data syncs.',
