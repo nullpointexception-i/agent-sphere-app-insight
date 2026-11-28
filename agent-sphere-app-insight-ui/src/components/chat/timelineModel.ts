@@ -52,6 +52,66 @@ export function toolResultText(value?: string | null): string {
   }
 }
 
+/** Extracts the finish tool's final summary when the backend did not persist an assistant reply. */
+export function finishSummary(row: ChatTimelineRow): string {
+  if (row.kind !== 'tool') return '';
+  const content = row.content ?? {};
+  const name = String(content.toolName ?? '');
+  const display = String(content.displayName ?? '');
+  if (name !== 'builtin_12' && display !== 'Finish') return '';
+  for (const raw of [content.args, content.artifact, content.argumentsJson]) {
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(String(raw));
+      if (typeof parsed?.summary === 'string' && parsed.summary.trim()) {
+        return parsed.summary.trim();
+      }
+    } catch {
+      // Ignore malformed finish payloads.
+    }
+  }
+  return '';
+}
+
+/**
+ * Older/partial backend snapshots may keep the final answer only in the finish tool
+ * payload. Surface it as an assistant row instead of silently hiding the tool.
+ */
+export function withFinishFallback(rows: ChatTimelineRow[]): ChatTimelineRow[] {
+  const replyByRun = new Set<number>();
+  const summaryByRun = new Map<number, { seq: number; text: string }>();
+  for (const row of rows) {
+    const runId = Number(row.runId);
+    if (!Number.isFinite(runId)) continue;
+    if (row.kind === 'assistant' && String(row.content?.reply ?? '').trim()) {
+      replyByRun.add(runId);
+    }
+    if (row.kind === 'tool') {
+      const text = finishSummary(row);
+      if (text) {
+        const previous = summaryByRun.get(runId);
+        if (!previous || previous.seq < row.seq) {
+          summaryByRun.set(runId, { seq: row.seq, text });
+        }
+      }
+    }
+  }
+  if (!summaryByRun.size) return rows;
+  const synthetic: ChatTimelineRow[] = [];
+  for (const [runId, value] of summaryByRun) {
+    if (replyByRun.has(runId)) continue;
+    synthetic.push({
+      seq: value.seq + 0.1,
+      runId,
+      kind: 'assistant',
+      state: 'COMPLETED',
+      content: { reply: value.text, fallbackFromFinish: true },
+    });
+  }
+  if (!synthetic.length) return rows;
+  return [...rows, ...synthetic].sort((a, b) => a.seq - b.seq);
+}
+
 function mergeContent(
   existing: Record<string, any> | null | undefined,
   incoming: Record<string, any> | null | undefined,

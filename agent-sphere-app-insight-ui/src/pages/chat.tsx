@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChatTimeline } from '@/components/chat/ChatTimeline';
 import {
   appendAssistantDelta,
+  finishSummary,
   mergeTimelineRows,
 } from '@/components/chat/timelineModel';
 import {
@@ -189,13 +190,19 @@ export default function ChatPage() {
       .map((row) => String(row.content?.reply ?? '').trim())
       .filter(Boolean)
       .pop();
+    const fallbackReply = rows
+      .filter((row) => row.kind === 'tool')
+      .map(finishSummary)
+      .filter(Boolean)
+      .pop();
     const question = pendingQuestionRef.current.trim();
-    if (!finalReply || !question) return;
+    const answer = finalReply || fallbackReply;
+    if (!answer || !question) return;
     savedRunsRef.current.add(runId);
     try {
       const saved = await createAnalysis(token, {
         question,
-        answer: finalReply,
+        answer,
         sessionId: sid,
         runId,
         datasetVersionId: datasetVersionId || undefined,

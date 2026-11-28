@@ -19,6 +19,7 @@ import {
   isInternalTool,
   prettyJson,
   toolResultText,
+  withFinishFallback,
 } from './timelineModel';
 
 interface Props {
@@ -46,9 +47,10 @@ export function ChatTimeline({
   const [showInternal, setShowInternal] = useState(false);
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id }, values);
+  const preparedRows = useMemo(() => withFinishFallback(rows), [rows]);
   const visibleRows = useMemo(
-    () => rows.filter((row) => showInternal || !isInternalTool(row)),
-    [rows, showInternal],
+    () => preparedRows.filter((row) => showInternal || !isInternalTool(row)),
+    [preparedRows, showInternal],
   );
   const hasInternal = rows.some(isInternalTool);
 
