@@ -29,6 +29,15 @@ com.buukle.agent.insight
     report
     job                         # DB queue + bounded executors
     datasource                  # Excel / JDBC / MCP / API adapters
+    action
+    analysis
+    knowledge
+    method
+    scenario
+    readiness
+    trace
+    strategy
+    budget
     ai                          # chat bootstrap / agent-facing services
 ```
 

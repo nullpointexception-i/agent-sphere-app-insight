@@ -1,4 +1,4 @@
-import { useIntl } from '@umijs/max';
+import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
 import { Alert, Button, Modal, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
@@ -37,6 +37,7 @@ const EMPTY_EVIDENCE: EvidenceState = {
 
 export default function FindingsPage() {
   const intl = useIntl();
+  const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
   const datasetVersionId = Number(
@@ -200,7 +201,7 @@ export default function FindingsPage() {
 
   return (
     <PageShell
-      title={t('pages.findings.title')}
+      title={t('menu.findings')}
       description={t('pages.findings.description')}
     >
       {!hasDataset ? (
@@ -232,6 +233,7 @@ export default function FindingsPage() {
         {statusMessage ? (
           <Typography.Text type="secondary">{statusMessage}</Typography.Text>
         ) : null}
+        <Button onClick={() => navigate('/trace')}>{t('menu.trace')}</Button>
       </Space>
       <Table
         size="small"

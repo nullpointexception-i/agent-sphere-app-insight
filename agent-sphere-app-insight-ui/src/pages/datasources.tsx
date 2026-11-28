@@ -16,12 +16,15 @@ import {
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
+  type DatasetVersionItem,
   type FieldMapping,
+  getDatasetVersions,
   getMappings,
   getQuality,
   type ImportResult,
   importWorkbook,
   previewWorkbook,
+  publishDatasetVersion,
   type QualityCheckItem,
   registerJdbc,
   runQuality,
@@ -79,8 +82,34 @@ export default function DataSourcesPage() {
   });
   const [jdbcBusy, setJdbcBusy] = useState(false);
   const [jdbcMessage, setJdbcMessage] = useState<string | null>(null);
+  const [versions, setVersions] = useState<DatasetVersionItem[]>([]);
+  const [versionMessage, setVersionMessage] = useState<string | null>(null);
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id }, values);
+
+  const loadVersions = () => {
+    if (!token) return;
+    getDatasetVersions(token)
+      .then(setVersions)
+      .catch(() => setVersionMessage(t('pages.datasources.versionFailed')));
+  };
+
+  const publishVersion = async (id: number) => {
+    if (!token) return;
+    try {
+      await publishDatasetVersion(token, id);
+      localStorage.setItem('insight.datasetVersionId', String(id));
+      setActiveVersionId(id);
+      setVersionMessage(t('pages.datasources.publishDone'));
+      loadVersions();
+    } catch {
+      setVersionMessage(t('pages.datasources.versionFailed'));
+    }
+  };
+
+  useEffect(() => {
+    loadVersions();
+  }, [token]);
 
   useEffect(() => {
     if (!token || !activeVersionId) {
@@ -144,6 +173,7 @@ export default function DataSourcesPage() {
       );
       setResult(imported);
       setActiveVersionId(imported.datasetVersionId);
+      loadVersions();
       try {
         setMappings(await getMappings(token, imported.datasetVersionId));
         setMappingMessage(null);
@@ -214,7 +244,7 @@ export default function DataSourcesPage() {
 
   return (
     <PageShell
-      title={t('pages.datasources.title')}
+      title={t('menu.datasources')}
       description={t('pages.datasources.description')}
     >
       <Upload.Dragger
@@ -273,6 +303,67 @@ export default function DataSourcesPage() {
             id: result.datasetVersionId,
           })}
         />
+      ) : null}
+
+      {versions.length > 0 ? (
+        <div style={{ marginTop: 20 }}>
+          <Typography.Title level={5}>
+            {t('pages.datasources.versionsTitle')}
+          </Typography.Title>
+          {versionMessage ? (
+            <Typography.Text type="secondary">{versionMessage}</Typography.Text>
+          ) : null}
+          <Table
+            size="small"
+            rowKey="id"
+            pagination={false}
+            dataSource={versions}
+            locale={{ emptyText: t('pages.datasources.emptyVersions') }}
+            columns={[
+              {
+                title: t('pages.datasources.dataset'),
+                dataIndex: 'datasetName',
+              },
+              {
+                title: t('pages.datasources.version'),
+                dataIndex: 'version',
+              },
+              {
+                title: t('pages.datasources.rowCount'),
+                dataIndex: 'rowCount',
+                width: 100,
+              },
+              {
+                title: t('common.status'),
+                dataIndex: 'status',
+                width: 120,
+                render: (value: string) => (
+                  <Tag color={value === 'PUBLISHED' ? 'green' : 'gold'}>
+                    {value}
+                  </Tag>
+                ),
+              },
+              {
+                title: t('common.createdAt'),
+                dataIndex: 'createdAt',
+                width: 180,
+              },
+              {
+                title: '',
+                width: 120,
+                render: (_, row) => (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => void publishVersion(row.id)}
+                  >
+                    {t('pages.datasources.publish')}
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </div>
       ) : null}
 
       {activeVersionId ? (
@@ -385,7 +476,7 @@ export default function DataSourcesPage() {
       <Typography.Paragraph type="secondary">
         {t('pages.datasources.jdbcHint')}
       </Typography.Paragraph>
-      <Space direction="vertical" style={{ width: 420, marginBottom: 12 }}>
+      <Space orientation="vertical" style={{ width: 420, marginBottom: 12 }}>
         <Input
           value={jdbc.name}
           onChange={(event) => setJdbc({ ...jdbc, name: event.target.value })}

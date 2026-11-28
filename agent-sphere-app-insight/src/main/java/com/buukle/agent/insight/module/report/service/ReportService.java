@@ -1,14 +1,23 @@
 package com.buukle.agent.insight.module.report.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.module.action.dto.ActionVO;
+import com.buukle.agent.insight.module.action.service.ActionService;
 import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
+import com.buukle.agent.insight.module.finding.dto.FindingVO;
+import com.buukle.agent.insight.module.finding.service.FindingService;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
+import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
 import com.buukle.agent.insight.module.report.dto.ReportCreateDTO;
+import com.buukle.agent.insight.module.report.dto.ReportSections;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.entity.Report;
+import com.buukle.agent.insight.module.report.entity.ReportTemplate;
 import com.buukle.agent.insight.module.report.mapper.ReportMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +31,12 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/** Builds a minimal report artifact from executable metrics. */
+/** Builds report artifacts from executable metrics, findings and actions. */
 @Service
 public class ReportService {
 
@@ -37,13 +48,21 @@ public class ReportService {
     private final ReportMapper reportMapper;
     private final DatasetVersionMapper datasetVersionMapper;
     private final MetricQueryService metricQueryService;
+    private final FindingService findingService;
+    private final ActionService actionService;
+    private final ReportTemplateService templateService;
     private final ObjectMapper objectMapper;
 
     public ReportService(ReportMapper reportMapper, DatasetVersionMapper datasetVersionMapper,
-                         MetricQueryService metricQueryService, ObjectMapper objectMapper) {
+                         MetricQueryService metricQueryService, FindingService findingService,
+                         ActionService actionService, ReportTemplateService templateService,
+                         ObjectMapper objectMapper) {
         this.reportMapper = reportMapper;
         this.datasetVersionMapper = datasetVersionMapper;
         this.metricQueryService = metricQueryService;
+        this.findingService = findingService;
+        this.actionService = actionService;
+        this.templateService = templateService;
         this.objectMapper = objectMapper;
     }
 
@@ -60,36 +79,37 @@ public class ReportService {
         }
         String scope = StringUtils.hasText(request.scope()) ? request.scope().trim() : DEFAULT_SCOPE;
         String versionLabel = datasetVersion(request.datasetVersionId(), tenantId);
-        List<ReportMetric> metrics = new ArrayList<>();
-        for (String code : METRIC_CODES) {
-            try {
-                MetricResultVO result = metricQueryService.query(
-                        code, request.datasetVersionId(), tenantId);
-                metrics.add(new ReportMetric(result.code(), result.unit(), result.value()));
-            } catch (IllegalArgumentException ignored) {
-                // A metric without a mapped field is omitted from this report.
-            }
-        }
-        String body;
-        try {
-            body = objectMapper.writeValueAsString(
-                    new ReportBody(period, versionLabel, metrics));
-        } catch (Exception e) {
-            throw new IllegalArgumentException("unable to build report body");
-        }
+        ReportTemplate template = request.templateId() == null ? null
+                : templateService.requireTemplate(request.templateId(), tenantId);
+        List<String> sections = template != null
+                ? templateService.sections(template)
+                : ReportSections.normalize(request.sections());
+
+        List<ReportMetric> metrics = sections.contains(ReportSections.METRICS)
+                ? metrics(request.datasetVersionId(), tenantId) : List.of();
+        List<FindingVO> findings = findingService.findings(
+                request.datasetVersionId(), tenantId);
+        List<ActionVO> actions = actions(request.datasetVersionId(), tenantId);
+
+        String body = writeBody(period, versionLabel, template, sections, metrics, findings, actions);
         Report report = new Report();
         report.setTenantId(tenantId);
         report.setDatasetVersionId(request.datasetVersionId());
         report.setPeriod(period);
         report.setScope(scope);
         report.setStatus(STATUS_DRAFT);
+        report.setTemplateId(template == null ? null : template.getId());
+        report.setTemplateName(template == null ? null : template.getName());
+        report.setTemplateVersion(template == null ? null : template.getVersion());
+        report.setSectionCodes(writeSections(sections));
         report.setJsonBody(body);
-        report.setHtmlBody(renderHtml(period, versionLabel, metrics));
+        report.setHtmlBody(renderHtml(period, versionLabel, template, sections,
+                metrics, findings, actions));
         report.setCreatedBy(userId);
         report.setCreatedByName(username);
         report.setCreatedAt(LocalDateTime.now());
         reportMapper.insert(report);
-        return toVO(report, versionLabel);
+        return toVO(report, versionLabel, sections);
     }
 
     public List<ReportVO> list(Long tenantId, String period) {
@@ -106,16 +126,15 @@ public class ReportService {
         Map<Long, String> versionLabels = versionLabels(
                 reports.stream().map(Report::getDatasetVersionId).toList(), tenantId);
         return reports.stream()
-                .map(report -> new ReportVO(report.getId(), report.getPeriod(),
-                        report.getScope(), report.getStatus(),
-                        versionLabels.get(report.getDatasetVersionId()), null,
-                        report.getCreatedAt()))
+                .map(report -> toVO(report, versionLabels.get(report.getDatasetVersionId()),
+                        sections(report)))
                 .toList();
     }
 
     public ReportVO get(Long id, Long tenantId) {
         Report report = require(id, tenantId);
-        return toVO(report, datasetVersion(report.getDatasetVersionId(), tenantId, false));
+        return toVO(report, datasetVersion(report.getDatasetVersionId(), tenantId, false),
+                sections(report));
     }
 
     public String html(Long id, Long tenantId) {
@@ -125,6 +144,53 @@ public class ReportService {
         }
         return "<!doctype html><html><body><pre>"
                 + escape(report.getJsonBody()) + "</pre></body></html>";
+    }
+
+    /** Compares a report snapshot against another saved snapshot. */
+    public ReportCompareVO compare(Long id, Long againstId, Long tenantId) {
+        Report target = require(id, tenantId);
+        Report base = require(againstId, tenantId);
+        JsonNode targetNode = readBody(target);
+        JsonNode baseNode = readBody(base);
+        Map<String, BigDecimal> baseMetrics = metricValues(baseNode);
+        Map<String, BigDecimal> targetMetrics = metricValues(targetNode);
+        Set<String> codes = new LinkedHashSet<>(baseMetrics.keySet());
+        codes.addAll(targetMetrics.keySet());
+        List<ReportCompareVO.MetricDelta> metrics = new ArrayList<>();
+        for (String code : codes) {
+            BigDecimal baseValue = baseMetrics.get(code);
+            BigDecimal targetValue = targetMetrics.get(code);
+            BigDecimal delta = baseValue == null || targetValue == null
+                    ? null : targetValue.subtract(baseValue);
+            metrics.add(new ReportCompareVO.MetricDelta(code, baseValue, targetValue, delta));
+        }
+        return new ReportCompareVO(
+                summary(base, baseNode),
+                summary(target, targetNode),
+                metrics,
+                findingCount(baseNode),
+                findingCount(targetNode));
+    }
+
+    private List<ReportMetric> metrics(Long datasetVersionId, Long tenantId) {
+        List<ReportMetric> metrics = new ArrayList<>();
+        for (String code : METRIC_CODES) {
+            try {
+                MetricResultVO result = metricQueryService.query(
+                        code, datasetVersionId, tenantId);
+                metrics.add(new ReportMetric(result.code(), result.unit(), result.value()));
+            } catch (IllegalArgumentException ignored) {
+                // A metric without a mapped field is omitted from this report.
+            }
+        }
+        return metrics;
+    }
+
+    private List<ActionVO> actions(Long datasetVersionId, Long tenantId) {
+        return actionService.list(tenantId, null).stream()
+                .filter(action -> datasetVersionId != null
+                        && datasetVersionId.equals(action.datasetVersionId()))
+                .toList();
     }
 
     private Report require(Long id, Long tenantId) {
@@ -179,12 +245,89 @@ public class ReportService {
         return version.getVersion();
     }
 
-    private static ReportVO toVO(Report report, String versionLabel) {
-        return new ReportVO(report.getId(), report.getPeriod(), report.getScope(),
-                report.getStatus(), versionLabel, report.getJsonBody(), report.getCreatedAt());
+    private String writeBody(String period, String versionLabel, ReportTemplate template,
+                             List<String> sections, List<ReportMetric> metrics,
+                             List<FindingVO> findings, List<ActionVO> actions) {
+        try {
+            return objectMapper.writeValueAsString(new ReportBody(period, versionLabel,
+                    new TemplateInfo(template == null ? null : template.getId(),
+                            template == null ? null : template.getName(),
+                            template == null ? null : template.getVersion()),
+                    sections, metrics, findings, actions));
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to build report body");
+        }
     }
 
-    private static String renderHtml(String period, String version, List<ReportMetric> metrics) {
+    private String writeSections(List<String> sections) {
+        try {
+            return objectMapper.writeValueAsString(sections);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to serialize report sections");
+        }
+    }
+
+    private List<String> sections(Report report) {
+        if (!StringUtils.hasText(report.getSectionCodes())) {
+            return ReportSections.ALL;
+        }
+        try {
+            List<String> parsed = objectMapper.readValue(report.getSectionCodes(),
+                    new TypeReference<List<String>>() {
+                    });
+            return ReportSections.normalize(parsed);
+        } catch (Exception e) {
+            return ReportSections.ALL;
+        }
+    }
+
+    private JsonNode readBody(Report report) {
+        try {
+            return objectMapper.readTree(report.getJsonBody() == null ? "{}" : report.getJsonBody());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to read report snapshot");
+        }
+    }
+
+    private static Map<String, BigDecimal> metricValues(JsonNode node) {
+        Map<String, BigDecimal> values = new HashMap<>();
+        JsonNode metrics = node.path("metrics");
+        if (metrics.isArray()) {
+            for (JsonNode metric : metrics) {
+                String code = metric.path("code").asText(null);
+                JsonNode value = metric.path("value");
+                if (code != null && value.isNumber()) {
+                    values.put(code, value.decimalValue());
+                }
+            }
+        }
+        return values;
+    }
+
+    private static int findingCount(JsonNode node) {
+        JsonNode findings = node.path("findings");
+        return findings.isArray() ? findings.size() : 0;
+    }
+
+    private static ReportCompareVO.ReportSummary summary(Report report, JsonNode node) {
+        JsonNode template = node.path("template");
+        return new ReportCompareVO.ReportSummary(report.getId(), report.getPeriod(),
+                template.path("name").asText(report.getTemplateName()),
+                template.path("version").isNumber() ? template.path("version").asInt()
+                        : report.getTemplateVersion(),
+                node.path("datasetVersion").asText(null));
+    }
+
+    private static ReportVO toVO(Report report, String versionLabel, List<String> sections) {
+        return new ReportVO(report.getId(), report.getPeriod(), report.getScope(),
+                report.getStatus(), versionLabel, report.getTemplateId(),
+                report.getTemplateName(), report.getTemplateVersion(), sections,
+                report.getJsonBody(), report.getCreatedAt());
+    }
+
+    private static String renderHtml(String period, String version, ReportTemplate template,
+                                     List<String> sections, List<ReportMetric> metrics,
+                                     List<FindingVO> findings, List<ActionVO> actions) {
         StringBuilder html = new StringBuilder();
         html.append("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
                 .append("<title>Operations report</title>")
@@ -192,19 +335,52 @@ public class ReportService {
                 .append("table{border-collapse:collapse;min-width:420px}")
                 .append("th,td{border:1px solid #ddd;padding:8px 12px;text-align:left}")
                 .append("th{background:#fafafa}</style></head><body>")
-                .append("<h1>Operations report</h1>")
-                .append("<p>Period: ").append(escape(period))
-                .append(" · Dataset: ").append(escape(version == null ? "-" : version))
-                .append("</p>")
-                .append("<table><thead><tr><th>Metric</th><th>Value</th><th>Unit</th></tr></thead><tbody>");
-        for (ReportMetric metric : metrics) {
-            html.append("<tr><td>").append(escape(metric.code()))
-                    .append("</td><td>").append(metric.value() == null ? "-" : metric.value())
-                    .append("</td><td>").append(escape(metric.unit()))
-                    .append("</td></tr>");
+                .append("<h1>Operations report</h1>");
+        if (sections.contains(ReportSections.SUMMARY)) {
+            html.append("<p>Period: ").append(escape(period))
+                    .append(" · Dataset: ").append(escape(version == null ? "-" : version));
+            if (template != null) {
+                html.append(" · Template: ").append(escape(template.getName()))
+                        .append(" v").append(template.getVersion());
+            }
+            html.append("</p>");
         }
-        html.append("</tbody></table>")
-                .append("<p style=\"color:#888;font-size:12px\">")
+        if (sections.contains(ReportSections.METRICS)) {
+            html.append("<h2>Metrics</h2><table><thead><tr><th>Metric</th><th>Value</th>")
+                    .append("<th>Unit</th></tr></thead><tbody>");
+            for (ReportMetric metric : metrics) {
+                html.append("<tr><td>").append(escape(metric.code()))
+                        .append("</td><td>").append(metric.value() == null ? "-" : metric.value())
+                        .append("</td><td>").append(escape(metric.unit()))
+                        .append("</td></tr>");
+            }
+            html.append("</tbody></table>");
+        }
+        if (sections.contains(ReportSections.FINDINGS)) {
+            html.append("<h2>Items to verify</h2><table><thead><tr><th>Rule</th><th>Object</th>")
+                    .append("<th>Amount</th><th>Status</th></tr></thead><tbody>");
+            for (FindingVO finding : findings) {
+                html.append("<tr><td>").append(escape(finding.ruleId()))
+                        .append("</td><td>").append(escape(finding.objectKey()))
+                        .append("</td><td>").append(finding.amount() == null ? "-" : finding.amount())
+                        .append("</td><td>").append(escape(finding.status()))
+                        .append("</td></tr>");
+            }
+            html.append("</tbody></table>");
+        }
+        if (sections.contains(ReportSections.ACTIONS)) {
+            html.append("<h2>Actions</h2><table><thead><tr><th>Title</th><th>Owner</th>")
+                    .append("<th>Due</th><th>Status</th></tr></thead><tbody>");
+            for (ActionVO action : actions) {
+                html.append("<tr><td>").append(escape(action.title()))
+                        .append("</td><td>").append(escape(action.owner()))
+                        .append("</td><td>").append(action.dueDate() == null ? "-" : action.dueDate())
+                        .append("</td><td>").append(escape(action.status()))
+                        .append("</td></tr>");
+            }
+            html.append("</tbody></table>");
+        }
+        html.append("<p style=\"color:#888;font-size:12px\">")
                 .append("Generated from imported data. Verify metric definitions and evidence before use.")
                 .append("</p></body></html>");
         return html.toString();
@@ -217,6 +393,11 @@ public class ReportService {
     private record ReportMetric(String code, String unit, BigDecimal value) {
     }
 
-    private record ReportBody(String period, String datasetVersion, List<ReportMetric> metrics) {
+    private record TemplateInfo(Long id, String name, Integer version) {
+    }
+
+    private record ReportBody(String period, String datasetVersion, TemplateInfo template,
+                              List<String> sections, List<ReportMetric> metrics,
+                              List<FindingVO> findings, List<ActionVO> actions) {
     }
 }

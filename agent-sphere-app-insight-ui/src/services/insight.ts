@@ -86,8 +86,50 @@ export interface ReportItem {
   scope: string;
   status: string;
   datasetVersion?: string;
+  templateId?: number | null;
+  templateName?: string | null;
+  templateVersion?: number | null;
+  sections?: string[] | null;
   jsonBody?: string;
   createdAt?: string;
+}
+
+export interface ReportTemplateItem {
+  id: number;
+  name: string;
+  scope: string;
+  sections: string[];
+  status: string;
+  version: number;
+  remark?: string | null;
+  createdAt?: string;
+}
+
+export interface ReportMetricDelta {
+  code: string;
+  base: number | null;
+  target: number | null;
+  delta: number | null;
+}
+
+export interface ReportCompare {
+  base: {
+    id: number;
+    period: string;
+    templateName?: string | null;
+    templateVersion?: number | null;
+    datasetVersion?: string | null;
+  };
+  target: {
+    id: number;
+    period: string;
+    templateName?: string | null;
+    templateVersion?: number | null;
+    datasetVersion?: string | null;
+  };
+  metrics: ReportMetricDelta[];
+  baseFindingCount: number;
+  targetFindingCount: number;
 }
 
 export interface FieldMapping {
@@ -96,6 +138,101 @@ export interface FieldMapping {
   dataType: string;
   unit?: string;
   pii: boolean;
+}
+
+export interface MetricResult {
+  code: string;
+  unit: string;
+  value: number | null;
+  datasetVersionId: number;
+  datasetVersion: string;
+  asOf: string;
+  rowCount: number;
+}
+
+export interface MetricDefinition {
+  code: string;
+  name: string;
+  unit: string;
+  aggregation: string;
+  source: string;
+  version: string;
+  definition?: string | null;
+  limitations?: string | null;
+}
+
+export interface MetricBreakdownItem {
+  objectKey: string;
+  value: number | null;
+}
+
+export interface MetricBreakdown {
+  code: string;
+  unit: string;
+  dimension: string;
+  items: MetricBreakdownItem[];
+}
+
+export interface MetricSeriesPoint {
+  datasetVersion: string;
+  asOf: string | null;
+  value: number | null;
+}
+
+export interface MetricSeries {
+  code: string;
+  unit: string;
+  points: MetricSeriesPoint[];
+}
+
+export interface AnalysisItem {
+  id: number;
+  question: string;
+  answer?: string | null;
+  sessionId?: number | null;
+  runId?: number | null;
+  datasetVersionId?: number | null;
+  status?: string;
+  createdAt?: string;
+}
+
+export interface ActionItem {
+  id: number;
+  findingId?: number | null;
+  datasetVersionId?: number | null;
+  title: string;
+  owner?: string | null;
+  dueDate?: string | null;
+  measure?: string | null;
+  status: string;
+  evidenceNote?: string | null;
+  verification?: string | null;
+  createdAt?: string;
+}
+
+export interface AuditItem {
+  id: number;
+  action: string;
+  objectType?: string | null;
+  objectId?: string | null;
+  detail?: string | null;
+  username?: string | null;
+  createdAt?: string;
+}
+
+export interface KnowledgeItem {
+  id: number;
+  title: string;
+  category?: string | null;
+  department?: string | null;
+  summary?: string | null;
+  content?: string | null;
+  applicableConditions?: string | null;
+  status: string;
+  version?: number;
+  ownerName?: string | null;
+  publishedAt?: string | null;
+  createdAt?: string;
 }
 
 export interface JobItem {
@@ -123,6 +260,174 @@ export interface DatasourceItem {
   name: string;
   sourceType: string;
   status: string;
+  createdAt?: string;
+}
+
+export interface DatasetItem {
+  id: number;
+  name: string;
+  entity?: string | null;
+  status: string;
+  versionCount: number;
+  latestVersion?: string | null;
+  latestStatus?: string | null;
+  latestAsOf?: string | null;
+  rowCount?: number | null;
+  updatedAt?: string | null;
+}
+
+export interface DatasetVersionItem {
+  id: number;
+  datasetId: number;
+  datasetName?: string | null;
+  version: string;
+  status: string;
+  asOf?: string | null;
+  rowCount?: number | null;
+  createdByName?: string | null;
+  createdAt?: string | null;
+}
+
+export interface ModelEntity {
+  name: string;
+  keyField: string;
+  fields: string[];
+}
+
+export interface ModelRelation {
+  from: string;
+  to: string;
+  key: string;
+  description: string;
+}
+
+export interface ModelSummary {
+  datasetVersionId?: number | null;
+  datasetVersion?: string | null;
+  entities: ModelEntity[];
+  fields: FieldMapping[];
+  metrics: MetricDefinition[];
+  relations: ModelRelation[];
+}
+
+export interface MethodItem {
+  id: number;
+  name: string;
+  category?: string | null;
+  description?: string | null;
+  steps: string[];
+  applicableScope?: string | null;
+  evidenceRequirements?: string | null;
+  status: string;
+  version: number;
+  ownerName?: string | null;
+  createdAt?: string;
+}
+
+export interface MethodStepResult {
+  index: number;
+  title: string;
+  status: string;
+  note?: string | null;
+}
+
+export interface MethodRun {
+  methodId: number;
+  methodName: string;
+  methodVersion: number;
+  datasetVersionId: number;
+  steps: MethodStepResult[];
+  gaps: string[];
+}
+
+export interface ScenarioAssumptions {
+  priceChangePct?: number | null;
+  volumeChangePct?: number | null;
+  costChangePct?: number | null;
+}
+
+export interface ScenarioResult {
+  datasetVersionId: number;
+  baseRevenue: number;
+  scenarioRevenue: number;
+  revenueDelta: number;
+  baseGrossProfit: number;
+  scenarioGrossProfit: number;
+  grossProfitDelta: number;
+  scenarioMargin: number | null;
+  notes: string[];
+}
+
+export interface ScenarioItem {
+  id: number;
+  name: string;
+  datasetVersionId: number;
+  assumptions: ScenarioAssumptions;
+  result: ScenarioResult;
+  status: string;
+  createdByName?: string | null;
+  createdAt?: string;
+}
+
+export interface ReadinessDimension {
+  code: string;
+  status: string;
+  detail: string;
+}
+
+export interface Readiness {
+  datasetVersionId: number;
+  datasetVersion: string;
+  score: number;
+  dimensions: ReadinessDimension[];
+  gaps: string[];
+}
+
+export interface TraceRow {
+  rowNo: number;
+  data: string;
+}
+
+export interface DeliveryItem {
+  objectKey: string;
+  lineCount: number;
+  delivered: number;
+  onTime: number;
+  onTimeRate: number | null;
+}
+
+export interface CashflowItem {
+  objectKey: string;
+  receivable: number;
+  current: number;
+  days1To30: number;
+  days31To60: number;
+  daysOver60: number;
+}
+
+export interface StrategySignal {
+  code: string;
+  severity: string;
+  objectKey?: string | null;
+  amount?: number | null;
+}
+
+export interface StrategyResult {
+  datasetVersionId: number;
+  signals: StrategySignal[];
+}
+
+export interface BudgetItem {
+  id: number;
+  budgetYear: number;
+  department: string;
+  metricCode: string;
+  targetValue: number | null;
+  actualValue: number | null;
+  variance: number | null;
+  version: number;
+  status: string;
+  remark?: string | null;
   createdAt?: string;
 }
 
@@ -172,6 +477,189 @@ export function importWorkbook(
   return api<ImportResult>(`${BASE}/datasets/import`, {
     method: 'POST',
     data,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getMetric(
+  token: string,
+  code: string,
+  datasetVersionId: number,
+) {
+  return api<MetricResult>(`${BASE}/metrics/${code}`, {
+    method: 'GET',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getMetricDefinitions(token: string) {
+  return api<MetricDefinition[]>(`${BASE}/metrics`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getMetricSeries(
+  token: string,
+  code: string,
+  datasetVersionId: number,
+) {
+  return api<MetricSeries>(`${BASE}/metrics/${code}/series`, {
+    method: 'GET',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getMetricBreakdown(
+  token: string,
+  code: string,
+  datasetVersionId: number,
+  dimension = 'order_line',
+) {
+  return api<MetricBreakdown>(`${BASE}/metrics/${code}/breakdown`, {
+    method: 'GET',
+    params: { datasetVersionId, dimension },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getAnalyses(token: string) {
+  return api<AnalysisItem[]>(`${BASE}/analyses`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getAnalysis(token: string, id: number) {
+  return api<AnalysisItem>(`${BASE}/analyses/${id}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createAnalysis(
+  token: string,
+  body: {
+    question: string;
+    answer: string;
+    sessionId?: number;
+    runId?: number;
+    datasetVersionId?: number;
+  },
+) {
+  return api<AnalysisItem>(`${BASE}/analyses`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getActions(token: string, status?: string) {
+  return api<ActionItem[]>(`${BASE}/actions`, {
+    method: 'GET',
+    params: status ? { status } : undefined,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createAction(
+  token: string,
+  body: {
+    title: string;
+    findingId?: number;
+    datasetVersionId?: number;
+    owner?: string;
+    dueDate?: string;
+    measure?: string;
+    evidenceNote?: string;
+    verification?: string;
+  },
+) {
+  return api<ActionItem>(`${BASE}/actions`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function updateActionStatus(
+  token: string,
+  actionId: number,
+  status: string,
+) {
+  return api<ActionItem>(`${BASE}/actions/${actionId}`, {
+    method: 'PATCH',
+    data: { status },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getAudit(token: string, limit = 50) {
+  return api<AuditItem[]>(`${BASE}/audit`, {
+    method: 'GET',
+    params: { limit },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getKnowledge(token: string, keyword?: string) {
+  return api<KnowledgeItem[]>(`${BASE}/knowledge`, {
+    method: 'GET',
+    params: keyword ? { keyword } : undefined,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createKnowledge(
+  token: string,
+  body: {
+    title: string;
+    category?: string;
+    department?: string;
+    summary?: string;
+    content?: string;
+    applicableConditions?: string;
+  },
+) {
+  return api<KnowledgeItem>(`${BASE}/knowledge`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function publishKnowledge(token: string, id: number) {
+  return api<KnowledgeItem>(`${BASE}/knowledge/${id}/publish`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function updateKnowledgeStatus(
+  token: string,
+  id: number,
+  status: string,
+) {
+  return api<KnowledgeItem>(`${BASE}/knowledge/${id}`, {
+    method: 'PATCH',
+    data: { status },
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
@@ -227,11 +715,275 @@ export function getReports(token: string, period?: string) {
 
 export function createReport(
   token: string,
-  body: { period: string; datasetVersionId?: number; scope?: string },
+  body: {
+    period: string;
+    datasetVersionId?: number;
+    scope?: string;
+    templateId?: number;
+    sections?: string[];
+  },
 ) {
   return api<ReportItem>(`${BASE}/reports`, {
     method: 'POST',
     data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getReportTemplates(token: string) {
+  return api<ReportTemplateItem[]>(`${BASE}/report-templates`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createReportTemplate(
+  token: string,
+  body: {
+    name: string;
+    scope?: string;
+    sections: string[];
+    remark?: string;
+  },
+) {
+  return api<ReportTemplateItem>(`${BASE}/report-templates`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function publishReportTemplate(token: string, id: number) {
+  return api<ReportTemplateItem>(`${BASE}/report-templates/${id}/publish`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function compareReport(
+  token: string,
+  reportId: number,
+  againstId: number,
+) {
+  return api<ReportCompare>(`${BASE}/reports/${reportId}/compare`, {
+    method: 'GET',
+    params: { againstId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getDatasets(token: string) {
+  return api<DatasetItem[]>(`${BASE}/datasets`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getDatasetVersions(token: string, datasetId?: number) {
+  return api<DatasetVersionItem[]>(`${BASE}/datasets/versions`, {
+    method: 'GET',
+    params: datasetId ? { datasetId } : undefined,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function publishDatasetVersion(token: string, id: number) {
+  return api<DatasetVersionItem>(`${BASE}/datasets/versions/${id}/publish`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getModelSummary(token: string, datasetVersionId?: number) {
+  return api<ModelSummary>(`${BASE}/model/summary`, {
+    method: 'GET',
+    params: datasetVersionId ? { datasetVersionId } : undefined,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getMethods(token: string, keyword?: string) {
+  return api<MethodItem[]>(`${BASE}/methods`, {
+    method: 'GET',
+    params: keyword ? { keyword } : undefined,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createMethod(
+  token: string,
+  body: {
+    name: string;
+    category?: string;
+    description?: string;
+    steps: string[];
+    applicableScope?: string;
+    evidenceRequirements?: string;
+  },
+) {
+  return api<MethodItem>(`${BASE}/methods`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function publishMethod(token: string, id: number) {
+  return api<MethodItem>(`${BASE}/methods/${id}/publish`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function runMethod(token: string, id: number, datasetVersionId: number) {
+  return api<MethodRun>(`${BASE}/methods/${id}/run`, {
+    method: 'POST',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getScenarios(token: string) {
+  return api<ScenarioItem[]>(`${BASE}/scenarios`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function previewScenario(
+  token: string,
+  body: {
+    name: string;
+    datasetVersionId: number;
+    priceChangePct?: number;
+    volumeChangePct?: number;
+    costChangePct?: number;
+  },
+) {
+  return api<ScenarioResult>(`${BASE}/scenarios/preview`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function saveScenario(
+  token: string,
+  body: {
+    name: string;
+    datasetVersionId: number;
+    priceChangePct?: number;
+    volumeChangePct?: number;
+    costChangePct?: number;
+  },
+) {
+  return api<ScenarioItem>(`${BASE}/scenarios`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getReadiness(token: string, datasetVersionId: number) {
+  return api<Readiness>(`${BASE}/readiness`, {
+    method: 'GET',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function searchTrace(
+  token: string,
+  datasetVersionId: number,
+  keyword?: string,
+) {
+  return api<TraceRow[]>(`${BASE}/trace`, {
+    method: 'GET',
+    params: { datasetVersionId, keyword },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getDeliveries(token: string, datasetVersionId: number) {
+  return api<DeliveryItem[]>(`${BASE}/trace/deliveries`, {
+    method: 'GET',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getCashflow(token: string, datasetVersionId: number) {
+  return api<CashflowItem[]>(`${BASE}/trace/cashflow`, {
+    method: 'GET',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getStrategy(token: string, datasetVersionId: number) {
+  return api<StrategyResult>(`${BASE}/strategy`, {
+    method: 'GET',
+    params: { datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getBudgets(
+  token: string,
+  year?: number,
+  datasetVersionId?: number,
+) {
+  return api<BudgetItem[]>(`${BASE}/budgets`, {
+    method: 'GET',
+    params: { year, datasetVersionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createBudget(
+  token: string,
+  body: {
+    budgetYear: number;
+    department?: string;
+    metricCode: string;
+    targetValue: number;
+    remark?: string;
+  },
+) {
+  return api<BudgetItem>(`${BASE}/budgets`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function updateBudgetStatus(token: string, id: number, status: string) {
+  return api<BudgetItem>(`${BASE}/budgets/${id}`, {
+    method: 'PATCH',
+    data: { status },
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });

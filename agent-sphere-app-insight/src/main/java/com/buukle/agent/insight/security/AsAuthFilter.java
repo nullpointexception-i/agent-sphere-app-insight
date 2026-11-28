@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -15,7 +16,10 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Requires a valid AS token for insight APIs and fails closed when AS is unavailable. */
 @Component
@@ -28,8 +32,14 @@ public class AsAuthFilter extends OncePerRequestFilter {
     private static final String READ_METHOD_GET = "GET";
     private static final String READ_METHOD_HEAD = "HEAD";
     private static final String READ_METHOD_OPTIONS = "OPTIONS";
-    private static final Set<String> WRITE_ROLES =
-            Set.of("ADMIN", "TENANT_ADMIN", "ANALYST");
+    private static final String DEFAULT_WRITE_ROLES = "ADMIN,TENANT_ADMIN,ANALYST";
+
+    @Value("${insight.security.write-roles:" + DEFAULT_WRITE_ROLES + "}")
+    void setWriteRoles(String roles) {
+        this.writeRoles = parseRoles(roles);
+    }
+
+    private Set<String> writeRoles = parseRoles(DEFAULT_WRITE_ROLES);
 
     private final AsIntrospectPort introspectPort;
 
@@ -103,10 +113,18 @@ public class AsAuthFilter extends OncePerRequestFilter {
                 && !READ_METHOD_OPTIONS.equalsIgnoreCase(method);
     }
 
-    private static boolean canWrite(AsClaims claims) {
+    private boolean canWrite(AsClaims claims) {
         return claims.roles().stream()
                 .filter(role -> role != null)
-                .map(role -> role.trim().toUpperCase())
-                .anyMatch(WRITE_ROLES::contains);
+                .map(role -> role.trim().toUpperCase(Locale.ROOT))
+                .anyMatch(writeRoles::contains);
+    }
+
+    private static Set<String> parseRoles(String roles) {
+        return Arrays.stream(roles.split(","))
+                .map(String::trim)
+                .filter(role -> !role.isEmpty())
+                .map(role -> role.toUpperCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
     }
 }

@@ -1,7 +1,10 @@
 package com.buukle.agent.insight.module.metric.controller;
 
 import com.buukle.agent.insight.common.dto.ApiResponse;
+import com.buukle.agent.insight.module.metric.dto.MetricDefinitionVO;
+import com.buukle.agent.insight.module.metric.dto.MetricBreakdownVO;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
+import com.buukle.agent.insight.module.metric.dto.MetricSeriesVO;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
 import com.buukle.agent.insight.security.dto.AsClaims;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +25,46 @@ public class MetricController {
 
     public MetricController(MetricQueryService queryService) {
         this.queryService = queryService;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<java.util.List<MetricDefinitionVO>>> definitions(
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    queryService.definitions(claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{code}/series")    public ResponseEntity<ApiResponse<MetricSeriesVO>> series(
+            @PathVariable String code,
+            @RequestParam Long datasetVersionId,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    queryService.series(code, datasetVersionId, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{code}/breakdown")
+    public ResponseEntity<ApiResponse<MetricBreakdownVO>> breakdown(
+            @PathVariable String code,
+            @RequestParam Long datasetVersionId,
+            @RequestParam(required = false) String dimension,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    queryService.breakdown(code, datasetVersionId, dimension, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
     }
 
     @GetMapping("/{code}")

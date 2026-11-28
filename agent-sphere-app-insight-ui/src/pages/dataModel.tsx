@@ -1,0 +1,175 @@
+import { useIntl } from '@umijs/max';
+import { Alert, Card, Descriptions, Space, Table, Tag, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { PageShell } from '@/components/PageShell';
+import { getModelSummary, type ModelSummary } from '@/services/insight';
+import { useShell } from '@/shell/context';
+
+export default function ModelPage() {
+  const intl = useIntl();
+  const shell = useShell();
+  const token = shell.getToken();
+  const [summary, setSummary] = useState<ModelSummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const t = (id: string) => intl.formatMessage({ id });
+  const raw = localStorage.getItem('insight.datasetVersionId');
+  const datasetVersionId = raw ? Number(raw) : 0;
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getModelSummary(
+      token,
+      Number.isFinite(datasetVersionId) && datasetVersionId > 0
+        ? datasetVersionId
+        : undefined,
+    )
+      .then((data) => {
+        if (active) {
+          setSummary(data);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, datasetVersionId]);
+
+  return (
+    <PageShell
+      title={t('menu.model')}
+      description={t('pages.model.description')}
+    >
+      {failed ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={t('pages.model.failed')}
+        />
+      ) : null}
+      {!summary?.datasetVersionId ? (
+        <Alert type="info" showIcon title={t('pages.model.noDataset')} />
+      ) : (
+        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+          <Card size="small">
+            <Descriptions size="small" column={2}>
+              <Descriptions.Item label={t('pages.trusted.datasetVersion')}>
+                {summary.datasetVersion ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.trusted.rowCount')}>
+                {summary.fields.length}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+
+          <Card size="small" title={t('pages.model.entities')}>
+            <Table
+              size="small"
+              rowKey="name"
+              pagination={false}
+              dataSource={summary.entities}
+              columns={[
+                { title: t('pages.model.entity'), dataIndex: 'name' },
+                {
+                  title: t('pages.model.keyField'),
+                  dataIndex: 'keyField',
+                  width: 160,
+                },
+                {
+                  title: t('pages.model.fields'),
+                  dataIndex: 'fields',
+                  render: (value: string[]) => (
+                    <Space size={4} wrap>
+                      {value.map((field) => (
+                        <Tag key={field}>{field}</Tag>
+                      ))}
+                    </Space>
+                  ),
+                },
+              ]}
+            />
+          </Card>
+
+          <Card size="small" title={t('pages.model.fieldsTitle')}>
+            <Table
+              size="small"
+              rowKey="physicalColumn"
+              pagination={false}
+              dataSource={summary.fields}
+              columns={[
+                {
+                  title: t('pages.model.semanticField'),
+                  dataIndex: 'semanticField',
+                },
+                {
+                  title: t('pages.model.physicalColumn'),
+                  dataIndex: 'physicalColumn',
+                },
+                {
+                  title: t('pages.model.dataType'),
+                  dataIndex: 'dataType',
+                  width: 110,
+                },
+                {
+                  title: t('pages.model.pii'),
+                  dataIndex: 'pii',
+                  width: 90,
+                  render: (value: boolean) =>
+                    value ? <Tag color="red">PII</Tag> : '-',
+                },
+              ]}
+            />
+          </Card>
+
+          <Card size="small" title={t('pages.model.metrics')}>
+            <Table
+              size="small"
+              rowKey="code"
+              pagination={false}
+              dataSource={summary.metrics}
+              columns={[
+                {
+                  title: t('pages.metrics.code'),
+                  dataIndex: 'code',
+                  width: 90,
+                },
+                { title: t('pages.metrics.name'), dataIndex: 'name' },
+                {
+                  title: t('pages.metrics.unit'),
+                  dataIndex: 'unit',
+                  width: 90,
+                },
+                { title: t('pages.metrics.definition'), dataIndex: 'source' },
+              ]}
+            />
+          </Card>
+
+          <Card size="small" title={t('pages.model.relations')}>
+            <Table
+              size="small"
+              rowKey={(row) => `${row.from}-${row.to}-${row.key}`}
+              pagination={false}
+              dataSource={summary.relations}
+              columns={[
+                { title: t('pages.model.from'), dataIndex: 'from', width: 140 },
+                { title: t('pages.model.to'), dataIndex: 'to', width: 140 },
+                { title: t('pages.model.key'), dataIndex: 'key', width: 140 },
+                {
+                  title: t('pages.model.relation'),
+                  dataIndex: 'description',
+                  render: (value: string) => (
+                    <Typography.Text type="secondary">{value}</Typography.Text>
+                  ),
+                },
+              ]}
+            />
+          </Card>
+        </Space>
+      )}
+    </PageShell>
+  );
+}

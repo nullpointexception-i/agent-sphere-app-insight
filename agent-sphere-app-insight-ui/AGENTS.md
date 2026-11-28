@@ -15,8 +15,9 @@
 ```
 agent-sphere-app-insight-ui/
   config/                 Umi config (qiankun slave, routes, proxy)
-  src/pages/              overview / findings / reports / datasources / settings
+  src/pages/              layout pages, analysis, data, reports, methods, scenarios
   src/components/         shared presentational components
+  src/constants/          menu/page metadata
   src/contracts/          contract types + fixtures maintained in this repo
   src/locales/            zh-CN + en-US copy
   src/services/           API clients (insight-api)

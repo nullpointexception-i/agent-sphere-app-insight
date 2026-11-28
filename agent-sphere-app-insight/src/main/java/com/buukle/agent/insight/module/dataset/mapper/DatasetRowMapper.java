@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.dataset.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.buukle.agent.insight.module.dataset.dto.FindingCandidate;
 import com.buukle.agent.insight.module.dataset.entity.DatasetRow;
+import com.buukle.agent.insight.module.metric.dto.MetricBreakdownVO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -78,6 +79,39 @@ public interface DatasetRowMapper extends BaseMapper<DatasetRow> {
                                                   @Param("orderField") String orderField,
                                                   @Param("versionId") Long versionId,
                                                   @Param("limit") int limit);
+
+    /** Sums one JSONB numeric field grouped by another field. */
+    @Select("""
+            SELECT COALESCE(NULLIF(jsonb_extract_path_text(data, #{groupField}), ''), 'unknown') AS objectKey,
+                   COALESCE(SUM(CAST(NULLIF(jsonb_extract_path_text(data, #{field}), '') AS numeric)), 0) AS numerator,
+                   NULL::numeric AS denominator
+            FROM insight_dataset_row
+            WHERE dataset_version_id = #{versionId} AND delete_flag = FALSE
+            GROUP BY objectKey
+            ORDER BY numerator DESC
+            LIMIT #{limit}
+            """)
+    List<MetricBreakdownVO.Row> groupedSum(@Param("field") String field,
+                                           @Param("groupField") String groupField,
+                                           @Param("versionId") Long versionId,
+                                           @Param("limit") int limit);
+
+    /** Sums numerator and denominator fields grouped by another field. */
+    @Select("""
+            SELECT COALESCE(NULLIF(jsonb_extract_path_text(data, #{groupField}), ''), 'unknown') AS objectKey,
+                   COALESCE(SUM(CAST(NULLIF(jsonb_extract_path_text(data, #{numeratorField}), '') AS numeric)), 0) AS numerator,
+                   COALESCE(SUM(CAST(NULLIF(jsonb_extract_path_text(data, #{denominatorField}), '') AS numeric)), 0) AS denominator
+            FROM insight_dataset_row
+            WHERE dataset_version_id = #{versionId} AND delete_flag = FALSE
+            GROUP BY objectKey
+            ORDER BY numerator DESC
+            LIMIT #{limit}
+            """)
+    List<MetricBreakdownVO.Row> groupedRatio(@Param("numeratorField") String numeratorField,
+                                             @Param("denominatorField") String denominatorField,
+                                             @Param("groupField") String groupField,
+                                             @Param("versionId") Long versionId,
+                                             @Param("limit") int limit);
 
     /** Total rows in one dataset version. */
     @Select("""

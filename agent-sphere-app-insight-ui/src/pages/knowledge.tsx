@@ -1,0 +1,204 @@
+import { useIntl, useNavigate } from '@umijs/max';
+import type { TableColumnsType } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Input,
+  Modal,
+  Space,
+  Table,
+  Tag,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import { PageShell } from '@/components/PageShell';
+import {
+  createKnowledge,
+  getKnowledge,
+  type KnowledgeItem,
+  publishKnowledge,
+  updateKnowledgeStatus,
+} from '@/services/insight';
+import { useShell } from '@/shell/context';
+
+export default function KnowledgePage() {
+  const intl = useIntl();
+  const navigate = useNavigate();
+  const shell = useShell();
+  const token = shell.getToken();
+  const [items, setItems] = useState<KnowledgeItem[]>([]);
+  const [keyword, setKeyword] = useState('');
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ title: '', summary: '', content: '' });
+  const [failed, setFailed] = useState(false);
+  const t = (id: string) => intl.formatMessage({ id });
+
+  const load = (search = keyword) => {
+    if (!token) return;
+    getKnowledge(token, search || undefined)
+      .then((data) => {
+        setItems(data);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
+  };
+
+  useEffect(() => {
+    load('');
+  }, [token]);
+
+  const save = async () => {
+    if (!token || !form.title.trim()) return;
+    setSaving(true);
+    try {
+      await createKnowledge(token, form);
+      setOpen(false);
+      setForm({ title: '', summary: '', content: '' });
+      load();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publish = async (id: number) => {
+    if (!token) return;
+    try {
+      await publishKnowledge(token, id);
+      load();
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  const archive = async (id: number) => {
+    if (!token) return;
+    try {
+      await updateKnowledgeStatus(token, id, 'ARCHIVED');
+      load();
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  const ask = (row: KnowledgeItem) => {
+    const question = [row.title, row.summary, row.content]
+      .filter(Boolean)
+      .join('：');
+    localStorage.setItem('insight.pendingQuestion', question);
+    navigate('/ask');
+  };
+
+  const columns: TableColumnsType<KnowledgeItem> = [
+    { title: t('pages.knowledge.title'), dataIndex: 'title' },
+    { title: t('pages.knowledge.category'), dataIndex: 'category', width: 120 },
+    { title: t('pages.knowledge.owner'), dataIndex: 'ownerName', width: 140 },
+    {
+      title: t('pages.knowledge.status'),
+      dataIndex: 'status',
+      width: 120,
+      render: (value: string) => (
+        <Tag color={value === 'PUBLISHED' ? 'green' : 'gold'}>{value}</Tag>
+      ),
+    },
+    {
+      title: '',
+      width: 230,
+      render: (_, row) => (
+        <Space size={0}>
+          <Button type="link" size="small" onClick={() => ask(row)}>
+            {t('pages.knowledge.ask')}
+          </Button>
+          {row.status !== 'PUBLISHED' ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void publish(row.id)}
+            >
+              {t('pages.knowledge.publish')}
+            </Button>
+          ) : (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void archive(row.id)}
+            >
+              {t('pages.knowledge.archive')}
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <PageShell
+      title={t('menu.knowledge')}
+      description={t('pages.knowledge.description')}
+    >
+      {failed ? (
+        <Alert type="warning" showIcon title={t('pages.knowledge.failed')} />
+      ) : null}
+      <Space style={{ marginBottom: 12 }}>
+        <Input.Search
+          allowClear
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+          onSearch={(value) => load(value)}
+          placeholder={t('pages.knowledge.search')}
+          style={{ width: 320 }}
+        />
+        <Button type="primary" onClick={() => setOpen(true)}>
+          {t('pages.knowledge.create')}
+        </Button>
+      </Space>
+      <Card size="small">
+        <Table
+          size="small"
+          rowKey="id"
+          columns={columns}
+          dataSource={items}
+          pagination={false}
+          locale={{ emptyText: t('pages.knowledge.empty') }}
+        />
+      </Card>
+
+      <Modal
+        open={open}
+        title={t('pages.knowledge.create')}
+        okText={t('pages.knowledge.save')}
+        confirmLoading={saving}
+        onOk={() => void save()}
+        onCancel={() => setOpen(false)}
+      >
+        <Space orientation="vertical" style={{ width: '100%' }}>
+          <Input
+            value={form.title}
+            onChange={(event) =>
+              setForm({ ...form, title: event.target.value })
+            }
+            placeholder={t('pages.knowledge.title')}
+          />
+          <Input
+            value={form.summary}
+            onChange={(event) =>
+              setForm({ ...form, summary: event.target.value })
+            }
+            placeholder={t('pages.knowledge.summary')}
+          />
+          <Input.TextArea
+            rows={4}
+            value={form.content}
+            onChange={(event) =>
+              setForm({ ...form, content: event.target.value })
+            }
+            placeholder={t('pages.knowledge.content')}
+          />
+        </Space>
+      </Modal>
+    </PageShell>
+  );
+}

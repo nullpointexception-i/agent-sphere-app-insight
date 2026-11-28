@@ -1,10 +1,13 @@
-import { useIntl } from '@umijs/max';
+import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
 import {
   Alert,
   Button,
+  Card,
+  Checkbox,
   Input,
   Modal,
+  Select,
   Space,
   Table,
   Tag,
@@ -13,26 +16,45 @@ import {
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
+  compareReport,
   createReport,
+  createReportTemplate,
   downloadReportHtml,
   getReportHtml,
   getReports,
+  getReportTemplates,
+  publishReportTemplate,
+  type ReportCompare,
   type ReportItem,
+  type ReportTemplateItem,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 const DATASET_VERSION_KEY = 'insight.datasetVersionId';
+const SECTIONS = ['SUMMARY', 'METRICS', 'FINDINGS', 'ACTIONS'];
+const DEFAULT_SECTIONS = ['SUMMARY', 'METRICS', 'FINDINGS'];
 
 export default function ReportsPage() {
   const intl = useIntl();
+  const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
   const [period, setPeriod] = useState('2026-10');
   const [reports, setReports] = useState<ReportItem[]>([]);
+  const [templates, setTemplates] = useState<ReportTemplateItem[]>([]);
+  const [templateId, setTemplateId] = useState<number | undefined>();
   const [detail, setDetail] = useState<ReportItem | null>(null);
   const [htmlDetail, setHtmlDetail] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [templateSections, setTemplateSections] =
+    useState<string[]>(DEFAULT_SECTIONS);
+  const [templateSaving, setTemplateSaving] = useState(false);
+  const [baseId, setBaseId] = useState<number | undefined>();
+  const [targetId, setTargetId] = useState<number | undefined>();
+  const [compare, setCompare] = useState<ReportCompare | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
 
   const datasetVersionId = Number(
@@ -42,8 +64,11 @@ export default function ReportsPage() {
   const load = () => {
     if (!token) return;
     getReports(token)
-      .then((items: ReportItem[]) => setReports(items))
+      .then(setReports)
       .catch(() => setReports([]));
+    getReportTemplates(token)
+      .then(setTemplates)
+      .catch(() => setError(t('pages.reports.templateFailed')));
   };
 
   useEffect(() => {
@@ -66,6 +91,7 @@ export default function ReportsPage() {
         period,
         datasetVersionId,
         scope: 'ALL',
+        templateId,
       });
       load();
     } catch {
@@ -75,12 +101,41 @@ export default function ReportsPage() {
     }
   };
 
+  const saveTemplate = async () => {
+    if (!token || !templateName.trim() || templateSections.length === 0) return;
+    setTemplateSaving(true);
+    try {
+      const saved = await createReportTemplate(token, {
+        name: templateName,
+        sections: templateSections,
+        scope: 'ALL',
+      });
+      setTemplateOpen(false);
+      setTemplateName('');
+      setTemplateSections(DEFAULT_SECTIONS);
+      setTemplateId(saved.id);
+      load();
+    } catch {
+      setError(t('pages.reports.templateFailed'));
+    } finally {
+      setTemplateSaving(false);
+    }
+  };
+
+  const publishTemplate = async (id: number) => {
+    if (!token) return;
+    try {
+      await publishReportTemplate(token, id);
+      load();
+    } catch {
+      setError(t('pages.reports.templateFailed'));
+    }
+  };
+
   const view = async (row: ReportItem) => {
     setDetail(row);
     setHtmlDetail(null);
-    if (!token) {
-      return;
-    }
+    if (!token) return;
     try {
       setHtmlDetail(await getReportHtml(token, row.id));
     } catch {
@@ -89,9 +144,7 @@ export default function ReportsPage() {
   };
 
   const download = async (row: ReportItem) => {
-    if (!token) {
-      return;
-    }
+    if (!token) return;
     try {
       const blob = await downloadReportHtml(token, row.id);
       const url = URL.createObjectURL(blob);
@@ -105,20 +158,39 @@ export default function ReportsPage() {
     }
   };
 
+  const runCompare = async () => {
+    if (!token || !baseId || !targetId) {
+      setError(t('pages.reports.noCompare'));
+      return;
+    }
+    try {
+      setCompare(await compareReport(token, targetId, baseId));
+    } catch {
+      setError(t('pages.reports.compareFailed'));
+    }
+  };
+
   const columns: TableColumnsType<ReportItem> = [
-    { title: t('pages.reports.period'), dataIndex: 'period', width: 120 },
-    { title: t('pages.reports.scope'), dataIndex: 'scope', width: 120 },
+    { title: t('pages.reports.period'), dataIndex: 'period', width: 110 },
+    { title: t('pages.reports.scope'), dataIndex: 'scope', width: 100 },
+    {
+      title: t('pages.reports.templateName'),
+      dataIndex: 'templateName',
+      width: 180,
+      render: (value: string | null, row) =>
+        value ? `${value} v${row.templateVersion ?? 1}` : '-',
+    },
     {
       title: t('pages.reports.status'),
       dataIndex: 'status',
-      width: 120,
+      width: 100,
       render: (value: string) => <Tag>{value}</Tag>,
     },
     { title: t('pages.reports.version'), dataIndex: 'datasetVersion' },
     { title: t('pages.reports.createdAt'), dataIndex: 'createdAt' },
     {
       title: '',
-      width: 170,
+      width: 160,
       render: (_, row) => (
         <Space size={0}>
           <Button type="link" size="small" onClick={() => void view(row)}>
@@ -134,18 +206,101 @@ export default function ReportsPage() {
 
   return (
     <PageShell
-      title={t('pages.reports.title')}
+      title={t('menu.reports')}
       description={t('pages.reports.description')}
     >
-      <Space style={{ marginBottom: 16 }}>
+      <Card
+        size="small"
+        title={t('pages.reports.templatesTitle')}
+        extra={
+          <Button size="small" onClick={() => setTemplateOpen(true)}>
+            {t('pages.reports.templateCreate')}
+          </Button>
+        }
+        style={{ marginBottom: 16 }}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          pagination={false}
+          dataSource={templates}
+          locale={{ emptyText: t('pages.reports.empty') }}
+          columns={[
+            {
+              title: t('pages.reports.templateName'),
+              dataIndex: 'name',
+            },
+            {
+              title: t('pages.reports.templateVersion'),
+              dataIndex: 'version',
+              width: 110,
+            },
+            {
+              title: t('pages.reports.templateSections'),
+              dataIndex: 'sections',
+              render: (value: string[]) =>
+                value.map((section) => (
+                  <Tag key={section}>
+                    {t(`pages.reports.section.${section}`)}
+                  </Tag>
+                )),
+            },
+            {
+              title: t('common.status'),
+              dataIndex: 'status',
+              width: 110,
+              render: (value: string) => (
+                <Tag color={value === 'PUBLISHED' ? 'green' : 'gold'}>
+                  {value}
+                </Tag>
+              ),
+            },
+            {
+              title: '',
+              width: 100,
+              render: (_, row) =>
+                row.status !== 'PUBLISHED' ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => void publishTemplate(row.id)}
+                  >
+                    {t('pages.reports.templatePublish')}
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
+      </Card>
+
+      <Space style={{ marginBottom: 16 }} wrap>
         <Input
           value={period}
           onChange={(event) => setPeriod(event.target.value)}
           placeholder="2026-10"
-          style={{ width: 140 }}
+          style={{ width: 120 }}
+        />
+        <Select
+          allowClear
+          value={templateId}
+          placeholder={t('pages.reports.templatesTitle')}
+          options={templates
+            .filter((item) => item.status === 'PUBLISHED')
+            .map((item) => ({
+              value: item.id,
+              label: `${item.name} v${item.version}`,
+            }))}
+          onChange={setTemplateId}
+          style={{ width: 220 }}
         />
         <Button type="primary" loading={creating} onClick={create}>
           {t('pages.reports.create')}
+        </Button>
+        <Button onClick={() => navigate('/deliveries')}>
+          {t('menu.deliveries')}
+        </Button>
+        <Button onClick={() => navigate('/budgets')}>
+          {t('menu.budgets')}
         </Button>
       </Space>
 
@@ -159,14 +314,76 @@ export default function ReportsPage() {
         />
       ) : null}
 
-      <Table
-        size="small"
-        rowKey="id"
-        columns={columns}
-        dataSource={reports}
-        pagination={false}
-        locale={{ emptyText: t('pages.reports.empty') }}
-      />
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <Table
+          size="small"
+          rowKey="id"
+          columns={columns}
+          dataSource={reports}
+          pagination={false}
+          locale={{ emptyText: t('pages.reports.empty') }}
+        />
+      </Card>
+
+      <Card size="small" title={t('pages.reports.compareTitle')}>
+        <Space wrap style={{ marginBottom: 12 }}>
+          <Select
+            value={baseId}
+            placeholder={t('pages.reports.compareBase')}
+            options={reports.map((item) => ({
+              value: item.id,
+              label: `${item.period} · ${item.templateName ?? item.id}`,
+            }))}
+            onChange={setBaseId}
+            style={{ width: 220 }}
+          />
+          <Select
+            value={targetId}
+            placeholder={t('pages.reports.compareTarget')}
+            options={reports.map((item) => ({
+              value: item.id,
+              label: `${item.period} · ${item.templateName ?? item.id}`,
+            }))}
+            onChange={setTargetId}
+            style={{ width: 220 }}
+          />
+          <Button onClick={() => void runCompare()}>
+            {t('pages.reports.compare')}
+          </Button>
+        </Space>
+        {compare ? (
+          <Table
+            size="small"
+            rowKey="code"
+            pagination={false}
+            dataSource={compare.metrics}
+            columns={[
+              {
+                title: t('pages.reports.compareMetric'),
+                dataIndex: 'code',
+                width: 140,
+              },
+              {
+                title: t('pages.reports.compareBase'),
+                dataIndex: 'base',
+              },
+              {
+                title: t('pages.reports.compareTarget'),
+                dataIndex: 'target',
+              },
+              {
+                title: t('pages.reports.compareDelta'),
+                dataIndex: 'delta',
+              },
+            ]}
+          />
+        ) : null}
+        {compare ? (
+          <Typography.Text type="secondary">
+            {`${t('pages.reports.compareFindings')}: ${compare.baseFindingCount} → ${compare.targetFindingCount}`}
+          </Typography.Text>
+        ) : null}
+      </Card>
 
       <Modal
         open={Boolean(detail)}
@@ -187,6 +404,31 @@ export default function ReportsPage() {
             {detail?.jsonBody ?? ''}
           </Typography.Paragraph>
         )}
+      </Modal>
+
+      <Modal
+        open={templateOpen}
+        title={t('pages.reports.templateCreate')}
+        okText={t('common.save')}
+        confirmLoading={templateSaving}
+        onOk={() => void saveTemplate()}
+        onCancel={() => setTemplateOpen(false)}
+      >
+        <Space orientation="vertical" style={{ width: '100%' }}>
+          <Input
+            value={templateName}
+            onChange={(event) => setTemplateName(event.target.value)}
+            placeholder={t('pages.reports.templateName')}
+          />
+          <Checkbox.Group
+            value={templateSections}
+            onChange={(values) => setTemplateSections(values as string[])}
+            options={SECTIONS.map((section) => ({
+              value: section,
+              label: t(`pages.reports.section.${section}`),
+            }))}
+          />
+        </Space>
       </Modal>
     </PageShell>
   );

@@ -1,0 +1,64 @@
+package com.buukle.agent.insight.module.dataset.controller;
+
+import com.buukle.agent.insight.common.dto.ApiResponse;
+import com.buukle.agent.insight.module.audit.service.AuditActions;
+import com.buukle.agent.insight.module.audit.service.AuditService;
+import com.buukle.agent.insight.module.dataset.dto.DatasetVO;
+import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
+import com.buukle.agent.insight.module.dataset.service.DatasetService;
+import com.buukle.agent.insight.security.dto.AsClaims;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/v1/insight/datasets")
+public class DatasetController {
+
+    private static final int BAD_REQUEST = 400;
+
+    private final DatasetService datasetService;
+    private final AuditService auditService;
+
+    public DatasetController(DatasetService datasetService, AuditService auditService) {
+        this.datasetService = datasetService;
+        this.auditService = auditService;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<DatasetVO>>> datasets(
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        return ResponseEntity.ok(ApiResponse.ok(datasetService.datasets(claims.tenantId())));
+    }
+
+    @GetMapping("/versions")
+    public ResponseEntity<ApiResponse<List<DatasetVersionVO>>> versions(
+            @RequestParam(required = false) Long datasetId,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                datasetService.versions(claims.tenantId(), datasetId)));
+    }
+
+    @PostMapping("/versions/{id}/publish")
+    public ResponseEntity<ApiResponse<DatasetVersionVO>> publish(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            DatasetVersionVO version = datasetService.publish(id, claims.tenantId());
+            auditService.record(claims.tenantId(), claims.userId(), claims.username(),
+                    AuditActions.DATASET_PUBLISH, "DATASET_VERSION", String.valueOf(id),
+                    Map.of("version", version.version()));
+            return ResponseEntity.ok(ApiResponse.ok(version));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+}

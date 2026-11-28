@@ -28,6 +28,8 @@ mybatis-plus:
     banner: false
 
 insight:
+  security:
+    write-roles: ${INSIGHT_WRITE_ROLES:ADMIN,TENANT_ADMIN,ANALYST}
   as:
     base-url: ${AS_BASE_URL:http://localhost:8080}
     service-token: ${AS_SERVICE_TOKEN:dev-service-token}

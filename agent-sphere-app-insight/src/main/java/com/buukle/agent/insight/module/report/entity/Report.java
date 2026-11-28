@@ -21,6 +21,12 @@ public class Report {
     private String period;
     private String scope;
     private String status;
+    private Long templateId;
+    private String templateName;
+    private Integer templateVersion;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String sectionCodes;
 
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String jsonBody;

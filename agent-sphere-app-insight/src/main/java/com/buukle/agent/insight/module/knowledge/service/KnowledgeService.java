@@ -1,0 +1,110 @@
+package com.buukle.agent.insight.module.knowledge.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.module.knowledge.dto.KnowledgeCreateDTO;
+import com.buukle.agent.insight.module.knowledge.dto.KnowledgeVO;
+import com.buukle.agent.insight.module.knowledge.entity.KnowledgeItem;
+import com.buukle.agent.insight.module.knowledge.mapper.KnowledgeMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Manages knowledge items and their review status. */
+@Service
+public class KnowledgeService {
+
+    private static final String STATUS_DRAFT = "DRAFT";
+    private static final String STATUS_PUBLISHED = "PUBLISHED";
+    private static final String STATUS_ARCHIVED = "ARCHIVED";
+    private static final Set<String> STATUSES =
+            Set.of(STATUS_DRAFT, STATUS_PUBLISHED, STATUS_ARCHIVED);
+    private static final int LIST_LIMIT = 100;
+
+    private final KnowledgeMapper knowledgeMapper;
+
+    public KnowledgeService(KnowledgeMapper knowledgeMapper) {
+        this.knowledgeMapper = knowledgeMapper;
+    }
+
+    public List<KnowledgeVO> list(Long tenantId, String keyword) {
+        return knowledgeMapper.selectList(Wrappers.<KnowledgeItem>lambdaQuery()
+                        .eq(KnowledgeItem::getTenantId, tenantId)
+                        .eq(KnowledgeItem::getDeleteFlag, false)
+                        .like(StringUtils.hasText(keyword), KnowledgeItem::getTitle,
+                                keyword == null ? null : keyword.trim())
+                        .orderByDesc(KnowledgeItem::getId)
+                        .last("LIMIT " + LIST_LIMIT))
+                .stream().map(KnowledgeService::toVO).toList();
+    }
+
+    public KnowledgeVO create(KnowledgeCreateDTO request, Long tenantId,
+                              Long userId, String username) {
+        if (request == null || !StringUtils.hasText(request.title())) {
+            throw new IllegalArgumentException("title is required");
+        }
+        KnowledgeItem item = new KnowledgeItem();
+        item.setTenantId(tenantId);
+        item.setTitle(request.title().trim());
+        item.setCategory(request.category());
+        item.setDepartment(request.department());
+        item.setSummary(request.summary());
+        item.setContent(request.content());
+        item.setApplicableConditions(request.applicableConditions());
+        item.setStatus(STATUS_DRAFT);
+        item.setVersion(1);
+        item.setOwnerId(userId);
+        item.setOwnerName(username);
+        item.setCreatedAt(LocalDateTime.now());
+        knowledgeMapper.insert(item);
+        return toVO(item);
+    }
+
+    public KnowledgeVO publish(Long id, Long tenantId, Long userId) {
+        KnowledgeItem item = require(id, tenantId);
+        item.setStatus(STATUS_PUBLISHED);
+        item.setReviewerId(userId);
+        item.setPublishedAt(LocalDateTime.now());
+        item.setUpdatedAt(LocalDateTime.now());
+        knowledgeMapper.updateById(item);
+        return toVO(item);
+    }
+
+    /** Moves an item to draft, published, or archived. */
+    public KnowledgeVO updateStatus(Long id, String status, Long tenantId, Long userId) {
+        String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
+        if (!STATUSES.contains(normalized)) {
+            throw new IllegalArgumentException("unsupported knowledge status: " + status);
+        }
+        KnowledgeItem item = require(id, tenantId);
+        item.setStatus(normalized);
+        if (STATUS_PUBLISHED.equals(normalized)) {
+            item.setReviewerId(userId);
+            item.setPublishedAt(LocalDateTime.now());
+        }
+        item.setUpdatedAt(LocalDateTime.now());
+        knowledgeMapper.updateById(item);
+        return toVO(item);
+    }
+
+    private KnowledgeItem require(Long id, Long tenantId) {
+        KnowledgeItem item = knowledgeMapper.selectOne(Wrappers.<KnowledgeItem>lambdaQuery()
+                .eq(KnowledgeItem::getId, id)
+                .eq(KnowledgeItem::getTenantId, tenantId)
+                .eq(KnowledgeItem::getDeleteFlag, false));
+        if (item == null) {
+            throw new IllegalArgumentException("knowledge item not found");
+        }
+        return item;
+    }
+
+    private static KnowledgeVO toVO(KnowledgeItem item) {
+        return new KnowledgeVO(item.getId(), item.getTitle(), item.getCategory(),
+                item.getDepartment(), item.getSummary(), item.getContent(),
+                item.getApplicableConditions(), item.getStatus(), item.getVersion(),
+                item.getOwnerName(), item.getPublishedAt(), item.getCreatedAt());
+    }
+}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** The qiankun host controls the outer layout; the slave only renders its routes. */
+/** The AS host controls the outer layout; routes provide the insight shell. */
 export function rootContainer(container: ReactNode) {
   return container;
 }

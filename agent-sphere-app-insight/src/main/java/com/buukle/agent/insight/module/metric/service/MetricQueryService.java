@@ -6,7 +6,10 @@ import com.buukle.agent.insight.module.dataset.entity.FieldMapping;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetRowMapper;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
 import com.buukle.agent.insight.module.dataset.mapper.FieldMappingMapper;
+import com.buukle.agent.insight.module.metric.dto.MetricDefinitionVO;
+import com.buukle.agent.insight.module.metric.dto.MetricBreakdownVO;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
+import com.buukle.agent.insight.module.metric.dto.MetricSeriesVO;
 import com.buukle.agent.insight.module.metric.entity.Metric;
 import com.buukle.agent.insight.module.metric.mapper.MetricMapper;
 import org.springframework.stereotype.Service;
@@ -14,6 +17,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 /** Executes registered metrics over imported JSONB rows. */
 @Service
@@ -22,6 +26,7 @@ public class MetricQueryService {
     private static final String AGG_SUM = "SUM";
     private static final String AGG_RATIO = "RATIO";
     private static final int RATIO_SCALE = 4;
+    private static final int BREAKDOWN_LIMIT = 50;
 
     private final MetricMapper metricMapper;
     private final DatasetVersionMapper datasetVersionMapper;
@@ -57,6 +62,96 @@ public class MetricQueryService {
                 datasetVersionId, version.getVersion(),
                 version.getAsOf() == null ? null : version.getAsOf().toString(),
                 version.getRowCount() == null ? 0L : version.getRowCount());
+    }
+
+    public List<MetricDefinitionVO> definitions(Long tenantId) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        return metricMapper.selectList(Wrappers.<Metric>lambdaQuery()
+                        .in(Metric::getTenantId, 0L, tenantId)
+                        .eq(Metric::getStatus, "ACTIVE")
+                        .eq(Metric::getDeleteFlag, false)
+                        .orderByAsc(Metric::getCode))
+                .stream()
+                .map(metric -> new MetricDefinitionVO(metric.getCode(),
+                        metric.getName(), metric.getUnit(), metric.getAggregation(),
+                        metric.getSource(), metric.getVersion(), metric.getDefinition(),
+                        metric.getLimitations()))
+                .toList();
+    }
+
+    public MetricSeriesVO series(String code, Long datasetVersionId, Long tenantId) {        if (!StringUtils.hasText(code) || datasetVersionId == null || tenantId == null) {
+            throw new IllegalArgumentException("code, datasetVersionId and tenant are required");
+        }
+        DatasetVersion version = version(datasetVersionId, tenantId);
+        List<DatasetVersion> versions = datasetVersionMapper.selectList(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getDatasetId, version.getDatasetId())
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false)
+                        .orderByAsc(DatasetVersion::getAsOf)
+                        .orderByAsc(DatasetVersion::getId)
+                        .last("LIMIT 24"));
+        List<MetricSeriesVO.Point> points = new java.util.ArrayList<>();
+        String unit = null;
+        for (DatasetVersion item : versions) {
+            try {
+                MetricResultVO result = query(code, item.getId(), tenantId);
+                if (unit == null) {
+                    unit = result.unit();
+                }
+                points.add(new MetricSeriesVO.Point(item.getVersion(),
+                        item.getAsOf() == null ? null : item.getAsOf().toString(),
+                        result.value()));
+            } catch (IllegalArgumentException ignored) {
+                // A version without the mapped field is omitted from the series.
+            }
+        }
+        return new MetricSeriesVO(code.trim().toUpperCase(), unit, points);
+    }
+
+    /** Breaks a metric down by one semantic dimension such as order_line. */
+    public MetricBreakdownVO breakdown(String code, Long datasetVersionId,
+                                       String dimension, Long tenantId) {
+        if (!StringUtils.hasText(code) || datasetVersionId == null || tenantId == null) {
+            throw new IllegalArgumentException("code, datasetVersionId and tenant are required");
+        }
+        String normalized = code.trim().toUpperCase();
+        String group = StringUtils.hasText(dimension) ? dimension.trim() : "order_line";
+        Metric metric = metric(normalized, tenantId);
+        version(datasetVersionId, tenantId);
+        String groupField = physicalColumn(group, datasetVersionId);
+        List<MetricBreakdownVO.Row> rows;
+        if (AGG_RATIO.equalsIgnoreCase(metric.getAggregation())) {
+            if (!StringUtils.hasText(metric.getNumeratorField())
+                    || !StringUtils.hasText(metric.getDenominatorField())) {
+                throw new IllegalArgumentException("ratio metric is not configured: " + normalized);
+            }
+            rows = datasetRowMapper.groupedRatio(
+                    physicalColumn(metric.getNumeratorField(), datasetVersionId),
+                    physicalColumn(metric.getDenominatorField(), datasetVersionId),
+                    groupField, datasetVersionId, BREAKDOWN_LIMIT);
+        } else {
+            rows = datasetRowMapper.groupedSum(
+                    physicalColumn(metric.getSource(), datasetVersionId),
+                    groupField, datasetVersionId, BREAKDOWN_LIMIT);
+        }
+        List<MetricBreakdownVO.Item> items = rows.stream()
+                .map(row -> new MetricBreakdownVO.Item(row.objectKey(),
+                        value(metric, row)))
+                .toList();
+        return new MetricBreakdownVO(normalized, metric.getUnit(), group, items);
+    }
+
+    private static BigDecimal value(Metric metric, MetricBreakdownVO.Row row) {
+        if (!AGG_RATIO.equalsIgnoreCase(metric.getAggregation())) {
+            return row.numerator();
+        }
+        if (row.denominator() == null || row.denominator().compareTo(BigDecimal.ZERO) == 0) {
+            return null;
+        }
+        return row.numerator().divide(row.denominator(), RATIO_SCALE, RoundingMode.HALF_UP);
     }
 
     private Metric metric(String code, Long tenantId) {

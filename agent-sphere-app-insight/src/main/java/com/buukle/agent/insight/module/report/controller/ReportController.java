@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.report.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
+import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
 import com.buukle.agent.insight.module.report.dto.ReportCreateDTO;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.service.ReportService;
@@ -71,6 +72,20 @@ public class ReportController {
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             return ResponseEntity.ok(ApiResponse.ok(reportService.get(id, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/compare")
+    public ResponseEntity<ApiResponse<ReportCompareVO>> compare(
+            @PathVariable Long id,
+            @RequestParam Long againstId,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    reportService.compare(id, againstId, claims.tenantId())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

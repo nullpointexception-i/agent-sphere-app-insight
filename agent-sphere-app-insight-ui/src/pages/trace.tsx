@@ -1,0 +1,113 @@
+import { useIntl } from '@umijs/max';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import { PageShell } from '@/components/PageShell';
+import { searchTrace, type TraceRow } from '@/services/insight';
+import { useShell } from '@/shell/context';
+
+export default function TracePage() {
+  const intl = useIntl();
+  const shell = useShell();
+  const token = shell.getToken();
+  const [keyword, setKeyword] = useState('');
+  const [rows, setRows] = useState<TraceRow[]>([]);
+  const [failed, setFailed] = useState(false);
+  const t = (id: string) => intl.formatMessage({ id });
+  const raw = localStorage.getItem('insight.datasetVersionId');
+  const datasetVersionId = raw ? Number(raw) : 0;
+
+  const load = (value = keyword) => {
+    if (!token || !datasetVersionId) return;
+    searchTrace(token, datasetVersionId, value || undefined)
+      .then((data) => {
+        setRows(data);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
+  };
+
+  useEffect(() => {
+    load('');
+  }, [token, datasetVersionId]);
+
+  const renderData = (value: string) => {
+    try {
+      const parsed = JSON.parse(value) as Record<string, unknown>;
+      return (
+        <Space size={4} wrap>
+          {Object.entries(parsed)
+            .slice(0, 8)
+            .map(([key, item]) => (
+              <Tag key={key}>{`${key}: ${String(item ?? '')}`}</Tag>
+            ))}
+        </Space>
+      );
+    } catch {
+      return <Typography.Text code>{value}</Typography.Text>;
+    }
+  };
+
+  return (
+    <PageShell
+      title={t('menu.trace')}
+      description={t('pages.trace.description')}
+    >
+      {failed ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={t('pages.trace.failed')}
+        />
+      ) : null}
+      {!datasetVersionId ? (
+        <Alert type="info" showIcon title={t('common.noDataset')} />
+      ) : (
+        <>
+          <Space style={{ marginBottom: 12 }}>
+            <Input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder={t('pages.trace.keyword')}
+              style={{ width: 320 }}
+              onPressEnter={() => load()}
+            />
+            <Button type="primary" onClick={() => load()}>
+              {t('pages.trace.search')}
+            </Button>
+          </Space>
+          <Card size="small">
+            <Table
+              size="small"
+              rowKey="rowNo"
+              pagination={false}
+              dataSource={rows}
+              locale={{ emptyText: t('pages.trace.empty') }}
+              columns={[
+                {
+                  title: t('pages.trace.rowNo'),
+                  dataIndex: 'rowNo',
+                  width: 90,
+                },
+                {
+                  title: t('pages.trace.data'),
+                  dataIndex: 'data',
+                  render: renderData,
+                },
+              ]}
+            />
+          </Card>
+        </>
+      )}
+    </PageShell>
+  );
+}

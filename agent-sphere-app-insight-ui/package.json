@@ -13,6 +13,7 @@
     "biome": "biome check --write"
   },
   "dependencies": {
+    "@ant-design/plots": "^2.6.8",
     "@umijs/max": "^4.6.51",
     "antd": "^6.4.3",
     "react": "^19.2.5",

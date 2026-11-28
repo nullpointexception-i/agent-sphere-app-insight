@@ -1,0 +1,130 @@
+package com.buukle.agent.insight.module.dataset.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.module.dataset.dto.DatasetVO;
+import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
+import com.buukle.agent.insight.module.dataset.entity.Dataset;
+import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
+import com.buukle.agent.insight.module.dataset.mapper.DatasetMapper;
+import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Lists datasets and versions, and publishes a version for downstream queries. */
+@Service
+public class DatasetService {
+
+    public static final String STATUS_PUBLISHED = "PUBLISHED";
+    public static final String DATASET_STATUS_ACTIVE = "ACTIVE";
+    private static final int LIST_LIMIT = 100;
+
+    private final DatasetMapper datasetMapper;
+    private final DatasetVersionMapper datasetVersionMapper;
+
+    public DatasetService(DatasetMapper datasetMapper, DatasetVersionMapper datasetVersionMapper) {
+        this.datasetMapper = datasetMapper;
+        this.datasetVersionMapper = datasetVersionMapper;
+    }
+
+    public List<DatasetVO> datasets(Long tenantId) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        List<Dataset> datasets = datasetMapper.selectList(Wrappers.<Dataset>lambdaQuery()
+                .eq(Dataset::getTenantId, tenantId)
+                .eq(Dataset::getDeleteFlag, false)
+                .orderByDesc(Dataset::getId)
+                .last("LIMIT " + LIST_LIMIT));
+        Map<Long, List<DatasetVersion>> versions = versionsByDataset(tenantId);
+        return datasets.stream().map(dataset -> {
+            List<DatasetVersion> items = versions.getOrDefault(dataset.getId(), List.of());
+            DatasetVersion latest = items.stream()
+                    .max(Comparator.comparing(DatasetVersion::getId))
+                    .orElse(null);
+            return new DatasetVO(dataset.getId(), dataset.getName(), dataset.getEntity(),
+                    dataset.getStatus(), items.size(),
+                    latest == null ? null : latest.getVersion(),
+                    latest == null ? null : latest.getStatus(),
+                    latest == null ? null : latest.getAsOf(),
+                    latest == null ? null : latest.getRowCount(),
+                    dataset.getUpdatedAt() == null ? dataset.getCreatedAt() : dataset.getUpdatedAt());
+        }).toList();
+    }
+
+    public List<DatasetVersionVO> versions(Long tenantId, Long datasetId) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        List<DatasetVersion> versions = datasetVersionMapper.selectList(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false)
+                        .eq(datasetId != null, DatasetVersion::getDatasetId, datasetId)
+                        .orderByDesc(DatasetVersion::getId)
+                        .last("LIMIT " + LIST_LIMIT));
+        Map<Long, String> names = new HashMap<>();
+        for (Dataset dataset : datasetMapper.selectBatchIds(
+                versions.stream().map(DatasetVersion::getDatasetId).distinct().toList())) {
+            if (dataset != null && tenantId.equals(dataset.getTenantId())) {
+                names.put(dataset.getId(), dataset.getName());
+            }
+        }
+        return versions.stream()
+                .map(version -> new DatasetVersionVO(version.getId(), version.getDatasetId(),
+                        names.get(version.getDatasetId()), version.getVersion(),
+                        version.getStatus(), version.getAsOf(), version.getRowCount(),
+                        version.getCreatedByName(), version.getCreatedAt()))
+                .toList();
+    }
+
+    @Transactional
+    public DatasetVersionVO publish(Long versionId, Long tenantId) {
+        DatasetVersion version = datasetVersionMapper.selectOne(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getId, versionId)
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false));
+        if (version == null) {
+            throw new IllegalArgumentException("dataset version not found");
+        }
+        version.setStatus(STATUS_PUBLISHED);
+        version.setUpdatedAt(LocalDateTime.now());
+        datasetVersionMapper.updateById(version);
+        Dataset dataset = datasetMapper.selectById(version.getDatasetId());
+        if (dataset != null && tenantId.equals(dataset.getTenantId())) {
+            dataset.setStatus(DATASET_STATUS_ACTIVE);
+            dataset.setUpdatedAt(LocalDateTime.now());
+            datasetMapper.updateById(dataset);
+        }
+        return new DatasetVersionVO(version.getId(), version.getDatasetId(),
+                dataset == null ? null : dataset.getName(), version.getVersion(),
+                version.getStatus(), version.getAsOf(), version.getRowCount(),
+                version.getCreatedByName(), version.getCreatedAt());
+    }
+
+    public DatasetVersion latest(Long tenantId) {
+        return datasetVersionMapper.selectOne(Wrappers.<DatasetVersion>lambdaQuery()
+                .eq(DatasetVersion::getTenantId, tenantId)
+                .eq(DatasetVersion::getDeleteFlag, false)
+                .orderByDesc(DatasetVersion::getId)
+                .last("LIMIT 1"));
+    }
+
+    private Map<Long, List<DatasetVersion>> versionsByDataset(Long tenantId) {
+        Map<Long, List<DatasetVersion>> grouped = new HashMap<>();
+        for (DatasetVersion version : datasetVersionMapper.selectList(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false))) {
+            grouped.computeIfAbsent(version.getDatasetId(), key -> new java.util.ArrayList<>())
+                    .add(version);
+        }
+        return grouped;
+    }
+}

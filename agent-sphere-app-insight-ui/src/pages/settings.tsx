@@ -1,4 +1,4 @@
-import { useIntl } from '@umijs/max';
+import { useIntl, useNavigate } from '@umijs/max';
 import { Alert, Button, Card, Descriptions, Input, Space } from 'antd';
 import { useState } from 'react';
 import { PageShell } from '@/components/PageShell';
@@ -9,6 +9,7 @@ const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 
 export default function SettingsPage() {
   const intl = useIntl();
+  const navigate = useNavigate();
   const shell = useShell();
   const user = shell.getUser();
   const [sceneId, setSceneId] = useState(localStorage.getItem(SCENE_KEY) ?? '');
@@ -38,6 +39,9 @@ export default function SettingsPage() {
             {datasetVersionId}
           </Descriptions.Item>
         </Descriptions>
+        <Button size="small" onClick={() => navigate('/audit')}>
+          {t('pages.settings.audit')}
+        </Button>
       </Card>
 
       <Card size="small" title={t('pages.settings.chatTitle')}>

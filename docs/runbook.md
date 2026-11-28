@@ -17,6 +17,7 @@ No separate worker: background jobs run inside `insight-api`.
 | `AS_SERVICE_TOKEN` / `AS_HMAC_SECRET` | Service identity when calling AS introspect |
 | `INSIGHT_SERVICE_TOKEN` / `INSIGHT_HMAC_SECRET` | Expected AS credentials on `/mcp` |
 | `INSIGHT_JOB_POLL_MS` | Job poll interval (default 3000) |
+| `INSIGHT_WRITE_ROLES` | AS role codes allowed to write (default `ADMIN,TENANT_ADMIN,ANALYST`) |
 | `SOURCE_DB_PASSWORD` (example) | Password referenced by a JDBC data source |
 
 Secrets live in the `insight-secrets` Kubernetes Secret or a local `.env` file.
@@ -28,7 +29,7 @@ Never put secrets in `insight_datasource.config`; only the environment variable 
 2. Update `k8s/02-backend.yaml` and `k8s/03-frontend.yaml` image tags.
 3. Apply namespace, backend, frontend, then ingress.
 4. Confirm readiness: `GET /actuator/health` returns `UP`.
-5. Verify Flyway ran: latest versions are `V1`–`V4`.
+5. Verify Flyway ran: latest versions are `V1`–`V12`.
 6. Open `/apps/insight/` from AgentSphere and check the identity alert shows the AS tenant.
 
 ## Troubleshooting
@@ -57,9 +58,26 @@ mvn spring-boot:run
 # UI
 cd ../agent-sphere-app-insight-ui
 npm run biome && npm run lint && npm test && npm run build
+
+# API smoke (optionally authenticated)
+cd ../agent-sphere-app-insight
+node scripts/smoke-test.mjs
+AS_TOKEN=<token> DATASET_VERSION_ID=<id> node scripts/smoke-test.mjs
 ```
 
 The UI runs standalone with a mock shell; data calls need a valid AS token.
+
+## Performance notes
+
+- `V12` adds a GIN index on `insight_dataset_row.data` for trace search and
+  tenant/time indexes for reports and findings.
+- List endpoints are capped (`50`–`200` rows) and breakdown queries are limited to
+  `50` groups. Use dataset versions and periods to narrow queries instead of paging
+  large tenant-wide scans.
+- Dataset import writes JSONB rows in batches; keep workbooks under the 20 MB
+  multipart limit and split very large files per period.
+- Report generation reads metrics, findings, and actions for one dataset version;
+  historical reports are snapshots and are not recomputed on read.
 
 ## Local AS integration
 

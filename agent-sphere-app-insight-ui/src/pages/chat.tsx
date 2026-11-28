@@ -7,6 +7,7 @@ import {
   sendChatMessage,
   streamSession,
 } from '@/services/chat';
+import { createAnalysis } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 interface ChatMessage {
@@ -31,6 +32,7 @@ export default function ChatPage() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
 
@@ -40,6 +42,14 @@ export default function ChatPage() {
     },
     [],
   );
+
+  useEffect(() => {
+    const pending = localStorage.getItem('insight.pendingQuestion');
+    if (pending) {
+      localStorage.removeItem('insight.pendingQuestion');
+      setDraft(pending);
+    }
+  }, []);
 
   const saveScene = () => {
     localStorage.setItem(SCENE_KEY, sceneId.trim());
@@ -58,10 +68,12 @@ export default function ChatPage() {
     setError(null);
     setBusy(true);
     setDraft('');
+    setSavedId(null);
     setMessages((previous) => [
       ...previous,
       { id: nextMessageId(), role: 'user', text },
     ]);
+    let assistantText = '';
     const controller = new AbortController();
     abortRef.current = controller;
     const timeout = window.setTimeout(
@@ -80,6 +92,7 @@ export default function ChatPage() {
         token,
         activeSession,
         (delta) => {
+          assistantText += delta;
           setMessages((previous) => {
             const next = [...previous];
             const last = next[next.length - 1];
@@ -89,8 +102,20 @@ export default function ChatPage() {
         },
         controller.signal,
       );
-      await sendChatMessage(token, activeSession, text);
+      const sent = await sendChatMessage(token, activeSession, text);
       await streaming;
+      if (assistantText.trim()) {
+        const saved = await createAnalysis(token, {
+          question: text,
+          answer: assistantText,
+          sessionId: activeSession,
+          runId: sent.runId,
+          datasetVersionId:
+            Number(localStorage.getItem('insight.datasetVersionId')) ||
+            undefined,
+        });
+        setSavedId(saved.id);
+      }
     } catch {
       if (!controller.signal.aborted) {
         setError(t('pages.chat.sendFailed'));
@@ -103,10 +128,7 @@ export default function ChatPage() {
   };
 
   return (
-    <PageShell
-      title={t('pages.chat.title')}
-      description={t('pages.chat.description')}
-    >
+    <PageShell title={t('menu.ask')} description={t('pages.ask.description')}>
       <Space style={{ marginBottom: 12 }}>
         <Input
           value={sceneId}
@@ -146,6 +168,15 @@ export default function ChatPage() {
           ))
         )}
       </Card>
+
+      {savedId ? (
+        <Typography.Text
+          type="secondary"
+          style={{ display: 'block', marginBottom: 8 }}
+        >
+          {t('pages.ask.saved')} #{savedId}
+        </Typography.Text>
+      ) : null}
 
       <Space.Compact style={{ width: '100%' }}>
         <Input.TextArea
