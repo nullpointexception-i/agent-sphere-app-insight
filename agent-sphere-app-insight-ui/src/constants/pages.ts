@@ -108,8 +108,8 @@ export const PAGES: PageMeta[] = [
     key: 'analysis',
     path: '/analysis',
     titleKey: 'menu.analysis',
-    descKey: 'pages.placeholder.description',
-    guideKey: 'guide.placeholder.text',
+    descKey: 'pages.analysis.description',
+    guideKey: 'guide.analysis.text',
     group: 'hidden',
   },
   {

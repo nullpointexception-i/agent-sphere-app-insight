@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { Markdown } from '@/components/Markdown';
 import {
   createChatSession,
   sendChatMessage,
@@ -42,7 +43,7 @@ interface ChatMessage {
 const SCENE_KEY = 'insight.chatSceneId';
 const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 const PERIOD_KEY = 'insight.period';
-const STREAM_TIMEOUT_MS = 60_000;
+const STREAM_TIMEOUT_MS = 120_000;
 const PRIMARY = '#1677ff';
 const SUGGESTIONS = [
   'pages.chat.suggestion.profit',
@@ -248,13 +249,15 @@ export default function ChatPage() {
         <div
           style={{
             maxWidth: '82%',
+            flex: 1,
             color: '#1f2937',
             fontSize: 15,
             lineHeight: 1.75,
-            whiteSpace: 'pre-wrap',
           }}
         >
-          {message.text || (
+          {message.text ? (
+            <Markdown>{message.text}</Markdown>
+          ) : (
             <Space size={8}>
               <Spin size="small" />
               <Typography.Text type="secondary">

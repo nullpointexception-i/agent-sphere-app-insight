@@ -1,6 +1,7 @@
 import { useIntl, useParams } from '@umijs/max';
 import { Alert, Card, Descriptions, Spin, Typography } from 'antd';
 import { useEffect, useState } from 'react';
+import { Markdown } from '@/components/Markdown';
 import { PageShell } from '@/components/PageShell';
 import { type AnalysisItem, getAnalysis } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -54,9 +55,13 @@ export default function AnalysisDetailPage() {
                 {item.status ?? '-'}
               </Descriptions.Item>
             </Descriptions>
-            <Typography.Paragraph style={{ marginTop: 16 }}>
-              {item.answer ?? ''}
-            </Typography.Paragraph>
+            <div style={{ marginTop: 16 }}>
+              {item.answer ? (
+                <Markdown>{item.answer}</Markdown>
+              ) : (
+                <Typography.Text type="secondary">-</Typography.Text>
+              )}
+            </div>
           </Card>
         ) : null}
       </Spin>

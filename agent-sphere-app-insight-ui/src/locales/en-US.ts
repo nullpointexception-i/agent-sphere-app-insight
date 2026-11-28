@@ -274,6 +274,8 @@ export default {
     'Review action items by period and permission and move through source, measures, execution, and review. Closing requires independent review.',
   'guide.placeholder.text':
     'This page will be connected in a later sprint. The entry and information architecture are kept now, and data and actions will follow the prototype logic.',
+  'guide.analysis.text':
+    'Read the question, answer, session, and dataset version saved at that time. Historical results are interpreted with the original conditions; return to History to continue asking.',
   'pages.ask.description':
     'Ask operations questions in natural language and review conclusions, evidence, and sources.',
   'pages.ask.saved': 'Analysis saved',

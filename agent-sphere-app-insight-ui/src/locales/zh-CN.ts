@@ -252,6 +252,8 @@ export default {
     '按期间和权限查看经营事项，沿来源、措施、执行、复核推进；关闭需独立复核。',
   'guide.placeholder.text':
     '该页面将在后续 Sprint 接入；当前保留入口与信息架构，后续按原型逻辑补数据与操作。',
+  'guide.analysis.text':
+    '按分析编号读取当时的问题、回答、会话与数据版本；历史结果按保存时的条件解释，可回到历史记录继续追问。',
   'pages.ask.description': '用自然语言提出经营问题，查看结论、依据和来源。',
   'pages.ask.saved': '已保存分析记录',
   'pages.metrics.description': '查找指标、查看口径与趋势，并沿依赖追溯。',

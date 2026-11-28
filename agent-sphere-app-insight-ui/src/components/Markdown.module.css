@@ -1,0 +1,99 @@
+.insightMarkdown {
+  color: #1f2937;
+  font-size: 15px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.insightMarkdown > :first-child {
+  margin-top: 0;
+}
+
+.insightMarkdown > :last-child {
+  margin-bottom: 0;
+}
+
+.insightMarkdown h1,
+.insightMarkdown h2,
+.insightMarkdown h3,
+.insightMarkdown h4 {
+  margin: 18px 0 8px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.insightMarkdown h1 {
+  font-size: 20px;
+}
+
+.insightMarkdown h2 {
+  font-size: 18px;
+}
+
+.insightMarkdown h3 {
+  font-size: 16px;
+}
+
+.insightMarkdown p {
+  margin: 8px 0;
+}
+
+.insightMarkdown ul,
+.insightMarkdown ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.insightMarkdown li {
+  margin: 4px 0;
+}
+
+.insightMarkdown table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.insightMarkdown th,
+.insightMarkdown td {
+  padding: 7px 10px;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.insightMarkdown th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.insightMarkdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  font-size: 0.9em;
+}
+
+.insightMarkdown pre {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  overflow-x: auto;
+}
+
+.insightMarkdown pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.insightMarkdown blockquote {
+  margin: 10px 0;
+  padding: 2px 12px;
+  border-left: 3px solid #dbeafe;
+  color: #475569;
+}
+
+.insightMarkdown a {
+  color: #1677ff;
+}

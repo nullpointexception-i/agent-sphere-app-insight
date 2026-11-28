@@ -37,6 +37,24 @@ export function sendChatMessage(
   });
 }
 
+/** Recognises the terminal run status frame so the caller can stop waiting for more tokens. */
+function isTerminal(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+  const record = payload as Record<string, unknown>;
+  const data =
+    record.data && typeof record.data === 'object'
+      ? (record.data as Record<string, unknown>)
+      : record;
+  const subType = data.reasoningSubType ?? record.reasoningSubType;
+  return (
+    subType === 'run_completed' ||
+    subType === 'run_failed' ||
+    subType === 'run_cancelled'
+  );
+}
+
 function extractText(payload: unknown): string {
   if (!payload || typeof payload !== 'object') {
     return '';
@@ -101,10 +119,21 @@ export async function streamSession(
       if (raw === '[DONE]') {
         return;
       }
+      if (raw === 'ping' || raw === 'pong' || raw.startsWith(':')) {
+        // AS sends plain-text heartbeats on long-lived streams.
+        continue;
+      }
       try {
-        onText(extractText(JSON.parse(raw)));
+        const payload = JSON.parse(raw);
+        if (isTerminal(payload)) {
+          return;
+        }
+        const text = extractText(payload);
+        if (text) {
+          onText(text);
+        }
       } catch {
-        onText(raw);
+        // Ignore malformed keepalive frames instead of showing them as answers.
       }
     }
   }
