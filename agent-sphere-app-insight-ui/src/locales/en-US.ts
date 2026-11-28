@@ -205,6 +205,21 @@ export default {
     'How much do we actually earn across the full order flow?',
   'pages.chat.suggestion.cash':
     'Will cash be sufficient over the next 13 weeks?',
+  'pages.chat.timeline.loadOlder': 'Load earlier messages',
+  'pages.chat.timeline.showInternal': 'Show internal tools',
+  'pages.chat.timeline.hideInternal': 'Hide internal tools',
+  'pages.chat.timeline.thinking': 'Thinking…',
+  'pages.chat.timeline.thoughtFor': 'Thought for {seconds}s',
+  'pages.chat.timeline.thought': 'Thinking',
+  'pages.chat.timeline.waiting': 'Working…',
+  'pages.chat.timeline.preparingTool': 'Preparing {name}',
+  'pages.chat.timeline.failed': 'This turn failed',
+  'pages.chat.timeline.arguments': 'Arguments',
+  'pages.chat.timeline.result': 'Result',
+  'pages.chat.timeline.noToolDetail':
+    'This tool returned no arguments or result',
+  'pages.chat.timeline.clarification': 'Confirmation needed',
+  'pages.chat.timeline.compaction': 'Context compaction',
   'pages.jobs.title': 'Background Jobs',
   'pages.jobs.description':
     'Execution state for rule scans, report builds, and data syncs.',

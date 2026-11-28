@@ -13,6 +13,31 @@ export interface ChatSendVO {
   queueId?: string;
 }
 
+export interface ChatTimelineRow {
+  seq: number;
+  runId?: number | null;
+  kind: string;
+  subtype?: string | null;
+  state?: string | null;
+  title?: string | null;
+  content?: Record<string, any> | null;
+  refRunId?: number | null;
+  refInteractionId?: number | null;
+  refToolCallId?: number | null;
+}
+
+export interface ChatTimelinePage {
+  rows: ChatTimelineRow[];
+  hasMore?: boolean;
+  oldestSeq?: number | null;
+  newestSeq?: number | null;
+}
+
+export interface ChatRuntimeState {
+  blockReasons?: string[];
+  [key: string]: unknown;
+}
+
 export function createChatSession(token: string, sceneId: number) {
   return request<ChatSessionVO>(
     `${AS_BASE}/application/apps/scenes/${sceneId}/chat-session`,
@@ -37,104 +62,144 @@ export function sendChatMessage(
   });
 }
 
-/** Recognises the terminal run status frame so the caller can stop waiting for more tokens. */
-function isTerminal(payload: unknown): boolean {
-  if (!payload || typeof payload !== 'object') {
-    return false;
-  }
-  const record = payload as Record<string, unknown>;
-  const data =
-    record.data && typeof record.data === 'object'
-      ? (record.data as Record<string, unknown>)
-      : record;
-  const subType = data.reasoningSubType ?? record.reasoningSubType;
-  return (
-    subType === 'run_completed' ||
-    subType === 'run_failed' ||
-    subType === 'run_cancelled'
+export function getChatTimeline(
+  token: string,
+  sessionId: number,
+  params: { beforeSeq?: number; afterSeq?: number; limit?: number } = {},
+) {
+  return request<ChatTimelinePage>(
+    `${AS_BASE}/instance/sessions/${sessionId}/timeline`,
+    {
+      method: 'GET',
+      params: { limit: params.limit ?? 30, ...params },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
   );
 }
 
-function extractText(payload: unknown): string {
-  if (!payload || typeof payload !== 'object') {
-    return '';
-  }
-  const record = payload as Record<string, unknown>;
-  const eventType = record.eventType;
-  const data =
-    record.data && typeof record.data === 'object'
-      ? (record.data as Record<string, unknown>)
-      : record;
-  // AS streams reasoning tokens and the final answer in the same shape; only
-  // render content tokens, otherwise the chat shows the model's thinking.
-  if (typeof eventType === 'string') {
-    if (eventType !== 'content_token') {
-      return '';
-    }
-    return typeof data.response === 'string' ? data.response : '';
-  }
-  for (const key of ['delta', 'content', 'text', 'message', 'response']) {
-    const value = data[key];
-    if (typeof value === 'string' && value) {
-      return value;
-    }
-  }
-  return '';
+export function getChatRuntimeState(token: string, sessionId: number) {
+  return request<ChatRuntimeState>(
+    `${AS_BASE}/instance/sessions/${sessionId}/state`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
-/** Reads the AS session SSE stream and forwards text deltas to the caller. */
-export async function streamSession(
+export interface ChatStreamCallbacks {
+  onOpen?: () => void;
+  onMessage?: (payload: unknown) => void;
+  onError?: (error: Error) => void;
+}
+
+const SSE_CONNECT_TIMEOUT_MS = 20_000;
+const SSE_WATCHDOG_MS = 65_000;
+
+/**
+ * Keeps one long-lived SSE connection per AS session. Unlike the previous
+ * per-message stream helper, this never resolves when a run completes; the
+ * session stream stays open for later turns and reconnects at the page level.
+ */
+export async function connectChatStream(
   token: string,
   sessionId: number,
-  onText: (text: string) => void,
+  callbacks: ChatStreamCallbacks,
   signal: AbortSignal,
 ) {
-  const response = await fetch(`${AS_BASE}/runtime/${sessionId}/stream`, {
-    headers: { Authorization: `Bearer ${token}` },
-    signal,
-  });
-  if (!response.ok || !response.body) {
-    throw new Error(`stream failed: ${response.status}`);
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+  const controller = new AbortController();
+  const abortFromExternal = () => controller.abort();
+  if (signal.aborted) return;
+  signal.addEventListener('abort', abortFromExternal, { once: true });
+  let timedOut = false;
+  const connectTimer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, SSE_CONNECT_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${AS_BASE}/runtime/${sessionId}/stream`, {
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'text/event-stream',
+        'Cache-Control': 'no-cache',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok || !response.body) {
+      callbacks.onError?.(new Error(`stream failed: ${response.status}`));
+      return;
     }
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split('\n\n');
-    buffer = events.pop() ?? '';
-    for (const event of events) {
-      const dataLines = event
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trim());
-      if (!dataLines.length) {
-        continue;
+    window.clearTimeout(connectTimer);
+    callbacks.onOpen?.();
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let lastDataAt = Date.now();
+    const watchdog = window.setInterval(() => {
+      if (Date.now() - lastDataAt > SSE_WATCHDOG_MS) {
+        window.clearInterval(watchdog);
+        callbacks.onError?.(new Error('SSE timeout'));
+        void reader.cancel();
       }
-      const raw = dataLines.join('\n');
-      if (raw === '[DONE]') {
-        return;
-      }
-      if (raw === 'ping' || raw === 'pong' || raw.startsWith(':')) {
-        // AS sends plain-text heartbeats on long-lived streams.
-        continue;
-      }
-      try {
-        const payload = JSON.parse(raw);
-        if (isTerminal(payload)) {
+    }, 10_000);
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          if (!signal.aborted) {
+            callbacks.onError?.(new Error('SSE stream ended'));
+          }
           return;
         }
-        const text = extractText(payload);
-        if (text) {
-          onText(text);
+        lastDataAt = Date.now();
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) {
+          const trimmed = frame.trim();
+          if (!trimmed || trimmed.startsWith(':')) {
+            continue;
+          }
+          const dataLines = trimmed
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).trim());
+          if (!dataLines.length) {
+            continue;
+          }
+          const raw = dataLines.join('\n');
+          if (raw === '[DONE]' || raw === 'ping' || raw === 'pong') {
+            continue;
+          }
+          try {
+            callbacks.onMessage?.(JSON.parse(raw));
+          } catch {
+            // Ignore malformed heartbeats; SSE bodies are JSON envelopes.
+          }
         }
-      } catch {
-        // Ignore malformed keepalive frames instead of showing them as answers.
       }
+    } finally {
+      window.clearInterval(watchdog);
     }
+  } catch (error: unknown) {
+    if (timedOut) {
+      callbacks.onError?.(new Error('SSE connect timeout'));
+      return;
+    }
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+    callbacks.onError?.(
+      error instanceof Error ? error : new Error('SSE failed'),
+    );
+  } finally {
+    window.clearTimeout(connectTimer);
+    signal.removeEventListener('abort', abortFromExternal);
   }
 }

@@ -21,12 +21,22 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { Markdown } from '@/components/Markdown';
+import { ChatTimeline } from '@/components/chat/ChatTimeline';
 import {
+  appendAssistantDelta,
+  mergeTimelineRows,
+} from '@/components/chat/timelineModel';
+import {
+  type ChatRuntimeState,
+  type ChatTimelinePage,
+  type ChatTimelineRow,
+  connectChatStream,
   createChatSession,
+  getChatRuntimeState,
+  getChatTimeline,
   sendChatMessage,
-  streamSession,
 } from '@/services/chat';
+import { normalizeChatEvent } from '@/services/chatEvents';
 import {
   type AnalysisItem,
   createAnalysis,
@@ -34,16 +44,10 @@ import {
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-}
-
 const SCENE_KEY = 'insight.chatSceneId';
 const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 const PERIOD_KEY = 'insight.period';
-const STREAM_TIMEOUT_MS = 120_000;
+const SESSION_KEY_PREFIX = 'insight.chatSession.';
 const PRIMARY = '#1677ff';
 const SUGGESTIONS = [
   'pages.chat.suggestion.profit',
@@ -53,24 +57,29 @@ const SUGGESTIONS = [
   'pages.chat.suggestion.order',
   'pages.chat.suggestion.cash',
 ];
-
-let messageSeq = 0;
-const nextMessageId = () => `m${Date.now()}-${messageSeq++}`;
+const RUNNING = 'RUNNING';
+const COMPLETED = 'COMPLETED';
 
 export default function ChatPage() {
   const intl = useIntl();
   const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
+  const user = shell.getUser();
   const [sceneId, setSceneId] = useState(localStorage.getItem(SCENE_KEY) ?? '');
   const [sceneDraft, setSceneDraft] = useState(sceneId);
   const [sceneOpen, setSceneOpen] = useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState('');
+  const [timeline, setTimeline] = useState<ChatTimelineRow[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [preparingTool, setPreparingTool] = useState<{ name?: string } | null>(
+    null,
+  );
+  const [draft, setDraft] = useState('');
   const [recentOpen, setRecentOpen] = useState(false);
   const [recent, setRecent] = useState<AnalysisItem[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
@@ -78,17 +87,349 @@ export default function ChatPage() {
     () =>
       localStorage.getItem(PERIOD_KEY) ?? new Date().toISOString().slice(0, 7),
   );
-  const abortRef = useRef<AbortController | null>(null);
+  const timelineRef = useRef<ChatTimelineRow[]>([]);
+  const sessionRef = useRef<number | null>(null);
+  const activeRunRef = useRef<number | null>(null);
+  const pendingQuestionRef = useRef('');
+  const savedRunsRef = useRef<Set<number>>(new Set());
+  const newestSeqRef = useRef<number | null>(null);
+  const oldestSeqRef = useRef<number | null>(null);
+  const localSeqRef = useRef(-1);
+  const sseAbortRef = useRef<AbortController | null>(null);
+  const sseClosedRef = useRef(false);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const reconnectAttemptRef = useRef(0);
+  const requestEpochRef = useRef(0);
+  const toolRefreshTimerRef = useRef<number | null>(null);
+  const handlePayloadRef = useRef<(payload: unknown) => void>(() => {});
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id }, values);
   const datasetVersionId = Number(
     localStorage.getItem(DATASET_VERSION_KEY) ?? 0,
   );
-  const hasConversation = messages.length > 0;
+  const hasConversation = timeline.length > 0;
+  const sessionKey = `${SESSION_KEY_PREFIX}${sceneId}.${user.id ?? 0}`;
+
+  const setTimelineRows = (
+    updater: (previous: ChatTimelineRow[]) => ChatTimelineRow[],
+  ) => {
+    const next = updater(timelineRef.current);
+    timelineRef.current = next;
+    setTimeline(next);
+  };
+
+  const bumpCursors = (rows: ChatTimelineRow[]) => {
+    for (const row of rows) {
+      if (!Number.isFinite(row.seq) || row.seq <= 0) continue;
+      oldestSeqRef.current =
+        oldestSeqRef.current == null
+          ? row.seq
+          : Math.min(oldestSeqRef.current, row.seq);
+      newestSeqRef.current =
+        newestSeqRef.current == null
+          ? row.seq
+          : Math.max(newestSeqRef.current, row.seq);
+    }
+  };
+
+  const mergeRows = (rows: ChatTimelineRow[]) => {
+    if (!rows.length) return;
+    setTimelineRows((previous) => mergeTimelineRows(previous, rows));
+    bumpCursors(rows);
+  };
+
+  const refreshTail = async (sid: number) => {
+    if (!token) return [];
+    try {
+      const page = await getChatTimeline(token, sid, { limit: 50 });
+      if (sessionRef.current !== sid) return [];
+      mergeRows(Array.isArray(page?.rows) ? page.rows : []);
+      return Array.isArray(page?.rows) ? page.rows : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const refreshLatest = async (sid: number) => {
+    if (!token) return;
+    let more = false;
+    let rounds = 0;
+    do {
+      try {
+        const page: ChatTimelinePage = await getChatTimeline(token, sid, {
+          afterSeq: newestSeqRef.current ?? undefined,
+          limit: 50,
+        });
+        if (sessionRef.current !== sid) return;
+        const rows = Array.isArray(page?.rows) ? page.rows : [];
+        const before = newestSeqRef.current;
+        mergeRows(rows);
+        more = Boolean(page?.hasMore);
+        if (!rows.length || newestSeqRef.current === before) break;
+      } catch {
+        break;
+      }
+    } while (more && ++rounds < 10);
+  };
+
+  const refreshRuntimeState = async (sid: number) => {
+    if (!token) return;
+    try {
+      const state: ChatRuntimeState = await getChatRuntimeState(token, sid);
+      if (sessionRef.current !== sid) return;
+      const running = Array.isArray(state?.blockReasons)
+        ? state.blockReasons.includes(RUNNING)
+        : false;
+      setBusy(running);
+      if (!running) {
+        void refreshTail(sid);
+      }
+    } catch {
+      // Keep the last known state; SSE terminal events still unlock the composer.
+    }
+  };
+
+  const saveRunAnalysis = async (sid: number, runId: number) => {
+    if (!runId || savedRunsRef.current.has(runId)) return;
+    const rows = timelineRef.current.filter(
+      (row) => Number(row.runId) === runId,
+    );
+    const assistantRows = rows.filter((row) => row.kind === 'assistant');
+    const finalReply = assistantRows
+      .map((row) => String(row.content?.reply ?? '').trim())
+      .filter(Boolean)
+      .pop();
+    const question = pendingQuestionRef.current.trim();
+    if (!finalReply || !question) return;
+    savedRunsRef.current.add(runId);
+    try {
+      const saved = await createAnalysis(token, {
+        question,
+        answer: finalReply,
+        sessionId: sid,
+        runId,
+        datasetVersionId: datasetVersionId || undefined,
+      });
+      setSavedId(saved.id);
+    } catch {
+      savedRunsRef.current.delete(runId);
+    }
+  };
+
+  const finishRun = async (sid: number, runId?: number) => {
+    setBusy(false);
+    setPreparingTool(null);
+    await refreshTail(sid);
+    if (runId) {
+      await saveRunAnalysis(sid, runId);
+    }
+  };
+
+  const scheduleToolRefresh = (sid: number) => {
+    if (toolRefreshTimerRef.current != null) return;
+    toolRefreshTimerRef.current = window.setTimeout(() => {
+      toolRefreshTimerRef.current = null;
+      void refreshTail(sid);
+    }, 350);
+  };
+
+  const handlePayload = (payload: unknown) => {
+    const sid = sessionRef.current;
+    if (!sid) return;
+    const event = normalizeChatEvent(payload);
+    if (event.type === 'content' || event.type === 'thinking') {
+      if (
+        event.runId &&
+        activeRunRef.current &&
+        event.runId !== activeRunRef.current
+      ) {
+        return;
+      }
+      setTimelineRows((previous) =>
+        appendAssistantDelta(previous, {
+          seq: event.seq,
+          runId: event.runId ?? activeRunRef.current ?? undefined,
+          field: event.type === 'content' ? 'reply' : 'thinking',
+          text: event.text,
+        }),
+      );
+      return;
+    }
+    if (event.type === 'tool_preparing') {
+      setPreparingTool({ name: event.name });
+      return;
+    }
+    if (event.type === 'tool') {
+      setPreparingTool(null);
+      scheduleToolRefresh(sid);
+      return;
+    }
+    if (event.type === 'run') {
+      if (event.runId) activeRunRef.current = event.runId;
+      if (event.status === 'running' || event.status === 'waiting') {
+        setBusy(true);
+        return;
+      }
+      if (event.status === 'awaiting') {
+        setBusy(false);
+        void refreshTail(sid);
+        return;
+      }
+      void finishRun(sid, event.runId ?? activeRunRef.current ?? undefined);
+      return;
+    }
+    if (event.type === 'run_status') {
+      mergeRows([event.row]);
+      if (
+        ['COMPLETED', 'FAILED', 'CANCELLED'].includes(String(event.row.state))
+      ) {
+        setBusy(false);
+      }
+      return;
+    }
+    if (event.type === 'clarification') {
+      mergeRows([event.row]);
+      setBusy(false);
+      return;
+    }
+    if (event.type === 'compaction') {
+      mergeRows([
+        {
+          seq: event.seq ?? localSeqRef.current--,
+          kind: 'compaction',
+          state: event.status === 'completed' ? COMPLETED : 'RUNNING',
+          title: event.title,
+          content: { text: event.text, state: event.status },
+        },
+      ]);
+    }
+  };
+  handlePayloadRef.current = handlePayload;
+
+  const connect = (sid: number) => {
+    if (!token) return;
+    sseClosedRef.current = false;
+    sseAbortRef.current?.abort();
+    const controller = new AbortController();
+    sseAbortRef.current = controller;
+    void connectChatStream(
+      token,
+      sid,
+      {
+        onOpen: () => {
+          if (sseClosedRef.current) return;
+          const reconnect = reconnectAttemptRef.current > 0;
+          reconnectAttemptRef.current = 0;
+          if (reconnect) {
+            void refreshLatest(sid);
+            void refreshRuntimeState(sid);
+          }
+        },
+        onMessage: (payload) => {
+          if (sessionRef.current !== sid) return;
+          handlePayloadRef.current(payload);
+        },
+        onError: () => {
+          if (sseClosedRef.current || controller.signal.aborted) return;
+          reconnectAttemptRef.current += 1;
+          const delay = Math.min(
+            1000 * 2 ** reconnectAttemptRef.current,
+            15_000,
+          );
+          reconnectTimerRef.current = window.setTimeout(() => {
+            reconnectTimerRef.current = null;
+            if (!sseClosedRef.current && sessionRef.current === sid) {
+              connect(sid);
+            }
+          }, delay);
+        },
+      },
+      controller.signal,
+    );
+  };
+
+  const loadTimeline = async (sid: number, limit = 30) => {
+    if (!token) return;
+    try {
+      const page = await getChatTimeline(token, sid, { limit });
+      if (sessionRef.current !== sid) return;
+      const rows = Array.isArray(page?.rows) ? page.rows : [];
+      setTimelineRows(() => rows);
+      timelineRef.current = rows;
+      oldestSeqRef.current = null;
+      newestSeqRef.current = null;
+      bumpCursors(rows);
+      setHasMore(Boolean(page?.hasMore));
+    } catch {
+      // Invalid session: clear the stored key so the next send starts a new session.
+      localStorage.removeItem(sessionKey);
+      sessionRef.current = null;
+      setSessionId(null);
+      setTimelineRows(() => []);
+    }
+  };
+
+  const loadOlder = async () => {
+    const sid = sessionRef.current;
+    if (!token || !sid || oldestSeqRef.current == null) return;
+    setLoadingOlder(true);
+    try {
+      const page = await getChatTimeline(token, sid, {
+        beforeSeq: oldestSeqRef.current,
+        limit: 20,
+      });
+      if (sessionRef.current !== sid) return;
+      const rows = Array.isArray(page?.rows) ? page.rows : [];
+      mergeRows(rows);
+      setHasMore(Boolean(page?.hasMore));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const disconnect = () => {
+    sseClosedRef.current = true;
+    sseAbortRef.current?.abort();
+    sseAbortRef.current = null;
+    if (reconnectTimerRef.current != null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (toolRefreshTimerRef.current != null) {
+      window.clearTimeout(toolRefreshTimerRef.current);
+      toolRefreshTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!token || !sceneId) return;
+    requestEpochRef.current += 1;
+    const stored = Number(localStorage.getItem(sessionKey) ?? 0);
+    disconnect();
+    setTimelineRows(() => []);
+    setBusy(false);
+    setSavedId(null);
+    setPreparingTool(null);
+    newestSeqRef.current = null;
+    oldestSeqRef.current = null;
+    if (Number.isFinite(stored) && stored > 0) {
+      sessionRef.current = stored;
+      setSessionId(stored);
+      void loadTimeline(stored);
+      connect(stored);
+      void refreshRuntimeState(stored);
+    } else {
+      sessionRef.current = null;
+      setSessionId(null);
+    }
+    return () => {
+      disconnect();
+    };
+  }, [token, sceneId, sessionKey]);
 
   useEffect(
     () => () => {
-      abortRef.current?.abort();
+      disconnect();
     },
     [],
   );
@@ -113,15 +454,29 @@ export default function ChatPage() {
   const toggleRecent = () => {
     const next = !recentOpen;
     setRecentOpen(next);
-    if (next) {
-      loadRecent();
-    }
+    if (next) loadRecent();
   };
 
   const saveScene = () => {
     localStorage.setItem(SCENE_KEY, sceneDraft.trim());
     setSceneId(sceneDraft.trim());
     setSceneOpen(false);
+  };
+
+  const newChat = () => {
+    disconnect();
+    localStorage.removeItem(sessionKey);
+    sessionRef.current = null;
+    setSessionId(null);
+    setTimelineRows(() => []);
+    setBusy(false);
+    setSavedId(null);
+    setPreparingTool(null);
+    pendingQuestionRef.current = '';
+    activeRunRef.current = null;
+    newestSeqRef.current = null;
+    oldestSeqRef.current = null;
+    setError(null);
   };
 
   const send = async (text = draft) => {
@@ -131,143 +486,47 @@ export default function ChatPage() {
       setError(t('pages.chat.noToken'));
       return;
     }
-    if (!question) {
-      return;
-    }
+    if (!question || busy) return;
     if (!Number.isFinite(scene) || scene <= 0) {
       setError(t('pages.chat.noScene'));
       return;
     }
     setError(null);
     setBusy(true);
-    setDraft('');
     setSavedId(null);
-    setMessages((previous) => [
+    setDraft('');
+    setPreparingTool(null);
+    pendingQuestionRef.current = question;
+    activeRunRef.current = null;
+    setTimelineRows((previous) => [
       ...previous,
-      { id: nextMessageId(), role: 'user', text: question },
+      {
+        seq: localSeqRef.current--,
+        kind: 'user',
+        state: COMPLETED,
+        content: { text: question },
+      },
     ]);
-    let assistantText = '';
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const timeout = window.setTimeout(
-      () => controller.abort(),
-      STREAM_TIMEOUT_MS,
-    );
     try {
-      const activeSession =
-        sessionId ?? (await createChatSession(token, scene)).sessionId;
-      setSessionId(activeSession);
-      setMessages((previous) => [
-        ...previous,
-        { id: nextMessageId(), role: 'assistant', text: '' },
-      ]);
-      const streaming = streamSession(
-        token,
-        activeSession,
-        (delta) => {
-          assistantText += delta;
-          setMessages((previous) => {
-            const next = [...previous];
-            const last = next[next.length - 1];
-            next[next.length - 1] = { ...last, text: last.text + delta };
-            return next;
-          });
-        },
-        controller.signal,
-      );
-      const sent = await sendChatMessage(token, activeSession, question);
-      await streaming;
-      if (assistantText.trim()) {
-        const saved = await createAnalysis(token, {
-          question,
-          answer: assistantText,
-          sessionId: activeSession,
-          runId: sent.runId,
-          datasetVersionId: datasetVersionId || undefined,
-        });
-        setSavedId(saved.id);
+      let sid = sessionRef.current;
+      if (!sid) {
+        sid = (await createChatSession(token, scene)).sessionId;
+        sessionRef.current = sid;
+        setSessionId(sid);
+        localStorage.setItem(sessionKey, String(sid));
+        connect(sid);
+      } else if (!sseAbortRef.current) {
+        connect(sid);
       }
+      const sent = await sendChatMessage(token, sid, question);
+      if (sent.runId) activeRunRef.current = sent.runId;
+      window.setTimeout(() => {
+        if (sessionRef.current === sid) void refreshLatest(sid);
+      }, 300);
     } catch {
-      if (!controller.signal.aborted) {
-        setError(t('pages.chat.sendFailed'));
-      }
-    } finally {
-      window.clearTimeout(timeout);
-      abortRef.current = null;
       setBusy(false);
+      setError(t('pages.chat.sendFailed'));
     }
-  };
-
-  const messageBubble = (message: ChatMessage) => {
-    if (message.role === 'user') {
-      return (
-        <div
-          key={message.id}
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            marginBottom: 14,
-          }}
-        >
-          <div
-            style={{
-              maxWidth: '78%',
-              padding: '10px 14px',
-              borderRadius: 14,
-              background: '#e6f0ff',
-              color: '#1f2937',
-              fontSize: 15,
-              lineHeight: 1.7,
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            {message.text}
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div
-        key={message.id}
-        style={{ display: 'flex', gap: 10, marginBottom: 18 }}
-      >
-        <div
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            background: '#eef4ff',
-            color: PRIMARY,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flex: '0 0 auto',
-          }}
-        >
-          <RobotOutlined />
-        </div>
-        <div
-          style={{
-            maxWidth: '82%',
-            flex: 1,
-            color: '#1f2937',
-            fontSize: 15,
-            lineHeight: 1.75,
-          }}
-        >
-          {message.text ? (
-            <Markdown>{message.text}</Markdown>
-          ) : (
-            <Space size={8}>
-              <Spin size="small" />
-              <Typography.Text type="secondary">
-                {t('pages.chat.waiting')}
-              </Typography.Text>
-            </Space>
-          )}
-        </div>
-      </div>
-    );
   };
 
   const composer = (
@@ -421,21 +680,13 @@ export default function ChatPage() {
             </Typography.Paragraph>
           </div>
         ) : (
-          <div style={{ marginBottom: 18 }}>
+          <div style={{ marginBottom: 14 }}>
             <Space size={8}>
               <RobotOutlined style={{ color: PRIMARY }} />
               <Typography.Text strong>
                 {t('pages.chat.heroTitle')}
               </Typography.Text>
-              <Button
-                type="link"
-                size="small"
-                onClick={() => {
-                  setMessages([]);
-                  setSessionId(null);
-                  setSavedId(null);
-                }}
-              >
+              <Button type="link" size="small" onClick={newChat}>
                 {t('pages.chat.newChat')}
               </Button>
             </Space>
@@ -453,18 +704,16 @@ export default function ChatPage() {
         ) : null}
 
         {hasConversation ? (
-          <div
-            style={{
-              background: '#fff',
-              border: '1px solid #f0f2f5',
-              borderRadius: 16,
-              padding: '18px 20px',
-              marginBottom: 16,
-            }}
-          >
-            {messages.map(messageBubble)}
+          <div style={{ marginBottom: 16 }}>
+            <ChatTimeline
+              rows={timeline}
+              preparingTool={preparingTool}
+              hasMore={hasMore}
+              loadingOlder={loadingOlder}
+              onLoadOlder={() => void loadOlder()}
+            />
             {savedId ? (
-              <div style={{ textAlign: 'right' }}>
+              <div style={{ textAlign: 'right', marginTop: 6 }}>
                 <Button
                   type="link"
                   size="small"

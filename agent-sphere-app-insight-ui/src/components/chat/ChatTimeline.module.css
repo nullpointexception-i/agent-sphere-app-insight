@@ -1,0 +1,157 @@
+.insightChatTimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.insightRow {
+  width: 100%;
+}
+
+.insightUserRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.insightUserBubble {
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #e6f0ff;
+  color: #1f2937;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.insightAssistantRow {
+  padding: 4px 0;
+}
+
+.insightThinkingToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8c8c8c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.insightThinkingBox {
+  max-height: 240px;
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-left: 3px solid #dbeafe;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.insightAssistantReply {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.insightWaiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #8c8c8c;
+  font-size: 13px;
+}
+
+.insightToolCard {
+  max-width: 760px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.insightToolFailed {
+  border-color: #ffccc7;
+}
+
+.insightToolHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: #fafafa;
+  color: #334155;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insightToolName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insightToolMeta {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.insightToolBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid #f0f2f5;
+}
+
+.insightToolJson {
+  max-height: 260px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.insightToolError {
+  padding: 8px 12px;
+  background: #fff2f0;
+  color: #cf1322;
+  font-size: 12px;
+}
+
+.insightRunDivider {
+  margin: 4px 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.insightClarification {
+  padding: 10px 12px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #f5f9ff;
+  color: #334155;
+}
+
+.insightLoadOlder,
+.insightInternalToggle {
+  display: flex;
+  justify-content: center;
+}
