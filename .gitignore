@@ -1,7 +1,7 @@
 
 .DS_Store
 node_modules
-/dist
+dist/
 /local-config
 # Chrome extension packaged artifact (build output, not committed)
 /agent-sphere-chrome-extension/agent-sphere-extension.zip
