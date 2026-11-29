@@ -1,6 +1,14 @@
+import { ConfigProvider } from 'antd';
 import type { ReactNode } from 'react';
 
-/** The AS host controls the outer layout; routes provide the insight shell. */
+/**
+ * Insight runs inside the AS workspace, whose modules use a compact 12px base
+ * type scale. Align antd components with the host instead of the 14px default.
+ */
 export function rootContainer(container: ReactNode) {
-  return container;
+  return (
+    <ConfigProvider theme={{ token: { fontSize: 12, fontSizeSM: 11 } }}>
+      {container}
+    </ConfigProvider>
+  );
 }

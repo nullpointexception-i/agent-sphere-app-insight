@@ -7,6 +7,34 @@ export interface ChatSessionVO {
   sessionId: number;
 }
 
+/** Session summary returned by the AS session list (`GET /instance/sessions`). */
+export interface ChatSessionSummary {
+  id: number;
+  title?: string | null;
+  summary?: string | null;
+  agentInstanceId?: number | null;
+  createdBy?: string | null;
+  /** JSON string; application-scene sessions carry `applicationId`/`sceneId`. */
+  contextData?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export function listChatSessions(
+  token: string,
+  params: { offset?: number; limit?: number } = {},
+) {
+  return request<ChatSessionSummary[]>(`${AS_BASE}/instance/sessions`, {
+    method: 'GET',
+    params: {
+      offset: params.offset ?? 0,
+      limit: params.limit ?? 50,
+    },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export interface ChatSendVO {
   runId?: number;
   status?: string;

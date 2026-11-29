@@ -1,6 +1,6 @@
-.insightMarkdown {
+﻿.insightMarkdown {
   color: #1f2937;
-  font-size: 15px;
+  font-size: 13px;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
@@ -23,15 +23,15 @@
 }
 
 .insightMarkdown h1 {
-  font-size: 20px;
-}
-
-.insightMarkdown h2 {
   font-size: 18px;
 }
 
-.insightMarkdown h3 {
+.insightMarkdown h2 {
   font-size: 16px;
+}
+
+.insightMarkdown h3 {
+  font-size: 14px;
 }
 
 .insightMarkdown p {
@@ -52,7 +52,7 @@
   width: 100%;
   margin: 10px 0;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .insightMarkdown th,

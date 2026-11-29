@@ -7,7 +7,18 @@
   RobotOutlined,
 } from '@ant-design/icons';
 import { useIntl, useLocation, useNavigate } from '@umijs/max';
-import { Alert, Button, Input, Space, Spin, Tooltip, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Drawer,
+  Input,
+  List,
+  Space,
+  Spin,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { ChatTimeline } from '@/components/chat/ChatTimeline';
 import {
@@ -17,12 +28,14 @@ import {
 } from '@/components/chat/timelineModel';
 import {
   type ChatRuntimeState,
+  type ChatSessionSummary,
   type ChatTimelinePage,
   type ChatTimelineRow,
   connectChatStream,
   createChatSession,
   getChatRuntimeState,
   getChatTimeline,
+  listChatSessions,
   sendChatMessage,
 } from '@/services/chat';
 import { normalizeChatEvent } from '@/services/chatEvents';
@@ -51,6 +64,18 @@ const COMPLETED = 'COMPLETED';
 const AUTO_SCROLL_THRESHOLD = 48;
 /** How long a wheel/touch gesture marks subsequent scrolls as user-driven. */
 const USER_SCROLL_INTENT_MS = 600;
+const SESSION_LIST_LIMIT = 50;
+
+function sceneOfSession(contextData?: string | null): number | null {
+  if (!contextData) return null;
+  try {
+    const parsed = JSON.parse(contextData);
+    const value = Number(parsed?.sceneId);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function ChatPage() {
   const intl = useIntl();
@@ -73,6 +98,10 @@ export default function ChatPage() {
   const [recentOpen, setRecentOpen] = useState(false);
   const [recent, setRecent] = useState<AnalysisItem[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const handledSessionsTokenRef = useRef<string | null>(null);
   const timelineRef = useRef<ChatTimelineRow[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -517,6 +546,7 @@ export default function ChatPage() {
   const newChat = () => {
     disconnect();
     stickToBottomRef.current = true;
+    setSessionsOpen(false);
     localStorage.removeItem(sessionKey);
     sessionRef.current = null;
     setSessionId(null);
@@ -539,6 +569,68 @@ export default function ChatPage() {
     handledNewChatRef.current = newChatToken;
     newChat();
   }, [newChatToken]);
+
+  // Same handshake for the shell header's "past conversations" action.
+  const sessionsToken = new URLSearchParams(location.search).get('sessions');
+  useEffect(() => {
+    if (!sessionsToken || handledSessionsTokenRef.current === sessionsToken) {
+      return;
+    }
+    handledSessionsTokenRef.current = sessionsToken;
+    setSessionsOpen(true);
+  }, [sessionsToken]);
+
+  useEffect(() => {
+    if (!sessionsOpen || !token) return undefined;
+    let active = true;
+    const scene = Number(sceneId);
+    setSessionsLoading(true);
+    listChatSessions(token, { limit: SESSION_LIST_LIMIT })
+      .then((items) => {
+        if (!active) return;
+        const list = Array.isArray(items) ? items : [];
+        setSessions(
+          list.filter((item) => {
+            if (!item?.id) return false;
+            if (!Number.isFinite(scene) || scene <= 0) return true;
+            // Scene sessions carry `sceneId` in context_data; other apps share
+            // the same instance but must not leak into this history list.
+            return sceneOfSession(item.contextData) === scene;
+          }),
+        );
+      })
+      .catch(() => {
+        if (active) setSessions([]);
+      })
+      .finally(() => {
+        if (active) setSessionsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionsOpen, token, sceneId]);
+
+  const openSession = (id: number) => {
+    if (!Number.isFinite(id) || id <= 0) return;
+    disconnect();
+    stickToBottomRef.current = true;
+    savedRunsRef.current.clear();
+    sessionRef.current = id;
+    setSessionId(id);
+    localStorage.setItem(sessionKey, String(id));
+    setTimelineRows(() => []);
+    setBusy(false);
+    setPreparingTool(null);
+    setError(null);
+    pendingQuestionRef.current = '';
+    activeRunRef.current = null;
+    newestSeqRef.current = null;
+    oldestSeqRef.current = null;
+    setSessionsOpen(false);
+    void loadTimeline(id);
+    connect(id);
+    void refreshRuntimeState(id);
+  };
 
   const send = async (text = draft) => {
     const question = text.trim();
@@ -608,7 +700,7 @@ export default function ChatPage() {
         autoSize={{ minRows: 1, maxRows: 4 }}
         style={{
           padding: 0,
-          fontSize: 14,
+          fontSize: 13,
           resize: 'none',
           outline: 'none',
           boxShadow: 'none',
@@ -735,13 +827,13 @@ export default function ChatPage() {
                 </div>
                 <Typography.Title
                   level={1}
-                  style={{ margin: 0, fontSize: 34, letterSpacing: '-0.5px' }}
+                  style={{ margin: 0, fontSize: 28, letterSpacing: '-0.5px' }}
                 >
                   {t('pages.chat.heroTitle')}
                 </Typography.Title>
                 <Typography.Paragraph
                   type="secondary"
-                  style={{ margin: '10px 0 0', fontSize: 15 }}
+                  style={{ margin: '8px 0 0', fontSize: 13 }}
                 >
                   {t('pages.chat.heroSubtitle')}
                 </Typography.Paragraph>
@@ -881,6 +973,45 @@ export default function ChatPage() {
         </div>
         <div style={{ flex: '0 0 auto', paddingTop: 8 }}>{composer}</div>
       </div>
+
+      <Drawer
+        title={t('pages.chat.sessions.title')}
+        open={sessionsOpen}
+        onClose={() => setSessionsOpen(false)}
+        size={360}
+      >
+        <List
+          loading={sessionsLoading}
+          dataSource={sessions}
+          locale={{ emptyText: t('pages.chat.sessions.empty') }}
+          renderItem={(item) => {
+            const current = item.id === sessionId;
+            const label =
+              item.summary?.trim() ||
+              item.title ||
+              t('pages.chat.sessions.noTitle', { id: item.id });
+            return (
+              <List.Item
+                onClick={() => openSession(item.id)}
+                style={{
+                  cursor: 'pointer',
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: current ? '#f0f7ff' : undefined,
+                }}
+              >
+                <List.Item.Meta
+                  title={<span style={{ fontSize: 13 }}>{label}</span>}
+                  description={`#${item.id} · ${item.updatedAt ?? item.createdAt ?? ''}`}
+                />
+                {current ? (
+                  <Tag color="blue">{t('pages.chat.sessions.current')}</Tag>
+                ) : null}
+              </List.Item>
+            );
+          }}
+        />
+      </Drawer>
     </div>
   );
 }

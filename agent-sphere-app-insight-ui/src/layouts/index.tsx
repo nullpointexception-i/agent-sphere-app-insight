@@ -12,6 +12,7 @@
   PlusOutlined,
   SearchOutlined,
   SettingOutlined,
+  UnorderedListOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { getIntl, Outlet, useLocation, useNavigate } from '@umijs/max';
@@ -207,13 +208,22 @@ export default function InsightLayout() {
           <Typography.Text strong>{t(current.titleKey)}</Typography.Text>
           <span style={{ flex: 1 }} />
           {current.path === CHAT_PATH ? (
-            <Button
-              size="small"
-              icon={<PlusOutlined />}
-              onClick={() => navigate(`${CHAT_PATH}?new=${Date.now()}`)}
-            >
-              {t('pages.chat.newChat')}
-            </Button>
+            <>
+              <Button
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={() => navigate(`${CHAT_PATH}?new=${Date.now()}`)}
+              >
+                {t('pages.chat.newChat')}
+              </Button>
+              <Button
+                size="small"
+                icon={<UnorderedListOutlined />}
+                onClick={() => navigate(`${CHAT_PATH}?sessions=${Date.now()}`)}
+              >
+                {t('pages.chat.sessions.open')}
+              </Button>
+            </>
           ) : null}
           <Badge count={0} showZero={false}>
             <Button size="small" onClick={() => navigate('/actions')}>
