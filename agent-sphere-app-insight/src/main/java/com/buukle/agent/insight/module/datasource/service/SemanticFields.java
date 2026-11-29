@@ -25,7 +25,7 @@ public final class SemanticFields {
             Map.entry("应收金额_元", "receivable_amount"),
             Map.entry("应收余额_元", "receivable_amount"),
             Map.entry("逾期天数", "overdue_days"),
-            Map.entry("订单", "order_line"),
+            Map.entry("订单行", "order_line"),
             Map.entry("订单行编码", "order_line"),
             Map.entry("是否按时签收", "on_time"),
             Map.entry("按时签收", "on_time"),
