@@ -45,6 +45,9 @@ export default function ReportsPage() {
   const { period, datasetVersionId } = usePeriod();
   const capability = usePageCapability('reports');
   const [reports, setReports] = useState<ReportItem[]>([]);
+  const [sections, setSections] = useState<string[]>(DEFAULT_SECTIONS);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [templates, setTemplates] = useState<ReportTemplateItem[]>([]);
   const [templateId, setTemplateId] = useState<number | undefined>();
   const [detail, setDetail] = useState<ReportItem | null>(null);
@@ -86,18 +89,24 @@ export default function ReportsPage() {
     }
     setCreating(true);
     setError(null);
+    setPreviewLoading(true);
     try {
-      await createReport(token, {
+      const created = await createReport(token, {
         period,
         datasetVersionId,
         scope: 'ALL',
         templateId,
+        sections,
       });
+      if (created?.id) {
+        setPreviewHtml(await getReportHtml(token, created.id));
+      }
       load();
     } catch {
       setError(t('pages.reports.createFailed'));
     } finally {
       setCreating(false);
+      setPreviewLoading(false);
     }
   };
 
@@ -335,6 +344,39 @@ export default function ReportsPage() {
           {t('menu.budgets')}
         </Button>
       </Space>
+
+      <Card
+        size="small"
+        title={t('pages.reports.templateSections')}
+        style={{ marginBottom: 16 }}
+      >
+        <Checkbox.Group
+          value={sections}
+          onChange={(values) => setSections(values as string[])}
+          options={SECTIONS.map((section) => ({
+            value: section,
+            label: t(`pages.reports.section.${section}`),
+          }))}
+        />
+      </Card>
+
+      {previewLoading || previewHtml ? (
+        <Card
+          size="small"
+          loading={previewLoading}
+          title={t('pages.reports.detailTitle')}
+          style={{ marginBottom: 16 }}
+        >
+          {previewHtml ? (
+            <iframe
+              title={t('pages.reports.detailTitle')}
+              srcDoc={previewHtml}
+              style={{ width: '100%', height: 520, border: 0 }}
+              sandbox=""
+            />
+          ) : null}
+        </Card>
+      ) : null}
 
       {error ? (
         <Alert
