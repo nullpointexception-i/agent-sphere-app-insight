@@ -1,0 +1,95 @@
+name: Build & Deploy Insight
+
+on:
+  workflow_dispatch: {}
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Build the commit the tag points to, not main.
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify build commit is reachable from main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on origin/main; refusing to build a release image from it"
+            exit 1
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Aliyun ACR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ vars.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Generate image tag
+        id: tag
+        run: echo "sha=sha-${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
+
+      - name: Build & push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: agent-sphere-app-insight
+          push: true
+          tags: ${{ vars.ACR_REGISTRY }}/insight-api:${{ steps.tag.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha
+          provenance: false
+          sbom: false
+        env:
+          BUILDKIT_PROGRESS: plain
+
+      - name: Build & push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: agent-sphere-app-insight-ui
+          push: true
+          tags: ${{ vars.ACR_REGISTRY }}/insight-ui:${{ steps.tag.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha
+          provenance: false
+          sbom: false
+        env:
+          BUILDKIT_PROGRESS: plain
+
+      - name: Update k8s manifests with new image tags
+        run: |
+          TAG="${{ steps.tag.outputs.sha }}"
+          REGISTRY="${{ vars.ACR_REGISTRY }}"
+          sed -i "s|image: .*/insight-api:.*|image: ${REGISTRY}/insight-api:${TAG}|" k8s/02-backend.yaml
+          sed -i "s|image: .*/insight-ui:.*|image: ${REGISTRY}/insight-ui:${TAG}|" k8s/03-frontend.yaml
+
+      - name: Commit & push to trigger Fleet
+        run: |
+          git config user.name "Insight Bot"
+          git config user.email "bot@insight.dev"
+          git add k8s/02-backend.yaml k8s/03-frontend.yaml
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: update image tags [skip ci]"
+            git pull --rebase origin main
+            # The checkout is a detached HEAD at the tag commit, so push explicitly to main.
+            git push origin HEAD:main
+          fi
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
