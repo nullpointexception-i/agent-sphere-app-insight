@@ -1,3 +1,4 @@
+import './public-path';
 import { ConfigProvider } from 'antd';
 import type { ReactNode } from 'react';
 

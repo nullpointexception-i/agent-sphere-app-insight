@@ -1,7 +1,7 @@
 import { request } from '@umijs/max';
+import { asApiBase } from '@/shell/runtimeConfig';
 
 /** AS application APIs are served from the same origin as the shell. */
-const AS_BASE = '/api/v1';
 
 export interface ChatSessionVO {
   sessionId: number;
@@ -24,7 +24,7 @@ export function listChatSessions(
   token: string,
   params: { offset?: number; limit?: number } = {},
 ) {
-  return request<ChatSessionSummary[]>(`${AS_BASE}/instance/sessions`, {
+  return request<ChatSessionSummary[]>(`${asApiBase()}/instance/sessions`, {
     method: 'GET',
     params: {
       offset: params.offset ?? 0,
@@ -68,7 +68,7 @@ export interface ChatRuntimeState {
 
 export function createChatSession(token: string, sceneId: number) {
   return request<ChatSessionVO>(
-    `${AS_BASE}/application/apps/scenes/${sceneId}/chat-session`,
+    `${asApiBase()}/application/apps/scenes/${sceneId}/chat-session`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -82,7 +82,7 @@ export function sendChatMessage(
   sessionId: number,
   message: string,
 ) {
-  return request<ChatSendVO>(`${AS_BASE}/runtime/${sessionId}/chat`, {
+  return request<ChatSendVO>(`${asApiBase()}/runtime/${sessionId}/chat`, {
     method: 'POST',
     data: { message },
     headers: { Authorization: `Bearer ${token}` },
@@ -96,7 +96,7 @@ export function getChatTimeline(
   params: { beforeSeq?: number; afterSeq?: number; limit?: number } = {},
 ) {
   return request<ChatTimelinePage>(
-    `${AS_BASE}/instance/sessions/${sessionId}/timeline`,
+    `${asApiBase()}/instance/sessions/${sessionId}/timeline`,
     {
       method: 'GET',
       params: { limit: params.limit ?? 30, ...params },
@@ -108,7 +108,7 @@ export function getChatTimeline(
 
 export function getChatRuntimeState(token: string, sessionId: number) {
   return request<ChatRuntimeState>(
-    `${AS_BASE}/instance/sessions/${sessionId}/state`,
+    `${asApiBase()}/instance/sessions/${sessionId}/state`,
     {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
@@ -148,7 +148,7 @@ export async function connectChatStream(
   }, SSE_CONNECT_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${AS_BASE}/runtime/${sessionId}/stream`, {
+    const response = await fetch(`${asApiBase()}/runtime/${sessionId}/stream`, {
       cache: 'no-store',
       headers: {
         Authorization: `Bearer ${token}`,

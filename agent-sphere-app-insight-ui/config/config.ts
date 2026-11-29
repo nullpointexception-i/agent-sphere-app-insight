@@ -4,7 +4,10 @@ export default defineConfig({
   npmClient: 'npm',
   esbuildMinifyIIFE: true,
   base: '/apps/insight/',
-  publicPath: '/apps/insight/',
+  // Relative assets let qiankun resolve entry scripts against the URL it fetched
+  // (path or dedicated subdomain); Umi rejects "./" in dev, where the dev server
+  // already serves under base.
+  publicPath: process.env.NODE_ENV === 'production' ? './' : '/apps/insight/',
   // Memory history keeps the slave route independent from the AS host URL (the
   // host opens external apps inside a workspace drawer rather than a route).
   history: { type: 'memory' },
@@ -16,6 +19,9 @@ export default defineConfig({
   model: {},
   request: {},
   qiankun: { slave: {} },
+  // Resolve chunk URLs at runtime from qiankun's injected public path so the
+  // same image can mount under /apps/<key>, a subdomain, or any host path.
+  runtimePublicPath: {},
   routes: [
     { path: '/', redirect: '/ask' },
     { path: '/ask', component: 'ask' },

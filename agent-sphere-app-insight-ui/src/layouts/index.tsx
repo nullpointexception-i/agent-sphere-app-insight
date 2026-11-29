@@ -75,6 +75,7 @@ export default function InsightLayout() {
   );
   const current = findPage(location.pathname);
   const t = (id: string) => intl.formatMessage({ id });
+  const appName = shell.appName?.trim() || t('menu.brand');
 
   const menuItems = useMemo(() => {
     const toItem = (page: (typeof PAGES)[number]) => ({
@@ -174,7 +175,7 @@ export default function InsightLayout() {
           }}
         >
           <div style={{ padding: '18px 16px 10px', flex: '0 0 auto' }}>
-            <Typography.Text strong>{t('menu.brand')}</Typography.Text>
+            <Typography.Text strong>{appName}</Typography.Text>
           </div>
           <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
             <Menu
@@ -203,7 +204,7 @@ export default function InsightLayout() {
             gap: 12,
           }}
         >
-          <Typography.Text type="secondary">{t('menu.brand')}</Typography.Text>
+          <Typography.Text type="secondary">{appName}</Typography.Text>
           <Typography.Text type="secondary">/</Typography.Text>
           <Typography.Text strong>{t(current.titleKey)}</Typography.Text>
           <span style={{ flex: 1 }} />

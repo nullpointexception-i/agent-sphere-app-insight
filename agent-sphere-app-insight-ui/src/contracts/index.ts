@@ -13,6 +13,12 @@ export interface EntityRef {
 /** Props injected by the AgentSphere qiankun host. */
 export interface AsShellProps {
   basename: string;
+  /** Display name of the host application; used for shell branding. */
+  appName?: string;
+  /** Directory the host loaded the app from; base for lazily loaded chunks. */
+  publicPath?: string;
+  /** Parsed `biz_application.config`; apps may carry `apiBase` / `asBaseUrl`. */
+  appConfig?: Record<string, unknown>;
   getToken(): string;
   getUser(): AsShellUser;
   getLocale(): 'zh-CN' | 'en-US';

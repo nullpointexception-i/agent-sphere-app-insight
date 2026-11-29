@@ -1,5 +1,6 @@
 import { useModel } from '@umijs/max';
 import type { AsShellProps } from '@/contracts';
+import { applyShellRuntime } from './runtimeConfig';
 
 const MOCK_SHELL: AsShellProps = {
   basename: '/',
@@ -24,5 +25,16 @@ export function useShell(): AsShellProps {
   if (!fromMaster) {
     return MOCK_SHELL;
   }
-  return { ...MOCK_SHELL, ...fromMaster };
+  const merged: AsShellProps = { ...MOCK_SHELL, ...fromMaster };
+  const config = (merged.appConfig ?? {}) as Record<string, unknown>;
+  // Applied during render on purpose: module-level API clients read this state
+  // from effects that may run before the layout's own effects.
+  applyShellRuntime({
+    basename: merged.basename,
+    publicPath: merged.publicPath,
+    apiBase: typeof config.apiBase === 'string' ? config.apiBase : undefined,
+    asBaseUrl:
+      typeof config.asBaseUrl === 'string' ? config.asBaseUrl : undefined,
+  });
+  return merged;
 }

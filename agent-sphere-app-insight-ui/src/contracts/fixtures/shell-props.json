@@ -1,5 +1,10 @@
 {
   "basename": "/apps/insight",
+  "appName": "Operations Insight",
+  "publicPath": "/apps/insight/",
+  "appConfig": {
+    "apiBase": "/industry/insight"
+  },
   "user": { "id": 7, "name": "tester", "tenantId": 3 },
   "locale": "zh-CN"
 }

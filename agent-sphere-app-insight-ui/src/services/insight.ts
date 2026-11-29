@@ -1,4 +1,5 @@
 import { request } from '@umijs/max';
+import { insightApiBase } from '@/shell/runtimeConfig';
 
 /**
  * Unwraps the insight-api {@code {code,message,data}} envelope so pages keep
@@ -431,8 +432,6 @@ export interface BudgetItem {
   createdAt?: string;
 }
 
-const BASE = '/industry/insight/api/v1/insight';
-
 export function getOverview(
   token: string,
   datasetVersionId?: number,
@@ -445,7 +444,7 @@ export function getOverview(
   if (period) {
     params.period = period;
   }
-  return api<OverviewVO>(`${BASE}/overview`, {
+  return api<OverviewVO>(`${insightApiBase()}/overview`, {
     method: 'GET',
     params: Object.keys(params).length ? params : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -456,7 +455,7 @@ export function getOverview(
 export function previewWorkbook(token: string, file: File) {
   const data = new FormData();
   data.append('file', file);
-  return api<WorkbookPreview>(`${BASE}/datasets/import/preview`, {
+  return api<WorkbookPreview>(`${insightApiBase()}/datasets/import/preview`, {
     method: 'POST',
     data,
     headers: { Authorization: `Bearer ${token}` },
@@ -474,7 +473,7 @@ export function importWorkbook(
   if (options?.name) data.append('name', options.name);
   if (options?.sheet) data.append('sheet', options.sheet);
   if (options?.period) data.append('period', options.period);
-  return api<ImportResult>(`${BASE}/datasets/import`, {
+  return api<ImportResult>(`${insightApiBase()}/datasets/import`, {
     method: 'POST',
     data,
     headers: { Authorization: `Bearer ${token}` },
@@ -487,7 +486,7 @@ export function getMetric(
   code: string,
   datasetVersionId: number,
 ) {
-  return api<MetricResult>(`${BASE}/metrics/${code}`, {
+  return api<MetricResult>(`${insightApiBase()}/metrics/${code}`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -496,7 +495,7 @@ export function getMetric(
 }
 
 export function getMetricDefinitions(token: string) {
-  return api<MetricDefinition[]>(`${BASE}/metrics`, {
+  return api<MetricDefinition[]>(`${insightApiBase()}/metrics`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -508,7 +507,7 @@ export function getMetricSeries(
   code: string,
   datasetVersionId: number,
 ) {
-  return api<MetricSeries>(`${BASE}/metrics/${code}/series`, {
+  return api<MetricSeries>(`${insightApiBase()}/metrics/${code}/series`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -522,7 +521,7 @@ export function getMetricBreakdown(
   datasetVersionId: number,
   dimension = 'order_line',
 ) {
-  return api<MetricBreakdown>(`${BASE}/metrics/${code}/breakdown`, {
+  return api<MetricBreakdown>(`${insightApiBase()}/metrics/${code}/breakdown`, {
     method: 'GET',
     params: { datasetVersionId, dimension },
     headers: { Authorization: `Bearer ${token}` },
@@ -531,7 +530,7 @@ export function getMetricBreakdown(
 }
 
 export function getAnalyses(token: string) {
-  return api<AnalysisItem[]>(`${BASE}/analyses`, {
+  return api<AnalysisItem[]>(`${insightApiBase()}/analyses`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -539,7 +538,7 @@ export function getAnalyses(token: string) {
 }
 
 export function getAnalysis(token: string, id: number) {
-  return api<AnalysisItem>(`${BASE}/analyses/${id}`, {
+  return api<AnalysisItem>(`${insightApiBase()}/analyses/${id}`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -556,7 +555,7 @@ export function createAnalysis(
     datasetVersionId?: number;
   },
 ) {
-  return api<AnalysisItem>(`${BASE}/analyses`, {
+  return api<AnalysisItem>(`${insightApiBase()}/analyses`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -565,7 +564,7 @@ export function createAnalysis(
 }
 
 export function getActions(token: string, status?: string) {
-  return api<ActionItem[]>(`${BASE}/actions`, {
+  return api<ActionItem[]>(`${insightApiBase()}/actions`, {
     method: 'GET',
     params: status ? { status } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -586,7 +585,7 @@ export function createAction(
     verification?: string;
   },
 ) {
-  return api<ActionItem>(`${BASE}/actions`, {
+  return api<ActionItem>(`${insightApiBase()}/actions`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -599,7 +598,7 @@ export function updateActionStatus(
   actionId: number,
   status: string,
 ) {
-  return api<ActionItem>(`${BASE}/actions/${actionId}`, {
+  return api<ActionItem>(`${insightApiBase()}/actions/${actionId}`, {
     method: 'PATCH',
     data: { status },
     headers: { Authorization: `Bearer ${token}` },
@@ -608,7 +607,7 @@ export function updateActionStatus(
 }
 
 export function getAudit(token: string, limit = 50) {
-  return api<AuditItem[]>(`${BASE}/audit`, {
+  return api<AuditItem[]>(`${insightApiBase()}/audit`, {
     method: 'GET',
     params: { limit },
     headers: { Authorization: `Bearer ${token}` },
@@ -617,7 +616,7 @@ export function getAudit(token: string, limit = 50) {
 }
 
 export function getKnowledge(token: string, keyword?: string) {
-  return api<KnowledgeItem[]>(`${BASE}/knowledge`, {
+  return api<KnowledgeItem[]>(`${insightApiBase()}/knowledge`, {
     method: 'GET',
     params: keyword ? { keyword } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -636,7 +635,7 @@ export function createKnowledge(
     applicableConditions?: string;
   },
 ) {
-  return api<KnowledgeItem>(`${BASE}/knowledge`, {
+  return api<KnowledgeItem>(`${insightApiBase()}/knowledge`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -645,7 +644,7 @@ export function createKnowledge(
 }
 
 export function publishKnowledge(token: string, id: number) {
-  return api<KnowledgeItem>(`${BASE}/knowledge/${id}/publish`, {
+  return api<KnowledgeItem>(`${insightApiBase()}/knowledge/${id}/publish`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -657,7 +656,7 @@ export function updateKnowledgeStatus(
   id: number,
   status: string,
 ) {
-  return api<KnowledgeItem>(`${BASE}/knowledge/${id}`, {
+  return api<KnowledgeItem>(`${insightApiBase()}/knowledge/${id}`, {
     method: 'PATCH',
     data: { status },
     headers: { Authorization: `Bearer ${token}` },
@@ -666,7 +665,7 @@ export function updateKnowledgeStatus(
 }
 
 export function getFindings(token: string, datasetVersionId: number) {
-  return api<FindingItem[]>(`${BASE}/findings`, {
+  return api<FindingItem[]>(`${insightApiBase()}/findings`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -675,7 +674,7 @@ export function getFindings(token: string, datasetVersionId: number) {
 }
 
 export function scanFindings(token: string, datasetVersionId: number) {
-  return api<FindingItem[]>(`${BASE}/findings/scan`, {
+  return api<FindingItem[]>(`${insightApiBase()}/findings/scan`, {
     method: 'POST',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -684,11 +683,14 @@ export function scanFindings(token: string, datasetVersionId: number) {
 }
 
 export function getEvidence(token: string, findingId: number) {
-  return api<EvidenceItem[]>(`${BASE}/findings/${findingId}/evidence`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
+  return api<EvidenceItem[]>(
+    `${insightApiBase()}/findings/${findingId}/evidence`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
 export function updateFindingStatus(
@@ -696,7 +698,7 @@ export function updateFindingStatus(
   findingId: number,
   status: string,
 ) {
-  return api<FindingItem>(`${BASE}/findings/${findingId}`, {
+  return api<FindingItem>(`${insightApiBase()}/findings/${findingId}`, {
     method: 'PATCH',
     data: { status },
     headers: { Authorization: `Bearer ${token}` },
@@ -705,7 +707,7 @@ export function updateFindingStatus(
 }
 
 export function getReports(token: string, period?: string) {
-  return api<ReportItem[]>(`${BASE}/reports`, {
+  return api<ReportItem[]>(`${insightApiBase()}/reports`, {
     method: 'GET',
     params: period ? { period } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -723,7 +725,7 @@ export function createReport(
     sections?: string[];
   },
 ) {
-  return api<ReportItem>(`${BASE}/reports`, {
+  return api<ReportItem>(`${insightApiBase()}/reports`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -732,7 +734,7 @@ export function createReport(
 }
 
 export function getReportTemplates(token: string) {
-  return api<ReportTemplateItem[]>(`${BASE}/report-templates`, {
+  return api<ReportTemplateItem[]>(`${insightApiBase()}/report-templates`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -748,7 +750,7 @@ export function createReportTemplate(
     remark?: string;
   },
 ) {
-  return api<ReportTemplateItem>(`${BASE}/report-templates`, {
+  return api<ReportTemplateItem>(`${insightApiBase()}/report-templates`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -757,11 +759,14 @@ export function createReportTemplate(
 }
 
 export function publishReportTemplate(token: string, id: number) {
-  return api<ReportTemplateItem>(`${BASE}/report-templates/${id}/publish`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
+  return api<ReportTemplateItem>(
+    `${insightApiBase()}/report-templates/${id}/publish`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
 export function compareReport(
@@ -769,7 +774,7 @@ export function compareReport(
   reportId: number,
   againstId: number,
 ) {
-  return api<ReportCompare>(`${BASE}/reports/${reportId}/compare`, {
+  return api<ReportCompare>(`${insightApiBase()}/reports/${reportId}/compare`, {
     method: 'GET',
     params: { againstId },
     headers: { Authorization: `Bearer ${token}` },
@@ -778,7 +783,7 @@ export function compareReport(
 }
 
 export function getDatasets(token: string) {
-  return api<DatasetItem[]>(`${BASE}/datasets`, {
+  return api<DatasetItem[]>(`${insightApiBase()}/datasets`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -786,7 +791,7 @@ export function getDatasets(token: string) {
 }
 
 export function getDatasetVersions(token: string, datasetId?: number) {
-  return api<DatasetVersionItem[]>(`${BASE}/datasets/versions`, {
+  return api<DatasetVersionItem[]>(`${insightApiBase()}/datasets/versions`, {
     method: 'GET',
     params: datasetId ? { datasetId } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -795,15 +800,18 @@ export function getDatasetVersions(token: string, datasetId?: number) {
 }
 
 export function publishDatasetVersion(token: string, id: number) {
-  return api<DatasetVersionItem>(`${BASE}/datasets/versions/${id}/publish`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
+  return api<DatasetVersionItem>(
+    `${insightApiBase()}/datasets/versions/${id}/publish`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
 export function getModelSummary(token: string, datasetVersionId?: number) {
-  return api<ModelSummary>(`${BASE}/model/summary`, {
+  return api<ModelSummary>(`${insightApiBase()}/model/summary`, {
     method: 'GET',
     params: datasetVersionId ? { datasetVersionId } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -812,7 +820,7 @@ export function getModelSummary(token: string, datasetVersionId?: number) {
 }
 
 export function getMethods(token: string, keyword?: string) {
-  return api<MethodItem[]>(`${BASE}/methods`, {
+  return api<MethodItem[]>(`${insightApiBase()}/methods`, {
     method: 'GET',
     params: keyword ? { keyword } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -831,7 +839,7 @@ export function createMethod(
     evidenceRequirements?: string;
   },
 ) {
-  return api<MethodItem>(`${BASE}/methods`, {
+  return api<MethodItem>(`${insightApiBase()}/methods`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -840,7 +848,7 @@ export function createMethod(
 }
 
 export function publishMethod(token: string, id: number) {
-  return api<MethodItem>(`${BASE}/methods/${id}/publish`, {
+  return api<MethodItem>(`${insightApiBase()}/methods/${id}/publish`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -848,7 +856,7 @@ export function publishMethod(token: string, id: number) {
 }
 
 export function runMethod(token: string, id: number, datasetVersionId: number) {
-  return api<MethodRun>(`${BASE}/methods/${id}/run`, {
+  return api<MethodRun>(`${insightApiBase()}/methods/${id}/run`, {
     method: 'POST',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -857,7 +865,7 @@ export function runMethod(token: string, id: number, datasetVersionId: number) {
 }
 
 export function getScenarios(token: string) {
-  return api<ScenarioItem[]>(`${BASE}/scenarios`, {
+  return api<ScenarioItem[]>(`${insightApiBase()}/scenarios`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -874,7 +882,7 @@ export function previewScenario(
     costChangePct?: number;
   },
 ) {
-  return api<ScenarioResult>(`${BASE}/scenarios/preview`, {
+  return api<ScenarioResult>(`${insightApiBase()}/scenarios/preview`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -892,7 +900,7 @@ export function saveScenario(
     costChangePct?: number;
   },
 ) {
-  return api<ScenarioItem>(`${BASE}/scenarios`, {
+  return api<ScenarioItem>(`${insightApiBase()}/scenarios`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -901,7 +909,7 @@ export function saveScenario(
 }
 
 export function getReadiness(token: string, datasetVersionId: number) {
-  return api<Readiness>(`${BASE}/readiness`, {
+  return api<Readiness>(`${insightApiBase()}/readiness`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -914,7 +922,7 @@ export function searchTrace(
   datasetVersionId: number,
   keyword?: string,
 ) {
-  return api<TraceRow[]>(`${BASE}/trace`, {
+  return api<TraceRow[]>(`${insightApiBase()}/trace`, {
     method: 'GET',
     params: { datasetVersionId, keyword },
     headers: { Authorization: `Bearer ${token}` },
@@ -923,7 +931,7 @@ export function searchTrace(
 }
 
 export function getDeliveries(token: string, datasetVersionId: number) {
-  return api<DeliveryItem[]>(`${BASE}/trace/deliveries`, {
+  return api<DeliveryItem[]>(`${insightApiBase()}/trace/deliveries`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -932,7 +940,7 @@ export function getDeliveries(token: string, datasetVersionId: number) {
 }
 
 export function getCashflow(token: string, datasetVersionId: number) {
-  return api<CashflowItem[]>(`${BASE}/trace/cashflow`, {
+  return api<CashflowItem[]>(`${insightApiBase()}/trace/cashflow`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -941,7 +949,7 @@ export function getCashflow(token: string, datasetVersionId: number) {
 }
 
 export function getStrategy(token: string, datasetVersionId: number) {
-  return api<StrategyResult>(`${BASE}/strategy`, {
+  return api<StrategyResult>(`${insightApiBase()}/strategy`, {
     method: 'GET',
     params: { datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -954,7 +962,7 @@ export function getBudgets(
   year?: number,
   datasetVersionId?: number,
 ) {
-  return api<BudgetItem[]>(`${BASE}/budgets`, {
+  return api<BudgetItem[]>(`${insightApiBase()}/budgets`, {
     method: 'GET',
     params: { year, datasetVersionId },
     headers: { Authorization: `Bearer ${token}` },
@@ -972,7 +980,7 @@ export function createBudget(
     remark?: string;
   },
 ) {
-  return api<BudgetItem>(`${BASE}/budgets`, {
+  return api<BudgetItem>(`${insightApiBase()}/budgets`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },
@@ -981,7 +989,7 @@ export function createBudget(
 }
 
 export function updateBudgetStatus(token: string, id: number, status: string) {
-  return api<BudgetItem>(`${BASE}/budgets/${id}`, {
+  return api<BudgetItem>(`${insightApiBase()}/budgets/${id}`, {
     method: 'PATCH',
     data: { status },
     headers: { Authorization: `Bearer ${token}` },
@@ -990,11 +998,14 @@ export function updateBudgetStatus(token: string, id: number, status: string) {
 }
 
 export function getMappings(token: string, datasetVersionId: number) {
-  return api<FieldMapping[]>(`${BASE}/datasets/${datasetVersionId}/mappings`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
+  return api<FieldMapping[]>(
+    `${insightApiBase()}/datasets/${datasetVersionId}/mappings`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
 export function saveMappings(
@@ -1002,16 +1013,19 @@ export function saveMappings(
   datasetVersionId: number,
   mappings: FieldMapping[],
 ) {
-  return api<FieldMapping[]>(`${BASE}/datasets/${datasetVersionId}/mappings`, {
-    method: 'PUT',
-    data: mappings,
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
+  return api<FieldMapping[]>(
+    `${insightApiBase()}/datasets/${datasetVersionId}/mappings`,
+    {
+      method: 'PUT',
+      data: mappings,
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
 export function getReportHtml(token: string, reportId: number) {
-  return request<string>(`${BASE}/reports/${reportId}/html`, {
+  return request<string>(`${insightApiBase()}/reports/${reportId}/html`, {
     method: 'GET',
     responseType: 'text',
     headers: { Authorization: `Bearer ${token}` },
@@ -1020,7 +1034,7 @@ export function getReportHtml(token: string, reportId: number) {
 }
 
 export function downloadReportHtml(token: string, reportId: number) {
-  return request<Blob>(`${BASE}/reports/${reportId}/html`, {
+  return request<Blob>(`${insightApiBase()}/reports/${reportId}/html`, {
     method: 'GET',
     responseType: 'blob',
     headers: { Authorization: `Bearer ${token}` },
@@ -1029,7 +1043,7 @@ export function downloadReportHtml(token: string, reportId: number) {
 }
 
 export function getJobs(token: string, status?: string) {
-  return api<JobItem[]>(`${BASE}/jobs`, {
+  return api<JobItem[]>(`${insightApiBase()}/jobs`, {
     method: 'GET',
     params: status ? { status } : undefined,
     headers: { Authorization: `Bearer ${token}` },
@@ -1038,7 +1052,7 @@ export function getJobs(token: string, status?: string) {
 }
 
 export function cancelJob(token: string, jobId: number) {
-  return api<JobItem>(`${BASE}/jobs/${jobId}/cancel`, {
+  return api<JobItem>(`${insightApiBase()}/jobs/${jobId}/cancel`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -1047,7 +1061,7 @@ export function cancelJob(token: string, jobId: number) {
 
 export function getQuality(token: string, datasetVersionId: number) {
   return api<QualityCheckItem[]>(
-    `${BASE}/datasets/${datasetVersionId}/quality`,
+    `${insightApiBase()}/datasets/${datasetVersionId}/quality`,
     {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
@@ -1058,7 +1072,7 @@ export function getQuality(token: string, datasetVersionId: number) {
 
 export function runQuality(token: string, datasetVersionId: number) {
   return api<QualityCheckItem[]>(
-    `${BASE}/datasets/${datasetVersionId}/quality`,
+    `${insightApiBase()}/datasets/${datasetVersionId}/quality`,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -1068,7 +1082,7 @@ export function runQuality(token: string, datasetVersionId: number) {
 }
 
 export function getDatasources(token: string) {
-  return api<DatasourceItem[]>(`${BASE}/datasources`, {
+  return api<DatasourceItem[]>(`${insightApiBase()}/datasources`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -1087,7 +1101,7 @@ export interface JdbcRegisterBody {
 
 export function registerJdbc(token: string, body: JdbcRegisterBody) {
   return api<{ datasourceId: number; job: JobItem }>(
-    `${BASE}/datasources/jdbc`,
+    `${insightApiBase()}/datasources/jdbc`,
     {
       method: 'POST',
       data: body,
