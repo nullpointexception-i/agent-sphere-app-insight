@@ -5,6 +5,9 @@ import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
+import com.buukle.agent.insight.module.dataset.dto.PublishVersionItemVO;
+import com.buukle.agent.insight.module.dataset.dto.PublishVersionsDTO;
+import com.buukle.agent.insight.module.dataset.dto.PublishVersionsResultVO;
 import com.buukle.agent.insight.module.dataset.service.DatasetService;
 import com.buukle.agent.insight.security.dto.AsClaims;
 import org.springframework.http.ResponseEntity;
@@ -12,18 +15,23 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/insight/datasets")
 public class DatasetController {
 
     private static final int BAD_REQUEST = 400;
+    private static final int MAX_PUBLISH_BATCH = 200;
 
     private final DatasetService datasetService;
     private final AuditService auditService;
@@ -60,5 +68,45 @@ public class DatasetController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
         }
+    }
+
+    @PostMapping("/versions/publish")
+    public ResponseEntity<ApiResponse<PublishVersionsResultVO>> publishBatch(
+            @RequestBody(required = false) PublishVersionsDTO dto,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        if (dto == null || dto.ids() == null || dto.ids().isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, "ids are required"));
+        }
+        Set<Long> ids = new LinkedHashSet<>(dto.ids());
+        if (ids.size() > MAX_PUBLISH_BATCH) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST,
+                    "at most " + MAX_PUBLISH_BATCH + " versions per request"));
+        }
+        int published = 0;
+        int skipped = 0;
+        int failed = 0;
+        List<PublishVersionItemVO> items = new ArrayList<>();
+        for (Long id : ids) {
+            try {
+                DatasetVersionVO existing = datasetService.version(id, claims.tenantId());
+                if (DatasetService.STATUS_PUBLISHED.equalsIgnoreCase(existing.status())) {
+                    skipped++;
+                    items.add(new PublishVersionItemVO(id, "SKIPPED", "already published"));
+                    continue;
+                }
+                DatasetVersionVO version = datasetService.publish(id, claims.tenantId());
+                auditService.record(claims.tenantId(), claims.userId(), claims.username(),
+                        AuditActions.DATASET_PUBLISH, "DATASET_VERSION", String.valueOf(id),
+                        Map.of("version", version.version()));
+                published++;
+                items.add(new PublishVersionItemVO(id, "PUBLISHED", null));
+            } catch (IllegalArgumentException e) {
+                failed++;
+                items.add(new PublishVersionItemVO(id, "FAILED", e.getMessage()));
+            }
+        }
+        return ResponseEntity.ok(ApiResponse.ok(
+                new PublishVersionsResultVO(published, skipped, failed, items)));
     }
 }

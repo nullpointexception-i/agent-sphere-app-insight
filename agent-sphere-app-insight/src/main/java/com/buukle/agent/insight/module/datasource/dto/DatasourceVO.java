@@ -8,5 +8,6 @@ public record DatasourceVO(
         String name,
         String sourceType,
         String status,
+        String createdByName,
         LocalDateTime createdAt) {
 }

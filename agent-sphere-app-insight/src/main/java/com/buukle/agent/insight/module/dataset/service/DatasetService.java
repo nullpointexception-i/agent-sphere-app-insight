@@ -83,6 +83,27 @@ public class DatasetService {
                 .toList();
     }
 
+    public DatasetVersionVO version(Long versionId, Long tenantId) {
+        if (versionId == null || tenantId == null) {
+            throw new IllegalArgumentException("dataset version and tenant are required");
+        }
+        DatasetVersion version = datasetVersionMapper.selectOne(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getId, versionId)
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false));
+        if (version == null) {
+            throw new IllegalArgumentException("dataset version not found");
+        }
+        Dataset dataset = datasetMapper.selectById(version.getDatasetId());
+        String datasetName = dataset != null && tenantId.equals(dataset.getTenantId())
+                ? dataset.getName() : null;
+        return new DatasetVersionVO(version.getId(), version.getDatasetId(),
+                datasetName, version.getVersion(), version.getStatus(),
+                version.getAsOf(), version.getRowCount(),
+                version.getCreatedByName(), version.getCreatedAt());
+    }
+
     @Transactional
     public DatasetVersionVO publish(Long versionId, Long tenantId) {
         DatasetVersion version = datasetVersionMapper.selectOne(

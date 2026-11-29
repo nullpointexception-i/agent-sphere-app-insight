@@ -1092,7 +1092,15 @@ export default function ChatPage() {
               >
                 <List.Item.Meta
                   title={<span style={{ fontSize: 13 }}>{label}</span>}
-                  description={`#${item.id} · ${item.updatedAt ?? item.createdAt ?? ''}`}
+                  description={
+                    item.agentInstanceId
+                      ? `#${item.id} · ${
+                          item.agentInstanceName
+                            ? `${item.agentInstanceName} · `
+                            : ''
+                        }${item.updatedAt ?? item.createdAt ?? ''}`
+                      : `#${item.id} · ${item.updatedAt ?? item.createdAt ?? ''}`
+                  }
                 />
                 {current ? (
                   <Tag color="blue">{t('pages.chat.sessions.current')}</Tag>

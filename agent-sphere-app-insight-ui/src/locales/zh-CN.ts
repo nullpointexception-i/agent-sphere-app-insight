@@ -601,4 +601,22 @@ export default {
     '汇总规则异常和指标水平，按优先级给出处理方向，结论需业务确认。',
   'guide.department.text':
     '按登录身份绑定的部门和所选期间取数，查看指标、报告和本部门事项。',
+  'pages.datasources.importer': '导入人',
+  'pages.datasources.sourceLabel': '原始列',
+  'pages.datasources.unmapped': '未映射',
+  'pages.datasources.mappingDuplicate': '该语义字段已被使用',
+  'pages.datasources.currentVersion': '当前',
+  'pages.datasources.uploading': '正在上传',
+  'pages.datasources.uploadingHint': '共 {count} 个文件',
+  'pages.datasources.processing': '后台处理中',
+  'pages.datasources.processingHint': '已完成 {done}/{total} 个文件',
+  'pages.datasources.runInBackground': '后台运行，稍后查看',
+  'pages.datasources.tab.excel': 'Excel 导入',
+  'pages.datasources.tab.jdbc': 'JDBC 数据源',
+  'pages.datasources.publishBatch': '批量发布（{count}）',
+  'pages.datasources.publishBatchDone':
+    '已发布 {published}，跳过 {skipped}，失败 {failed}',
+  'pages.datasources.datasourcesTitle': '已注册数据源',
+  'pages.datasources.emptyDatasources': '暂无数据源',
+  'pages.datasources.jdbcType': '类型',
 };

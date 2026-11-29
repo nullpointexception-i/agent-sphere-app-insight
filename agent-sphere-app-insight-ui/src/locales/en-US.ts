@@ -650,4 +650,22 @@ export default {
     'Summarise rule exceptions and metric levels into prioritised directions; business owners confirm conclusions.',
   'guide.department.text':
     'Use the department bound to the signed-in identity and the selected period to review metrics, reports, and actions.',
+  'pages.datasources.importer': 'Importer',
+  'pages.datasources.sourceLabel': 'Source column',
+  'pages.datasources.unmapped': 'Unmapped',
+  'pages.datasources.mappingDuplicate': 'This semantic field is already used',
+  'pages.datasources.currentVersion': 'Current',
+  'pages.datasources.uploading': 'Uploading',
+  'pages.datasources.uploadingHint': '{count} file(s)',
+  'pages.datasources.processing': 'Processing in background',
+  'pages.datasources.processingHint': '{done}/{total} file(s) completed',
+  'pages.datasources.runInBackground': 'Run in background',
+  'pages.datasources.tab.excel': 'Excel import',
+  'pages.datasources.tab.jdbc': 'JDBC source',
+  'pages.datasources.publishBatch': 'Publish selected ({count})',
+  'pages.datasources.publishBatchDone':
+    'Published {published}, skipped {skipped}, failed {failed}',
+  'pages.datasources.datasourcesTitle': 'Registered data sources',
+  'pages.datasources.emptyDatasources': 'No data sources',
+  'pages.datasources.jdbcType': 'Type',
 };

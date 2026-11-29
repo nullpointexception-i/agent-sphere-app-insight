@@ -184,11 +184,12 @@ public class JdbcSyncService {
     private void insertMappings(Long tenantId, Long versionId, List<String> columns) {
         List<FieldMapping> batch = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (String column : columns) {
-            String physical = column.trim();
-            String semantic = SemanticFields.resolve(physical);
-            if (!seen.add(semantic)) {
-                continue;
+        for (int index = 0; index < columns.size(); index++) {
+            String physical = columns.get(index).trim();
+            String label = SemanticFields.label(physical);
+            String semantic = SemanticFields.resolve(label);
+            if (semantic == null || !seen.add(semantic)) {
+                semantic = SemanticFields.unmapped(index + 1, seen);
             }
             FieldMapping mapping = new FieldMapping();
             mapping.setTenantId(tenantId);
@@ -196,6 +197,7 @@ public class JdbcSyncService {
             mapping.setEntity(ENTITY_JDBC);
             mapping.setSemanticField(semantic);
             mapping.setPhysicalColumn(physical);
+            mapping.setLabel(label);
             mapping.setDataType(DATA_TYPE_TEXT);
             batch.add(mapping);
         }

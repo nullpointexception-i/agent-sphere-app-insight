@@ -4,6 +4,7 @@ package com.buukle.agent.insight.module.dataset.dto;
 public record FieldMappingVO(
         String semanticField,
         String physicalColumn,
+        String label,
         String dataType,
         String unit,
         boolean pii) {

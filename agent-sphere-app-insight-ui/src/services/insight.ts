@@ -12,6 +12,7 @@ interface ApiOptions {
   headers?: Record<string, string>;
   responseType?: 'text' | 'blob' | 'json';
   skipErrorHandler?: boolean;
+  onUploadProgress?: (event: { loaded: number; total?: number }) => void;
 }
 
 async function api<T>(url: string, options?: ApiOptions) {
@@ -136,6 +137,7 @@ export interface ReportCompare {
 export interface FieldMapping {
   semanticField: string;
   physicalColumn: string;
+  label?: string;
   dataType: string;
   unit?: string;
   pii: boolean;
@@ -261,6 +263,7 @@ export interface DatasourceItem {
   name: string;
   sourceType: string;
   status: string;
+  createdByName?: string | null;
   createdAt?: string;
 }
 
@@ -514,6 +517,7 @@ export interface ImportBatch {
   importAllSheets: boolean;
   period?: string | null;
   message?: string | null;
+  createdByName?: string | null;
   createdAt?: string | null;
   finishedAt?: string | null;
   files: ImportFileItem[];
@@ -522,7 +526,11 @@ export interface ImportBatch {
 export function uploadWorkbookBatch(
   token: string,
   files: File[],
-  options?: { period?: string; importAllSheets?: boolean },
+  options?: {
+    period?: string;
+    importAllSheets?: boolean;
+    onProgress?: (percent: number) => void;
+  },
 ) {
   const data = new FormData();
   files.forEach((file) => {
@@ -535,6 +543,12 @@ export function uploadWorkbookBatch(
     data,
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
+    onUploadProgress: (event) => {
+      if (!options?.onProgress) return;
+      const total = event.total ?? 0;
+      const percent = total > 0 ? Math.round((event.loaded / total) * 100) : 0;
+      options.onProgress(Math.min(100, Math.max(0, percent)));
+    },
   });
 }
 
@@ -869,6 +883,31 @@ export function publishDatasetVersion(token: string, id: number) {
     `${insightApiBase()}/datasets/versions/${id}/publish`,
     {
       method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export interface PublishVersionItem {
+  id: number;
+  status: string;
+  message?: string | null;
+}
+
+export interface PublishVersionsResult {
+  published: number;
+  skipped: number;
+  failed: number;
+  items: PublishVersionItem[];
+}
+
+export function publishDatasetVersions(token: string, ids: number[]) {
+  return api<PublishVersionsResult>(
+    `${insightApiBase()}/datasets/versions/publish`,
+    {
+      method: 'POST',
+      data: { ids },
       headers: { Authorization: `Bearer ${token}` },
       skipErrorHandler: true,
     },

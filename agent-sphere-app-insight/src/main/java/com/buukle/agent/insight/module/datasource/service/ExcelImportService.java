@@ -325,10 +325,11 @@ public class ExcelImportService {
         for (int index = 0; index < parsed.columns().size(); index++) {
             String physical = parsed.columns().get(index);
             String header = parsed.headers().get(index);
-            String semantic = SemanticFields.resolve(
+            String label = SemanticFields.label(
                     StringUtils.hasText(header) ? header : physical);
-            if (!seen.add(semantic)) {
-                continue;
+            String semantic = SemanticFields.resolve(label);
+            if (semantic == null || !seen.add(semantic)) {
+                semantic = SemanticFields.unmapped(index + 1, seen);
             }
             FieldMapping mapping = new FieldMapping();
             mapping.setTenantId(tenantId);
@@ -336,6 +337,7 @@ public class ExcelImportService {
             mapping.setEntity(ENTITY_UPLOAD);
             mapping.setSemanticField(semantic);
             mapping.setPhysicalColumn(physical);
+            mapping.setLabel(label);
             mapping.setDataType(DATA_TYPE_TEXT);
             batch.add(mapping);
         }

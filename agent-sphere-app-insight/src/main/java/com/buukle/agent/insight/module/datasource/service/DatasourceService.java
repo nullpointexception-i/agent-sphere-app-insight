@@ -28,7 +28,8 @@ public class DatasourceService {
                         .last("LIMIT " + LIST_LIMIT))
                 .stream()
                 .map(item -> new DatasourceVO(item.getId(), item.getName(),
-                        item.getSourceType(), item.getStatus(), item.getCreatedAt()))
+                        item.getSourceType(), item.getStatus(),
+                        item.getCreatedByName(), item.getCreatedAt()))
                 .toList();
     }
 

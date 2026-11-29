@@ -13,6 +13,7 @@ public record ImportBatchVO(
         boolean importAllSheets,
         String period,
         String message,
+        String createdByName,
         LocalDateTime createdAt,
         LocalDateTime finishedAt,
         List<ImportFileVO> files) {

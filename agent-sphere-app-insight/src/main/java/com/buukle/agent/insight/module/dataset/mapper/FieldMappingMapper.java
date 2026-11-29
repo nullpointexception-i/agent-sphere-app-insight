@@ -14,11 +14,13 @@ public interface FieldMappingMapper extends BaseMapper<FieldMapping> {
     @Insert("""
             <script>
             INSERT INTO insight_field_mapping
-                (tenant_id, dataset_version_id, entity, semantic_field, physical_column, data_type)
+                (tenant_id, dataset_version_id, entity, semantic_field, physical_column,
+                 label, data_type, unit, pii)
             VALUES
             <foreach collection="mappings" item="mapping" separator=",">
                 (#{mapping.tenantId}, #{mapping.datasetVersionId}, #{mapping.entity},
-                 #{mapping.semanticField}, #{mapping.physicalColumn}, #{mapping.dataType})
+                 #{mapping.semanticField}, #{mapping.physicalColumn}, #{mapping.label},
+                 #{mapping.dataType}, #{mapping.unit}, COALESCE(#{mapping.pii}, FALSE))
             </foreach>
             </script>
             """)

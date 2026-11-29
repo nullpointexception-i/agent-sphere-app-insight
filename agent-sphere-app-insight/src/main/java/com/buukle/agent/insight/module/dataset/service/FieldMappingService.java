@@ -23,6 +23,7 @@ public class FieldMappingService {
     private static final Pattern SEMANTIC_FIELD = Pattern.compile("^[a-zA-Z][a-zA-Z0-9_]{0,127}$");
     private static final String DEFAULT_DATA_TYPE = "TEXT";
     private static final String ENTITY_UPLOAD = "upload";
+    private static final int MAX_LABEL_LENGTH = 256;
 
     private final FieldMappingMapper fieldMappingMapper;
     private final DatasetVersionMapper datasetVersionMapper;
@@ -42,8 +43,9 @@ public class FieldMappingService {
                         .orderByAsc(FieldMapping::getId))
                 .stream()
                 .map(mapping -> new FieldMappingVO(mapping.getSemanticField(),
-                        mapping.getPhysicalColumn(), mapping.getDataType(),
-                        mapping.getUnit(), Boolean.TRUE.equals(mapping.getPii())))
+                        mapping.getPhysicalColumn(), mapping.getLabel(),
+                        mapping.getDataType(), mapping.getUnit(),
+                        Boolean.TRUE.equals(mapping.getPii())))
                 .toList();
     }
 
@@ -74,6 +76,7 @@ public class FieldMappingService {
             row.setEntity(ENTITY_UPLOAD);
             row.setSemanticField(mapping.semanticField().trim());
             row.setPhysicalColumn(mapping.physicalColumn().trim());
+            row.setLabel(labelOf(mapping));
             row.setDataType(StringUtils.hasText(mapping.dataType())
                     ? mapping.dataType().trim().toUpperCase() : DEFAULT_DATA_TYPE);
             row.setUnit(mapping.unit());
@@ -93,6 +96,12 @@ public class FieldMappingService {
         if (!StringUtils.hasText(mapping.physicalColumn())) {
             throw new IllegalArgumentException("physicalColumn is required");
         }
+    }
+
+    private static String labelOf(FieldMappingVO mapping) {
+        String label = StringUtils.hasText(mapping.label())
+                ? mapping.label().trim() : mapping.physicalColumn().trim();
+        return label.length() <= MAX_LABEL_LENGTH ? label : label.substring(0, MAX_LABEL_LENGTH);
     }
 
     private void requireVersion(Long datasetVersionId, Long tenantId) {

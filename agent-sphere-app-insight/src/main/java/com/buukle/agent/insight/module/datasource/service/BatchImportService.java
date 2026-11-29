@@ -296,7 +296,7 @@ public class BatchImportService {
                 batch.getSucceededFiles() == null ? 0 : batch.getSucceededFiles(),
                 batch.getFailedFiles() == null ? 0 : batch.getFailedFiles(),
                 Boolean.TRUE.equals(batch.getImportAllSheets()),
-                batch.getPeriod(), batch.getMessage(),
+                batch.getPeriod(), batch.getMessage(), batch.getCreatedByName(),
                 batch.getCreatedAt(), batch.getFinishedAt(), fileVOs);
     }
 

@@ -13,6 +13,7 @@ export interface ChatSessionSummary {
   title?: string | null;
   summary?: string | null;
   agentInstanceId?: number | null;
+  agentInstanceName?: string | null;
   createdBy?: string | null;
   /** JSON string; application-scene sessions carry `applicationId`/`sceneId`. */
   contextData?: string | null;

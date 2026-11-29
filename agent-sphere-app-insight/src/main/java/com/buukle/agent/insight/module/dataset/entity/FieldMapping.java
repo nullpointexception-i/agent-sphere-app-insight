@@ -19,6 +19,7 @@ public class FieldMapping {
     private String entity;
     private String semanticField;
     private String physicalColumn;
+    private String label;
     private String dataType;
     private String unit;
     private Boolean pii;
