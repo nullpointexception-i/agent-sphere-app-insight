@@ -43,7 +43,13 @@ export function getRuntimeConfig(): InsightRuntimeConfig {
 
 /** Base URL for insight-api calls. */
 export function insightApiBase(): string {
-  return `${trimEnd(current.apiBase)}/api/v1/insight`;
+  const base = trimEnd(current.apiBase);
+  if (/^https?:\/\//i.test(base)) {
+    return `${base}/api/v1/insight`;
+  }
+  // A relative apiBase only resolves inside the AS web host. Inside the desktop
+  // client the shell runs from a custom scheme, so anchor it to the AS origin.
+  return `${current.asBaseUrl}${base}/api/v1/insight`;
 }
 
 /** Base URL for AS runtime/session calls. */
