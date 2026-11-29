@@ -4,12 +4,15 @@ import {
   Alert,
   Button,
   Card,
+  Descriptions,
+  Drawer,
   Input,
   Modal,
   Select,
   Space,
   Table,
   Tag,
+  Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
@@ -35,6 +38,7 @@ export default function KnowledgePage() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ title: '', summary: '', content: '' });
   const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<KnowledgeItem | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = (search = keyword, cat = category, sta = status) => {
@@ -111,6 +115,9 @@ export default function KnowledgePage() {
       width: 230,
       render: (_, row) => (
         <Space size={0}>
+          <Button type="link" size="small" onClick={() => setSelected(row)}>
+            {t('pages.reports.view')}
+          </Button>
           <Button type="link" size="small" onClick={() => ask(row)}>
             {t('pages.knowledge.ask')}
           </Button>
@@ -232,6 +239,36 @@ export default function KnowledgePage() {
           />
         </Space>
       </Modal>
+      <Drawer
+        open={Boolean(selected)}
+        size={560}
+        title={selected?.title}
+        onClose={() => setSelected(null)}
+      >
+        {selected ? (
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label={t('pages.knowledge.category')}>
+                {selected.category ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.knowledge.owner')}>
+                {selected.ownerName ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.knowledge.status')}>
+                {selected.status}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.knowledge.summary')}>
+                {selected.summary ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.knowledge.content')}>
+                <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>
+                  {selected.content ?? '-'}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+          </Space>
+        ) : null}
+      </Drawer>
     </PageShell>
   );
 }
