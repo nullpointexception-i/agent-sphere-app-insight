@@ -105,7 +105,9 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "chore: update image tags [skip ci]"
-            git pull --rebase origin main
+            # A later release may have advanced main while this one was building;
+            # the manifest image line is single-writer, so take this tag's value.
+            git pull --rebase -X theirs origin main
             # The checkout is a detached HEAD at the tag commit, so push explicitly to main.
             git push origin HEAD:main
           fi

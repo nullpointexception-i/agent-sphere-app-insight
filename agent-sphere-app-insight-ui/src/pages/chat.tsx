@@ -314,6 +314,25 @@ export default function ChatPage() {
     void refreshTail(sid);
   };
 
+  // Safety net: an SSE stream can stall behind a proxy or after a hot reload.
+  // While a run is active, poll the authoritative tail/state so the timeline
+  // never freezes without any feedback.
+  useEffect(() => {
+    if (!busy || !token) return undefined;
+    const sid = sessionRef.current;
+    if (!sid) return undefined;
+    const tailTimer = window.setInterval(() => {
+      if (sessionRef.current === sid) void refreshTail(sid);
+    }, 5000);
+    const stateTimer = window.setInterval(() => {
+      if (sessionRef.current === sid) void refreshRuntimeState(sid);
+    }, 10000);
+    return () => {
+      window.clearInterval(tailTimer);
+      window.clearInterval(stateTimer);
+    };
+  }, [busy, token]);
+
   const saveRunAnalysis = async (sid: number, runId: number) => {
     if (!runId || savedRunsRef.current.has(runId)) return;
     const rows = timelineRef.current.filter(
