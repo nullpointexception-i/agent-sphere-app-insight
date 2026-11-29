@@ -8,6 +8,10 @@ import {
   type FindingItem,
   getActions,
   getFindings,
+  getPlans,
+  getProposals,
+  type PlanItem,
+  type ProposalItem,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -19,6 +23,8 @@ export default function WorklistPage() {
   const { datasetVersionId } = usePeriod();
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
+  const [proposals, setProposals] = useState<ProposalItem[]>([]);
+  const [plans, setPlans] = useState<PlanItem[]>([]);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
   const [stage, setStage] = useState('all');
@@ -52,6 +58,20 @@ export default function WorklistPage() {
           if (active) setFindings([]);
         });
     }
+    getProposals(token)
+      .then((items) => {
+        if (active) setProposals(items);
+      })
+      .catch(() => {
+        if (active) setProposals([]);
+      });
+    getPlans(token)
+      .then((items) => {
+        if (active) setPlans(items);
+      })
+      .catch(() => {
+        if (active) setPlans([]);
+      });
     return () => {
       active = false;
     };
@@ -182,6 +202,76 @@ export default function WorklistPage() {
                       width: 120,
                       render: (value: string) => <Tag>{value}</Tag>,
                     },
+                  ]}
+                />
+              </Card>
+            ),
+          },
+          {
+            key: 'proposals',
+            label: `${t('menu.proposals')} (${proposals.length})`,
+            children: (
+              <Card size="small">
+                <Table
+                  size="small"
+                  rowKey="id"
+                  pagination={false}
+                  dataSource={proposals}
+                  locale={{ emptyText: t('pages.proposals.empty') }}
+                  columns={[
+                    { title: t('pages.actions.title'), dataIndex: 'title' },
+                    {
+                      title: t('pages.actions.owner'),
+                      dataIndex: 'owner',
+                      width: 120,
+                    },
+                    {
+                      title: t('common.status'),
+                      dataIndex: 'status',
+                      width: 120,
+                      render: (value: string) => <Tag>{value}</Tag>,
+                    },
+                    {
+                      title: t('pages.actions.dueDate'),
+                      dataIndex: 'dueDate',
+                      width: 120,
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
+          {
+            key: 'plans',
+            label: `${t('menu.plans')} (${plans.length})`,
+            children: (
+              <Card size="small">
+                <Table
+                  size="small"
+                  rowKey="id"
+                  pagination={false}
+                  dataSource={plans}
+                  locale={{ emptyText: t('pages.plans.empty') }}
+                  columns={[
+                    { title: t('pages.actions.title'), dataIndex: 'title' },
+                    {
+                      title: t('pages.actions.owner'),
+                      dataIndex: 'owner',
+                      width: 120,
+                    },
+                    {
+                      title: t('pages.plans.period'),
+                      dataIndex: 'period',
+                      width: 110,
+                    },
+                    {
+                      title: t('common.status'),
+                      dataIndex: 'status',
+                      width: 120,
+                      render: (value: string) => <Tag>{value}</Tag>,
+                    },
+                    { title: t('pages.plans.target'), dataIndex: 'target' },
+                    { title: t('pages.actions.measure'), dataIndex: 'measure' },
                   ]}
                 />
               </Card>
