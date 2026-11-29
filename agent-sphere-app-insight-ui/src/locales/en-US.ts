@@ -226,6 +226,7 @@ export default {
   'pages.chat.timeline.clarification': 'Confirmation needed',
   'pages.chat.clarification.pending': 'Waiting for you',
   'pages.chat.clarification.answered': 'Answered',
+  'pages.chat.clarification.cancelled': 'Cancelled',
   'pages.chat.clarification.response': 'Answer',
   'pages.chat.clarification.pendingHint':
     'Answer the confirmation above before sending another question',

@@ -204,6 +204,7 @@ export default {
   'pages.chat.timeline.clarification': '需要确认',
   'pages.chat.clarification.pending': '待回复',
   'pages.chat.clarification.answered': '已回复',
+  'pages.chat.clarification.cancelled': '已取消',
   'pages.chat.clarification.response': '回复',
   'pages.chat.clarification.pendingHint': '请先回复上方的确认事项，再继续提问',
   'pages.chat.clarification.required': '请先选择或输入回复内容',

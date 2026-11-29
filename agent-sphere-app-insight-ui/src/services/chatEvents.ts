@@ -196,14 +196,20 @@ export function normalizeChatEvent(payload: unknown): NormalizedChatEvent {
   if (eventType.startsWith('clarification_')) {
     const question =
       stringValue(data.question) || stringValue(data.prompt) || '';
-    const answered = eventType === 'clarification_answered';
+    const answered =
+      eventType === 'clarification_responded' ||
+      eventType === 'clarification_answered';
+    const cancelled =
+      eventType === 'clarification_dismissed' ||
+      eventType === 'clarification_cancelled';
+    const state = cancelled ? 'CANCELLED' : answered ? 'ANSWERED' : 'PENDING';
     return {
       type: 'clarification',
       row: {
         seq: seq ?? -Date.now(),
         runId,
         kind: 'clarification',
-        state: answered ? 'ANSWERED' : 'PENDING',
+        state,
         title: stringValue(data.statusTitle),
         content: {
           title: stringValue(data.statusTitle),
@@ -214,7 +220,7 @@ export function normalizeChatEvent(payload: unknown): NormalizedChatEvent {
           options: data.options,
           multiple: data.multiple,
           clarificationId: data.clarificationId,
-          state: answered ? 'ANSWERED' : 'PENDING',
+          state,
         },
       },
     };

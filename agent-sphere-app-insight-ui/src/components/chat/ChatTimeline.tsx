@@ -303,6 +303,7 @@ function ClarificationRow({
   const options = parseOptions(content.options);
   const state = displayState(row).toUpperCase();
   const pending = state === 'PENDING';
+  const cancelled = state === 'CANCELLED';
   const initialResponse = String(content.response ?? '').trim();
   const [selected, setSelected] = useState<string[]>([]);
   const [text, setText] = useState('');
@@ -353,7 +354,11 @@ function ClarificationRow({
         <div className={styles.insightClarificationHead}>
           <Typography.Text strong>{title}</Typography.Text>
           {answered || !pending ? (
-            <Tag color="green">{t('pages.chat.clarification.answered')}</Tag>
+            cancelled ? (
+              <Tag>{t('pages.chat.clarification.cancelled')}</Tag>
+            ) : (
+              <Tag color="green">{t('pages.chat.clarification.answered')}</Tag>
+            )
           ) : (
             <Tag color="gold">{t('pages.chat.clarification.pending')}</Tag>
           )}
