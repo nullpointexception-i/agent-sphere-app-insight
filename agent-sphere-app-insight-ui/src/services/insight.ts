@@ -1355,6 +1355,88 @@ export function executePackMetricAuto(
   );
 }
 
+export interface MetricGoal {
+  id: number;
+  metricCode: string;
+  period: string;
+  department?: string | null;
+  targetValue: number;
+  unit?: string | null;
+  source?: string | null;
+  status: string;
+  approvedAt?: string | null;
+}
+
+export function getMetricGoals(
+  token: string,
+  period: string,
+  metricCode?: string,
+) {
+  return api<MetricGoal[]>(`${insightApiBase()}/metric-goals`, {
+    method: 'GET',
+    params: { period, ...(metricCode ? { metricCode } : {}) },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createMetricGoal(
+  token: string,
+  body: {
+    metricCode: string;
+    period: string;
+    department?: string;
+    targetValue: number;
+    unit?: string;
+    source?: string;
+  },
+) {
+  return api<MetricGoal>(`${insightApiBase()}/metric-goals`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function approveMetricGoal(token: string, id: number) {
+  return api<MetricGoal>(`${insightApiBase()}/metric-goals/${id}/approve`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getMetricFavorites(token: string) {
+  return api<string[]>(`${insightApiBase()}/metric-favorites`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function addMetricFavorite(token: string, code: string) {
+  return api<string[]>(
+    `${insightApiBase()}/metric-favorites/${encodeURIComponent(code)}`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export function removeMetricFavorite(token: string, code: string) {
+  return api<string[]>(
+    `${insightApiBase()}/metric-favorites/${encodeURIComponent(code)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
 export function getPackMetricSeries(
   token: string,
   code: string,

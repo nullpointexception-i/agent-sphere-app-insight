@@ -11,7 +11,9 @@ import com.buukle.agent.insight.module.dataset.mapper.DatasetMapper;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.Comparator;
@@ -118,6 +120,31 @@ public class DatasetService {
         }
         return candidate.getId() != null && current.getId() != null
                 && candidate.getId() > current.getId();
+    }
+
+    @Transactional
+    public int backfillPeriod(Long tenantId, String period) {
+        if (tenantId == null || !StringUtils.hasText(period)) {
+            throw new IllegalArgumentException("tenant and period are required");
+        }
+        YearMonth month;
+        try {
+            month = YearMonth.parse(period.trim());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("period must be yyyy-MM");
+        }
+        List<DatasetVersion> versions = datasetVersionMapper.selectList(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false)
+                        .isNull(DatasetVersion::getAsOf));
+        LocalDate asOf = month.atEndOfMonth();
+        for (DatasetVersion version : versions) {
+            version.setAsOf(asOf);
+            version.setUpdatedAt(LocalDateTime.now());
+            datasetVersionMapper.updateById(version);
+        }
+        return versions.size();
     }
 
     public List<DatasetVersionVO> versions(Long tenantId, Long datasetId) {

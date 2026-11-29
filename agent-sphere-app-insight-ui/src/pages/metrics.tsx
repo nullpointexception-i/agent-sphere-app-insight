@@ -10,6 +10,8 @@ import {
   Drawer,
   Empty,
   Input,
+  InputNumber,
+  Modal,
   Row,
   Segmented,
   Select,
@@ -25,17 +27,22 @@ import { PageShell } from '@/components/PageShell';
 import { usePeriod } from '@/context/PeriodContext';
 import { usePageCapability } from '@/hooks/usePageCapability';
 import {
+  addMetricFavorite,
+  approveMetricGoal,
+  createMetricGoal,
   executePackMetricAuto,
+  getMetricFavorites,
+  getMetricGoals,
   getPackMetricDefinitions,
   getPackMetricResults,
   getPackMetricSeries,
+  type MetricGoal,
   type PackMetricDefinition,
   type PackMetricResult,
   type PackMetricSeries,
+  removeMetricFavorite,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
-
-const FAVORITES_KEY = 'insight.metricFavorites';
 
 function shiftMonth(period: string, delta: number) {
   const [year, month] = period.split('-').map(Number);
@@ -84,19 +91,18 @@ export default function MetricsPage() {
   const [query, setQuery] = useState('');
   const [department, setDepartment] = useState('');
   const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [favorites, setFavorites] = useState<string[]>(() => {
-    try {
-      const stored = localStorage.getItem(FAVORITES_KEY);
-      return stored ? (JSON.parse(stored) as string[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [tab, setTab] = useState('performance');
   const [selected, setSelected] = useState<PackMetricDefinition | null>(null);
   const [series, setSeries] = useState<PackMetricSeries | null>(null);
   const [failed, setFailed] = useState(false);
   const [busyCode, setBusyCode] = useState<string | null>(null);
+  const [goals, setGoals] = useState<MetricGoal[]>([]);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalMetric, setGoalMetric] = useState('');
+  const [goalTarget, setGoalTarget] = useState<number | null>(null);
+  const [goalSource, setGoalSource] = useState('');
+  const [goalSaving, setGoalSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   useEffect(() => {
@@ -116,6 +122,20 @@ export default function MetricsPage() {
       active = false;
     };
   }, [token, packCode]);
+
+  useEffect(() => {
+    if (!token) return;
+    getMetricFavorites(token)
+      .then(setFavorites)
+      .catch(() => setFavorites([]));
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || tab !== 'goals') return;
+    getMetricGoals(token, period)
+      .then(setGoals)
+      .catch(() => setGoals([]));
+  }, [token, tab, period]);
 
   useEffect(() => {
     if (!token || !period) return;
@@ -166,12 +186,16 @@ export default function MetricsPage() {
     });
   }, [definitions, department, favoriteOnly, favorites, query]);
 
-  const toggleFavorite = (code: string) => {
-    const next = favorites.includes(code)
-      ? favorites.filter((item) => item !== code)
-      : [...favorites, code];
-    setFavorites(next);
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+  const toggleFavorite = async (code: string) => {
+    if (!token) return;
+    try {
+      const next = favorites.includes(code)
+        ? await removeMetricFavorite(token, code)
+        : await addMetricFavorite(token, code);
+      setFavorites(next);
+    } catch {
+      // Keep the previous state when the favorite endpoint is unavailable.
+    }
   };
 
   const openDetail = (definition: PackMetricDefinition) => {
@@ -197,6 +221,40 @@ export default function MetricsPage() {
       setFailed(true);
     } finally {
       setBusyCode(null);
+    }
+  };
+
+  const saveGoal = async () => {
+    if (!token || !goalMetric || goalTarget == null) return;
+    setGoalSaving(true);
+    try {
+      const created = await createMetricGoal(token, {
+        metricCode: goalMetric,
+        period,
+        targetValue: goalTarget,
+        source: goalSource || undefined,
+      });
+      setGoals((items) => [created, ...items]);
+      setGoalOpen(false);
+      setGoalMetric('');
+      setGoalTarget(null);
+      setGoalSource('');
+    } catch {
+      setFailed(true);
+    } finally {
+      setGoalSaving(false);
+    }
+  };
+
+  const approveGoal = async (id: number) => {
+    if (!token) return;
+    try {
+      const approved = await approveMetricGoal(token, id);
+      setGoals((items) =>
+        items.map((item) => (item.id === approved.id ? approved : item)),
+      );
+    } catch {
+      setFailed(true);
     }
   };
 
@@ -275,7 +333,7 @@ export default function MetricsPage() {
                       type="text"
                       onClick={(event) => {
                         event.stopPropagation();
-                        toggleFavorite(definition.code);
+                        void toggleFavorite(definition.code);
                       }}
                     >
                       {favorites.includes(definition.code) ? '★' : '☆'}
@@ -318,6 +376,58 @@ export default function MetricsPage() {
     </>
   );
 
+  const goalsTab = (
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" onClick={() => setGoalOpen(true)}>
+          {t('pages.metrics.goalCreate')}
+        </Button>
+      </Space>
+      <Table
+        size="small"
+        rowKey="id"
+        pagination={false}
+        dataSource={goals}
+        locale={{ emptyText: t('pages.metrics.goalEmpty') }}
+        columns={[
+          { title: t('pages.metrics.goalMetric'), dataIndex: 'metricCode' },
+          { title: t('common.period'), dataIndex: 'period', width: 110 },
+          {
+            title: t('pages.metrics.department'),
+            dataIndex: 'department',
+            width: 140,
+          },
+          {
+            title: t('pages.metrics.goalTarget'),
+            dataIndex: 'targetValue',
+            width: 140,
+          },
+          { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
+          { title: t('pages.metrics.goalSource'), dataIndex: 'source' },
+          {
+            title: t('pages.metrics.goalStatus'),
+            dataIndex: 'status',
+            width: 120,
+            render: (value: string) => <Tag>{value}</Tag>,
+          },
+          {
+            title: '',
+            width: 90,
+            render: (_, record) =>
+              record.status === 'DRAFT' ? (
+                <Button
+                  size="small"
+                  onClick={() => void approveGoal(record.id)}
+                >
+                  {t('pages.metrics.goalApprove')}
+                </Button>
+              ) : null,
+          },
+        ]}
+      />
+    </>
+  );
+
   const management = (
     <Table
       size="small"
@@ -352,12 +462,49 @@ export default function MetricsPage() {
             children: performance,
           },
           {
+            key: 'goals',
+            label: t('pages.metrics.tab.goals'),
+            children: goalsTab,
+          },
+          {
             key: 'management',
             label: t('pages.metrics.tab.management'),
             children: management,
           },
         ]}
       />
+      <Modal
+        open={goalOpen}
+        title={t('pages.metrics.goalCreate')}
+        okText={t('common.save')}
+        confirmLoading={goalSaving}
+        onOk={() => void saveGoal()}
+        onCancel={() => setGoalOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Select
+            value={goalMetric || undefined}
+            onChange={setGoalMetric}
+            placeholder={t('pages.metrics.goalMetric')}
+            options={definitions.map((item) => ({
+              value: item.code,
+              label: `${item.name} (${item.code})`,
+            }))}
+            style={{ width: '100%' }}
+          />
+          <InputNumber
+            value={goalTarget ?? undefined}
+            onChange={(value) => setGoalTarget(value ?? null)}
+            placeholder={t('pages.metrics.goalTarget')}
+            style={{ width: '100%' }}
+          />
+          <Input
+            value={goalSource}
+            onChange={(event) => setGoalSource(event.target.value)}
+            placeholder={t('pages.metrics.goalSource')}
+          />
+        </Space>
+      </Modal>
       <Drawer
         open={Boolean(selected)}
         size={620}

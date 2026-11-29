@@ -62,6 +62,19 @@ public class DatasetController {
                 datasetService.versions(claims.tenantId(), datasetId)));
     }
 
+    @PostMapping("/versions/backfill-period")
+    public ResponseEntity<ApiResponse<Integer>> backfillPeriod(
+            @RequestParam String period,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    datasetService.backfillPeriod(claims.tenantId(), period)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
     @PostMapping("/versions/{id}/publish")
     public ResponseEntity<ApiResponse<DatasetVersionVO>> publish(
             @PathVariable Long id,
