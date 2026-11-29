@@ -451,6 +451,10 @@ export default {
   'pages.metrics.newDefinition': 'New metric',
   'pages.metrics.formula': 'Formula',
   'pages.metrics.publish': 'Publish',
+  'pages.metrics.dimension.product': 'Product',
+  'pages.metrics.dimension.customer': 'Customer',
+  'pages.metrics.dimension.line': 'Production line',
+  'pages.metrics.dimension.orderLine': 'Order line',
   'pages.knowledge.description':
     'Find reviewed experience, analysis methods, and improvement cases.',
   'pages.knowledge.search': 'Search knowledge',

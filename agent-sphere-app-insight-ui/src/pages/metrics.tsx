@@ -34,12 +34,14 @@ import {
   createMetricGoal,
   executePackMetricAuto,
   getMetricBenchmarks,
+  getMetricBreakdown,
   getMetricFavorites,
   getMetricGoals,
   getPackMetricDefinitions,
   getPackMetricResults,
   getPackMetricSeries,
   type MetricBenchmark,
+  type MetricBreakdown,
   type MetricGoal,
   type PackMetricDefinition,
   type PackMetricResult,
@@ -85,7 +87,7 @@ export default function MetricsPage() {
   const intl = useIntl();
   const shell = useShell();
   const token = shell.getToken();
-  const { period } = usePeriod();
+  const { period, datasetVersionId } = usePeriod();
   const capability = usePageCapability('metrics');
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const [definitions, setDefinitions] = useState<PackMetricDefinition[]>([]);
@@ -100,6 +102,8 @@ export default function MetricsPage() {
   const [tab, setTab] = useState('performance');
   const [selected, setSelected] = useState<PackMetricDefinition | null>(null);
   const [series, setSeries] = useState<PackMetricSeries | null>(null);
+  const [dimension, setDimension] = useState('product');
+  const [breakdown, setBreakdown] = useState<MetricBreakdown | null>(null);
   const [failed, setFailed] = useState(false);
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [goals, setGoals] = useState<MetricGoal[]>([]);
@@ -156,6 +160,21 @@ export default function MetricsPage() {
       .then(setGoals)
       .catch(() => setGoals([]));
   }, [token, tab, period]);
+
+  useEffect(() => {
+    if (!token || !selected || !datasetVersionId) return;
+    let active = true;
+    getMetricBreakdown(token, selected.code, datasetVersionId, dimension)
+      .then((value) => {
+        if (active) setBreakdown(value);
+      })
+      .catch(() => {
+        if (active) setBreakdown(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, selected, datasetVersionId, dimension]);
 
   useEffect(() => {
     if (!token || !period) return;
@@ -810,6 +829,55 @@ export default function MetricsPage() {
                     title: t('common.period'),
                     dataIndex: 'startPeriod',
                     width: 100,
+                  },
+                ]}
+              />
+            </Card>
+            <Card
+              size="small"
+              title={t('pages.metrics.breakdownTitle')}
+              extra={
+                <Select
+                  size="small"
+                  value={dimension}
+                  onChange={setDimension}
+                  options={[
+                    {
+                      value: 'product',
+                      label: t('pages.metrics.dimension.product'),
+                    },
+                    {
+                      value: 'customer',
+                      label: t('pages.metrics.dimension.customer'),
+                    },
+                    {
+                      value: 'production_line',
+                      label: t('pages.metrics.dimension.line'),
+                    },
+                    {
+                      value: 'order_line',
+                      label: t('pages.metrics.dimension.orderLine'),
+                    },
+                  ]}
+                  style={{ width: 110 }}
+                />
+              }
+            >
+              <Table
+                size="small"
+                rowKey="objectKey"
+                pagination={false}
+                dataSource={breakdown?.items ?? []}
+                locale={{ emptyText: t('pages.metrics.breakdownEmpty') }}
+                columns={[
+                  {
+                    title: t('pages.metrics.dimension'),
+                    dataIndex: 'objectKey',
+                  },
+                  {
+                    title: t('pages.metrics.value'),
+                    dataIndex: 'value',
+                    width: 160,
                   },
                 ]}
               />
