@@ -80,16 +80,25 @@ public class FindingService {
     }
 
     public List<FindingVO> findings(Long datasetVersionId, Long tenantId) {
+        return findings(datasetVersionId, tenantId, null, null);
+    }
+
+    public List<FindingVO> findings(Long datasetVersionId, Long tenantId,
+                                    String ruleId, String status) {
         requireVersion(datasetVersionId, tenantId);
         List<Finding> persisted = findingMapper.selectList(Wrappers.<Finding>lambdaQuery()
                 .eq(Finding::getDatasetVersionId, datasetVersionId)
                 .eq(Finding::getTenantId, tenantId)
                 .eq(Finding::getDeleteFlag, false)
+                .eq(StringUtils.hasText(ruleId), Finding::getRuleId, ruleId)
+                .eq(StringUtils.hasText(status), Finding::getStatus, status)
                 .orderByAsc(Finding::getId));
         if (!persisted.isEmpty()) {
             return persisted.stream().map(FindingService::toVO).toList();
         }
         return compute(datasetVersionId).stream()
+                .filter(item -> !StringUtils.hasText(ruleId) || ruleId.equals(item.getRuleId()))
+                .filter(item -> !StringUtils.hasText(status) || STATUS_PENDING.equals(status))
                 .map(item -> new FindingVO(null, item.getRuleId(), item.getObjectKey(),
                         item.getAmount().abs(), STATUS_PENDING))
                 .toList();

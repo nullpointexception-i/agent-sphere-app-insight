@@ -1,6 +1,15 @@
 import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
-import { Alert, Button, Modal, Space, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { PageCapabilityAlert } from '@/components/PageCapabilityAlert';
 import { PageShell } from '@/components/PageShell';
@@ -50,6 +59,8 @@ export default function FindingsPage() {
   const [scanning, setScanning] = useState(false);
   const [evidence, setEvidence] = useState<EvidenceState>(EMPTY_EVIDENCE);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [ruleFilter, setRuleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const t = (id: string) => intl.formatMessage({ id });
 
   const applyItems = (items: FindingItem[]) => {
@@ -71,7 +82,12 @@ export default function FindingsPage() {
       return;
     }
     let active = true;
-    getFindings(token, datasetVersionId)
+    getFindings(
+      token,
+      datasetVersionId,
+      ruleFilter || undefined,
+      statusFilter || undefined,
+    )
       .then((items: FindingItem[]) => {
         if (!active) return;
         applyItems(items);
@@ -83,7 +99,7 @@ export default function FindingsPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, datasetVersionId, ruleFilter, statusFilter]);
 
   const handleScan = async () => {
     if (!token || datasetVersionId <= 0) {
@@ -235,6 +251,35 @@ export default function FindingsPage() {
         {statusMessage ? (
           <Typography.Text type="secondary">{statusMessage}</Typography.Text>
         ) : null}
+        <Select
+          allowClear
+          value={ruleFilter || undefined}
+          placeholder={t('pages.overview.table.rule')}
+          onChange={(value) => setRuleFilter(value ?? '')}
+          options={[
+            'D01',
+            'D02',
+            'D03',
+            'D04',
+            'D05',
+            'D06',
+            'D07',
+            'D08',
+            'D09',
+          ].map((value) => ({ value, label: value }))}
+          style={{ width: 110 }}
+        />
+        <Select
+          allowClear
+          value={statusFilter || undefined}
+          placeholder={t('common.status')}
+          onChange={(value) => setStatusFilter(value ?? '')}
+          options={['PENDING', 'ACKNOWLEDGED', 'RESOLVED'].map((value) => ({
+            value,
+            label: value,
+          }))}
+          style={{ width: 150 }}
+        />
         <Button onClick={() => navigate('/trace')}>{t('menu.trace')}</Button>
       </Space>
       <Table

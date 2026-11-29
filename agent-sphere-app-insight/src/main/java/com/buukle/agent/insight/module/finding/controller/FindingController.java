@@ -39,13 +39,15 @@ public class FindingController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<FindingVO>>> list(
             @RequestParam(required = false) Long datasetVersionId,
+            @RequestParam(required = false) String ruleId,
+            @RequestParam(required = false) String status,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         if (datasetVersionId == null) {
             return ResponseEntity.ok(ApiResponse.ok(List.of()));
         }
         try {
             return ResponseEntity.ok(ApiResponse.ok(
-                    findingService.findings(datasetVersionId, claims.tenantId())));
+                    findingService.findings(datasetVersionId, claims.tenantId(), ruleId, status)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

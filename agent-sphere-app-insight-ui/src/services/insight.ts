@@ -773,10 +773,18 @@ export function updateKnowledgeStatus(
   });
 }
 
-export function getFindings(token: string, datasetVersionId: number) {
+export function getFindings(
+  token: string,
+  datasetVersionId: number,
+  ruleId?: string,
+  status?: string,
+) {
+  const params: Record<string, string | number> = { datasetVersionId };
+  if (ruleId) params.ruleId = ruleId;
+  if (status) params.status = status;
   return api<FindingItem[]>(`${insightApiBase()}/findings`, {
     method: 'GET',
-    params: { datasetVersionId },
+    params,
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
