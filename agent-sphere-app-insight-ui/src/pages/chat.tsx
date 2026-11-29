@@ -86,7 +86,10 @@ export default function ChatPage() {
   const shell = useShell();
   const token = shell.getToken();
   const user = shell.getUser();
-  const [sceneId, setSceneId] = useState(localStorage.getItem(SCENE_KEY) ?? '');
+  const configuredScene = String(shell.appConfig?.sceneId ?? '').trim();
+  const [sceneId, setSceneId] = useState(
+    localStorage.getItem(SCENE_KEY) ?? configuredScene,
+  );
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [timeline, setTimeline] = useState<ChatTimelineRow[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -136,6 +139,17 @@ export default function ChatPage() {
       String(row.content?.state ?? row.state ?? '').toUpperCase() === 'PENDING',
   );
   const sessionKey = `${SESSION_KEY_PREFIX}${sceneId}.${user.id ?? 0}`;
+
+  // The chat scene is part of the application config; the host passes it via
+  // appConfig. Cache it so collected sessions stay addressable offline.
+  useEffect(() => {
+    if (configuredScene && sceneId !== configuredScene) {
+      setSceneId(configuredScene);
+    }
+    if (sceneId) {
+      localStorage.setItem(SCENE_KEY, sceneId);
+    }
+  }, [configuredScene, sceneId]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
