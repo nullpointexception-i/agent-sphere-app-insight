@@ -2,7 +2,10 @@ import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
 import { Alert, Button, Modal, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
+import { PageCapabilityAlert } from '@/components/PageCapabilityAlert';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
+import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   type EvidenceItem,
   type FindingItem,
@@ -28,7 +31,6 @@ interface EvidenceState {
   failed: boolean;
 }
 
-const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 const EMPTY_EVIDENCE: EvidenceState = {
   finding: null,
   items: [],
@@ -40,9 +42,8 @@ export default function FindingsPage() {
   const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
-  const datasetVersionId = Number(
-    localStorage.getItem(DATASET_VERSION_KEY) ?? 0,
-  );
+  const { datasetVersionId } = usePeriod();
+  const capability = usePageCapability('findings');
   const [rows, setRows] = useState<FindingRow[]>([]);
   const [failed, setFailed] = useState(false);
   const [hasDataset, setHasDataset] = useState(true);
@@ -204,6 +205,7 @@ export default function FindingsPage() {
       title={t('menu.findings')}
       description={t('pages.findings.description')}
     >
+      <PageCapabilityAlert capability={capability} />
       {!hasDataset ? (
         <Alert
           type="info"

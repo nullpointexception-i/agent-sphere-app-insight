@@ -14,7 +14,10 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { PageCapabilityAlert } from '@/components/PageCapabilityAlert';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
+import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   compareReport,
   createReport,
@@ -31,7 +34,6 @@ import {
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 const SECTIONS = ['SUMMARY', 'METRICS', 'FINDINGS', 'ACTIONS'];
 const DEFAULT_SECTIONS = ['SUMMARY', 'METRICS', 'FINDINGS'];
 
@@ -40,7 +42,8 @@ export default function ReportsPage() {
   const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
-  const [period, setPeriod] = useState('2026-10');
+  const { period, datasetVersionId } = usePeriod();
+  const capability = usePageCapability('reports');
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [templates, setTemplates] = useState<ReportTemplateItem[]>([]);
   const [templateId, setTemplateId] = useState<number | undefined>();
@@ -57,10 +60,6 @@ export default function ReportsPage() {
   const [targetId, setTargetId] = useState<number | undefined>();
   const [compare, setCompare] = useState<ReportCompare | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
-
-  const datasetVersionId = Number(
-    localStorage.getItem(DATASET_VERSION_KEY) ?? 0,
-  );
 
   const load = () => {
     if (!token) return;
@@ -246,6 +245,7 @@ export default function ReportsPage() {
       title={t('menu.reports')}
       description={t('pages.reports.description')}
     >
+      <PageCapabilityAlert capability={capability} />
       <Card
         size="small"
         title={t('pages.reports.templatesTitle')}
@@ -311,12 +311,7 @@ export default function ReportsPage() {
       </Card>
 
       <Space style={{ marginBottom: 16 }} wrap>
-        <Input
-          value={period}
-          onChange={(event) => setPeriod(event.target.value)}
-          placeholder="2026-10"
-          style={{ width: 120 }}
-        />
+        <Typography.Text type="secondary">{period || '-'}</Typography.Text>
         <Select
           allowClear
           value={templateId}

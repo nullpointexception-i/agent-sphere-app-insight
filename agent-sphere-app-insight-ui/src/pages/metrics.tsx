@@ -15,7 +15,10 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
+import { PageCapabilityAlert } from '@/components/PageCapabilityAlert';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
+import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   executePackMetricAuto,
   getMetricBreakdown,
@@ -75,13 +78,12 @@ export default function MetricsPage() {
   const [packFailed, setPackFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
-  const rawVersion = localStorage.getItem('insight.datasetVersionId');
-  const datasetVersionId = rawVersion ? Number(rawVersion) : 0;
+  const { period, datasetVersionId } = usePeriod();
+  const capability = usePageCapability('metrics');
 
   useEffect(() => {
     if (!token) return;
-    const raw = localStorage.getItem('insight.datasetVersionId');
-    const versionId = raw ? Number(raw) : 0;
+    const versionId = datasetVersionId;
     let active = true;
     getOverview(
       token,
@@ -106,7 +108,7 @@ export default function MetricsPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, datasetVersionId]);
 
   useEffect(() => {
     if (!token) return;
@@ -152,7 +154,7 @@ export default function MetricsPage() {
     if (!token) return;
     setPackBusy(code);
     try {
-      setPackResult(await executePackMetricAuto(token, code, packCode));
+      setPackResult(await executePackMetricAuto(token, code, packCode, period));
       setPackFailed(false);
     } catch {
       setPackFailed(true);
@@ -216,6 +218,7 @@ export default function MetricsPage() {
       title={t('menu.metrics')}
       description={t('pages.metrics.description')}
     >
+      <PageCapabilityAlert capability={capability} />
       {failed ? (
         <Alert
           type="warning"

@@ -34,21 +34,12 @@ import {
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { findPage, PAGES } from '@/constants/pages';
+import { PeriodProvider, usePeriod } from '@/context/PeriodContext';
 import { type AnalysisItem, getAnalyses } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 const SIDER_WIDTH = 208;
-const PERIOD_KEY = 'insight.period';
 const CHAT_PATH = '/ask';
-
-function periodOptions() {
-  const now = new Date();
-  return Array.from({ length: 12 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
-    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    return { value, label: value };
-  });
-}
 
 const ICONS: Record<string, ReactNode> = {
   home: <HomeOutlined />,
@@ -70,21 +61,32 @@ const ICONS: Record<string, ReactNode> = {
   actions: <CheckSquareOutlined />,
 };
 
-export default function InsightLayout() {
+function InsightLayoutInner() {
   const intl = getIntl();
   const navigate = useNavigate();
   const location = useLocation();
   const shell = useShell();
   const user = shell.getUser();
+  const { period, periods, setPeriod } = usePeriod();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [analyses, setAnalyses] = useState<AnalysisItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [period, setPeriod] = useState(
-    () => localStorage.getItem(PERIOD_KEY) ?? periodOptions()[0].value,
-  );
   const current = findPage(location.pathname);
   const t = (id: string) => intl.formatMessage({ id });
   const appName = shell.appName?.trim() || t('menu.brand');
+  const years = useMemo(
+    () => Array.from(new Set(periods.map((item) => item.slice(0, 4)))).sort(),
+    [periods],
+  );
+  const currentYear = period ? period.slice(0, 4) : years[0] || '';
+  const months = useMemo(
+    () =>
+      periods
+        .filter((item) => item.startsWith(currentYear))
+        .map((item) => item.slice(5))
+        .sort(),
+    [periods, currentYear],
+  );
 
   const menuItems = useMemo(() => {
     const toItem = (page: (typeof PAGES)[number]) => ({
@@ -112,9 +114,14 @@ export default function InsightLayout() {
     }
   };
 
-  const changePeriod = (value: string) => {
-    setPeriod(value);
-    localStorage.setItem(PERIOD_KEY, value);
+  const changeYear = (year: string) => {
+    const options = periods.filter((item) => item.startsWith(year));
+    if (!options.length) return;
+    setPeriod(options.includes(period) ? period : options[0]);
+  };
+
+  const changeMonth = (month: string) => {
+    if (currentYear) setPeriod(`${currentYear}-${month}`);
   };
 
   const accountItems = [
@@ -240,13 +247,32 @@ export default function InsightLayout() {
               {t('menu.actions')}
             </Button>
           </Badge>
-          <Select
-            size="small"
-            value={period}
-            options={periodOptions()}
-            onChange={changePeriod}
-            style={{ width: 110 }}
-          />
+          {years.length ? (
+            <>
+              <Select
+                size="small"
+                value={currentYear}
+                options={years.map((year) => ({
+                  value: year,
+                  label: `${year} 年`,
+                }))}
+                onChange={changeYear}
+                style={{ width: 96 }}
+              />
+              <Select
+                size="small"
+                value={period ? period.slice(5) : undefined}
+                options={months.map((month) => ({
+                  value: month,
+                  label: `${Number(month)} 月`,
+                }))}
+                onChange={changeMonth}
+                style={{ width: 86 }}
+              />
+            </>
+          ) : (
+            <Typography.Text type="secondary">{period || '-'}</Typography.Text>
+          )}
           <Button
             size="small"
             icon={<HistoryOutlined />}
@@ -298,5 +324,13 @@ export default function InsightLayout() {
         />
       </Drawer>
     </Layout>
+  );
+}
+
+export default function InsightLayout() {
+  return (
+    <PeriodProvider>
+      <InsightLayoutInner />
+    </PeriodProvider>
   );
 }

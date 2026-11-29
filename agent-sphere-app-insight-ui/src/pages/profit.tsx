@@ -4,6 +4,7 @@ import { Alert, Card, Col, Row, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
 import {
   executePackMetricAuto,
   type FindingItem,
@@ -12,7 +13,6 @@ import {
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 const METRIC_CODES = ['REV', 'GM', 'CONTRIB', 'OP'] as const;
 const METRIC_LABEL_KEYS: Record<string, string> = {
   REV: 'pages.profit.metric.revenue',
@@ -38,15 +38,14 @@ export default function ProfitPage() {
   const [failed, setFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
-  const raw = localStorage.getItem(DATASET_VERSION_KEY);
-  const datasetVersionId = raw ? Number(raw) : 0;
+  const { period, datasetVersionId } = usePeriod();
 
   useEffect(() => {
     if (!token) return;
     let active = true;
     Promise.allSettled(
       METRIC_CODES.map((code) =>
-        executePackMetricAuto(token, code, packCode, '2026-10'),
+        executePackMetricAuto(token, code, packCode, period),
       ),
     )
       .then((results) => {
@@ -75,7 +74,7 @@ export default function ProfitPage() {
     return () => {
       active = false;
     };
-  }, [token, packCode, datasetVersionId]);
+  }, [token, packCode, period, datasetVersionId]);
 
   const rows: ProfitMetricRow[] = METRIC_CODES.map((code) => {
     const metric = metrics.find((item) => item.metricCode === code);

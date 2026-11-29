@@ -1,6 +1,8 @@
 package com.buukle.agent.insight.module.dataset.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.module.dataset.dto.DatasetPeriodVO;
+import com.buukle.agent.insight.module.dataset.dto.DatasetPeriodsVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
 import com.buukle.agent.insight.module.dataset.entity.Dataset;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +58,66 @@ public class DatasetService {
                     latest == null ? null : latest.getRowCount(),
                     dataset.getUpdatedAt() == null ? dataset.getCreatedAt() : dataset.getUpdatedAt());
         }).toList();
+    }
+
+    /**
+     * Returns one entry per published month. A month may contain several sheet versions,
+     * so the representative version is the one with the most rows (ties go to the newest id).
+     */
+    public DatasetPeriodsVO periods(Long tenantId) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        List<DatasetVersion> versions = datasetVersionMapper.selectList(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getStatus, STATUS_PUBLISHED)
+                        .eq(DatasetVersion::getDeleteFlag, false));
+        Map<String, DatasetVersion> representative = new HashMap<>();
+        Map<String, Integer> counts = new HashMap<>();
+        for (DatasetVersion version : versions) {
+            String period = periodOf(version);
+            if (period == null) {
+                continue;
+            }
+            counts.merge(period, 1, Integer::sum);
+            DatasetVersion current = representative.get(period);
+            if (current == null || isBetterRepresentative(version, current)) {
+                representative.put(period, version);
+            }
+        }
+        List<DatasetPeriodVO> items = representative.entrySet().stream()
+                .map(entry -> new DatasetPeriodVO(
+                        entry.getKey(),
+                        entry.getValue().getAsOf(),
+                        entry.getValue().getId(),
+                        entry.getValue().getVersion(),
+                        entry.getValue().getRowCount(),
+                        counts.getOrDefault(entry.getKey(), 0)))
+                .sorted(Comparator.comparing(DatasetPeriodVO::period).reversed())
+                .toList();
+        List<String> periods = items.stream().map(DatasetPeriodVO::period).toList();
+        return new DatasetPeriodsVO(periods, periods.isEmpty() ? null : periods.get(0), items);
+    }
+
+    private static String periodOf(DatasetVersion version) {
+        if (version.getAsOf() != null) {
+            return YearMonth.from(version.getAsOf()).toString();
+        }
+        if (version.getCreatedAt() != null) {
+            return YearMonth.from(version.getCreatedAt()).toString();
+        }
+        return null;
+    }
+
+    private static boolean isBetterRepresentative(DatasetVersion candidate, DatasetVersion current) {
+        long candidateRows = candidate.getRowCount() == null ? 0L : candidate.getRowCount();
+        long currentRows = current.getRowCount() == null ? 0L : current.getRowCount();
+        if (candidateRows != currentRows) {
+            return candidateRows > currentRows;
+        }
+        return candidate.getId() != null && current.getId() != null
+                && candidate.getId() > current.getId();
     }
 
     public List<DatasetVersionVO> versions(Long tenantId, Long datasetId) {

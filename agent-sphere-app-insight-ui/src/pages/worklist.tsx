@@ -2,6 +2,7 @@ import { useIntl, useNavigate } from '@umijs/max';
 import { Alert, Button, Card, Space, Table, Tabs, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
 import {
   type ActionItem,
   type FindingItem,
@@ -10,19 +11,16 @@ import {
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-const DATASET_VERSION_KEY = 'insight.datasetVersionId';
-
 export default function WorklistPage() {
   const intl = useIntl();
   const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
+  const { datasetVersionId } = usePeriod();
   const [actions, setActions] = useState<ActionItem[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
-  const raw = localStorage.getItem(DATASET_VERSION_KEY);
-  const datasetVersionId = raw ? Number(raw) : 0;
 
   useEffect(() => {
     if (!token) return;

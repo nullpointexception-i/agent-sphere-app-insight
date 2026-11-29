@@ -880,6 +880,54 @@ export function compareReport(
   });
 }
 
+export interface DatasetPeriodItem {
+  period: string;
+  asOf?: string | null;
+  datasetVersionId?: number | null;
+  version?: string | null;
+  rowCount?: number | null;
+  datasetCount?: number;
+}
+
+export interface DatasetPeriods {
+  periods: string[];
+  latest?: string | null;
+  items: DatasetPeriodItem[];
+}
+
+export interface PageCapability {
+  pageKey: string;
+  available: boolean;
+  requiredPack?: string | null;
+  requiredCapabilities?: string[];
+  missing?: string[];
+  nextAction?: string | null;
+}
+
+export function getPageCapability(
+  token: string,
+  pageKey: string,
+  packCode: string,
+) {
+  return api<PageCapability>(
+    `${insightApiBase()}/pages/${encodeURIComponent(pageKey)}/state`,
+    {
+      method: 'GET',
+      params: { packCode },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export function getDatasetPeriods(token: string) {
+  return api<DatasetPeriods>(`${insightApiBase()}/datasets/periods`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function getDatasets(token: string) {
   return api<DatasetItem[]>(`${insightApiBase()}/datasets`, {
     method: 'GET',

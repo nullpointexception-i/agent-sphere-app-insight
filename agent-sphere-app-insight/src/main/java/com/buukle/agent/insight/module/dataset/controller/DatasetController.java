@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.dataset.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
+import com.buukle.agent.insight.module.dataset.dto.DatasetPeriodsVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionItemVO;
@@ -45,6 +46,12 @@ public class DatasetController {
     public ResponseEntity<ApiResponse<List<DatasetVO>>> datasets(
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         return ResponseEntity.ok(ApiResponse.ok(datasetService.datasets(claims.tenantId())));
+    }
+
+    @GetMapping("/periods")
+    public ResponseEntity<ApiResponse<DatasetPeriodsVO>> periods(
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        return ResponseEntity.ok(ApiResponse.ok(datasetService.periods(claims.tenantId())));
     }
 
     @GetMapping("/versions")

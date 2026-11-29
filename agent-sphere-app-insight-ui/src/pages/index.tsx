@@ -4,6 +4,7 @@ import { Alert, Button, Col, Row, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
 import {
   getOverview,
   type OverviewFinding,
@@ -18,8 +19,6 @@ interface FindingRow {
   amount: number;
   status: string;
 }
-
-const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 
 const METRIC_LABEL_KEYS: Record<string, string> = {
   REV: 'pages.overview.metric.revenue',
@@ -46,6 +45,7 @@ export default function OverviewPage() {
   const shell = useShell();
   const user = shell.getUser();
   const token = shell.getToken();
+  const { datasetVersionId } = usePeriod();
   const [overview, setOverview] = useState<OverviewVO | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
@@ -54,8 +54,6 @@ export default function OverviewPage() {
     if (!token) {
       return;
     }
-    const raw = localStorage.getItem(DATASET_VERSION_KEY);
-    const datasetVersionId = raw ? Number(raw) : 0;
     let active = true;
     getOverview(
       token,
@@ -77,7 +75,7 @@ export default function OverviewPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, datasetVersionId]);
 
   const metricValue = (code: string) =>
     overview?.metrics?.find((item) => item.code === code)?.value ?? null;

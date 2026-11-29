@@ -2,6 +2,7 @@ import { useIntl } from '@umijs/max';
 import { Alert, Card, Progress, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
 import { getReadiness, type Readiness } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -9,11 +10,10 @@ export default function ReadinessPage() {
   const intl = useIntl();
   const shell = useShell();
   const token = shell.getToken();
+  const { datasetVersionId } = usePeriod();
   const [data, setData] = useState<Readiness | null>(null);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
-  const raw = localStorage.getItem('insight.datasetVersionId');
-  const datasetVersionId = raw ? Number(raw) : 0;
 
   useEffect(() => {
     if (!token || !datasetVersionId) return;
