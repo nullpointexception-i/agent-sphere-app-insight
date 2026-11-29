@@ -7,8 +7,10 @@ import { PageShell } from '@/components/PageShell';
 import { usePeriod } from '@/context/PeriodContext';
 import {
   getOverview,
+  getPackMetricResults,
   type OverviewFinding,
   type OverviewVO,
+  type PackMetricResult,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -45,8 +47,12 @@ export default function OverviewPage() {
   const shell = useShell();
   const user = shell.getUser();
   const token = shell.getToken();
-  const { datasetVersionId } = usePeriod();
+  const { datasetVersionId, period } = usePeriod();
+  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const [overview, setOverview] = useState<OverviewVO | null>(null);
+  const [packResults, setPackResults] = useState<
+    Record<string, PackMetricResult>
+  >({});
   const [loadFailed, setLoadFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
@@ -77,8 +83,33 @@ export default function OverviewPage() {
     };
   }, [token, datasetVersionId]);
 
+  useEffect(() => {
+    if (!token || !period) return;
+    let active = true;
+    getPackMetricResults(token, packCode, undefined, period)
+      .then((items) => {
+        if (!active) return;
+        const map: Record<string, PackMetricResult> = {};
+        for (const item of items) {
+          const existing = map[item.metricCode];
+          if (!existing || item.id > existing.id) {
+            map[item.metricCode] = item;
+          }
+        }
+        setPackResults(map);
+      })
+      .catch(() => {
+        if (active) setPackResults({});
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, packCode, period]);
+
   const metricValue = (code: string) =>
-    overview?.metrics?.find((item) => item.code === code)?.value ?? null;
+    packResults[code]?.value ??
+    overview?.metrics?.find((item) => item.code === code)?.value ??
+    null;
 
   const findings = overview?.findings ?? [];
   const rows: FindingRow[] = findings.map((item: OverviewFinding, index) => ({
