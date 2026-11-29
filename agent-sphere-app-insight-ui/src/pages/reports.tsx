@@ -48,6 +48,7 @@ export default function ReportsPage() {
   const { period, datasetVersionId } = usePeriod();
   const capability = usePageCapability('reports');
   const [reports, setReports] = useState<ReportItem[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [sections, setSections] = useState<string[]>(DEFAULT_SECTIONS);
   const [chapters, setChapters] = useState<PackReportChapter[]>([]);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
@@ -354,6 +355,18 @@ export default function ReportsPage() {
           onChange={setTemplateId}
           style={{ width: 220 }}
         />
+        <Select
+          allowClear
+          value={statusFilter}
+          placeholder={t('common.status')}
+          options={[
+            { value: 'DRAFT', label: 'DRAFT' },
+            { value: 'REVIEWED', label: 'REVIEWED' },
+            { value: 'PUBLISHED', label: 'PUBLISHED' },
+          ]}
+          onChange={setStatusFilter}
+          style={{ width: 140 }}
+        />
         <Button type="primary" loading={creating} onClick={create}>
           {t('pages.reports.create')}
         </Button>
@@ -419,7 +432,9 @@ export default function ReportsPage() {
           size="small"
           rowKey="id"
           columns={columns}
-          dataSource={reports}
+          dataSource={reports.filter(
+            (item) => !statusFilter || item.reviewStatus === statusFilter,
+          )}
           pagination={false}
           locale={{ emptyText: t('pages.reports.empty') }}
         />
