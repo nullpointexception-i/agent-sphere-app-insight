@@ -292,6 +292,23 @@ export default function ChatPage() {
       throw new Error('clarification is not ready');
     }
     await clarifyRun(token, sid, runId, response, clarificationId);
+    // Unlock the composer immediately; the SSE refresh confirms the state.
+    setTimelineRows((previous) =>
+      previous.map((row) =>
+        row.kind === 'clarification' &&
+        String(row.content?.clarificationId ?? '') === clarificationId
+          ? {
+              ...row,
+              state: 'ANSWERED',
+              content: {
+                ...(row.content ?? {}),
+                state: 'ANSWERED',
+                response,
+              },
+            }
+          : row,
+      ),
+    );
     setBusy(true);
     void refreshRuntimeState(sid);
     void refreshTail(sid);
