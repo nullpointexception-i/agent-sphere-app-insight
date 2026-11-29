@@ -16,7 +16,8 @@ public record ReportCompareVO(
             String period,
             String templateName,
             Integer templateVersion,
-            String datasetVersion) {
+            String datasetVersion,
+            List<String> sections) {
     }
 
     public record MetricDelta(

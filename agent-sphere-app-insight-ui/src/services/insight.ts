@@ -127,6 +127,7 @@ export interface ReportCompare {
     templateName?: string | null;
     templateVersion?: number | null;
     datasetVersion?: string | null;
+    sections?: string[] | null;
   };
   target: {
     id: number;
@@ -134,6 +135,7 @@ export interface ReportCompare {
     templateName?: string | null;
     templateVersion?: number | null;
     datasetVersion?: string | null;
+    sections?: string[] | null;
   };
   metrics: ReportMetricDelta[];
   baseFindingCount: number;

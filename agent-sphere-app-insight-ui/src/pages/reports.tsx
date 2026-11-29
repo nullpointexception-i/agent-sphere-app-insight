@@ -498,6 +498,20 @@ export default function ReportsPage() {
             {`${t('pages.reports.compareFindings')}: ${compare.baseFindingCount} → ${compare.targetFindingCount}`}
           </Typography.Text>
         ) : null}
+        {compare ? (
+          <Space wrap style={{ marginTop: 8 }}>
+            <Typography.Text type="secondary">
+              {t('pages.reports.templateSections')}:
+            </Typography.Text>
+            {(compare.base.sections ?? []).map((section) => (
+              <Tag key={`base-${section}`}>{section}</Tag>
+            ))}
+            <Typography.Text type="secondary">→</Typography.Text>
+            {(compare.target.sections ?? []).map((section) => (
+              <Tag key={`target-${section}`}>{section}</Tag>
+            ))}
+          </Space>
+        ) : null}
       </Card>
 
       <Modal

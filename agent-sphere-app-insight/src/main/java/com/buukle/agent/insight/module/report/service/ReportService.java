@@ -186,8 +186,8 @@ public class ReportService {
             metrics.add(new ReportCompareVO.MetricDelta(code, baseValue, targetValue, delta));
         }
         return new ReportCompareVO(
-                summary(base, baseNode),
-                summary(target, targetNode),
+                summary(base, baseNode, sections(base)),
+                summary(target, targetNode, sections(target)),
                 metrics,
                 findingCount(baseNode),
                 findingCount(targetNode));
@@ -336,13 +336,15 @@ public class ReportService {
         return findings.isArray() ? findings.size() : 0;
     }
 
-    private static ReportCompareVO.ReportSummary summary(Report report, JsonNode node) {
+    private static ReportCompareVO.ReportSummary summary(Report report, JsonNode node,
+                                                          List<String> sections) {
         JsonNode template = node.path("template");
         return new ReportCompareVO.ReportSummary(report.getId(), report.getPeriod(),
                 template.path("name").asText(report.getTemplateName()),
                 template.path("version").isNumber() ? template.path("version").asInt()
                         : report.getTemplateVersion(),
-                node.path("datasetVersion").asText(null));
+                node.path("datasetVersion").asText(null),
+                sections);
     }
 
     private static ReportVO toVO(Report report, String versionLabel, List<String> sections) {
