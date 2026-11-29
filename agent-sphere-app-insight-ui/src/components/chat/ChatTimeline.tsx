@@ -55,8 +55,13 @@ export function ChatTimeline({
   return (
     <div className={styles.insightChatTimeline}>
       {hasMore ? (
-        <div className={styles.loadOlder}>
-          <Button size="small" loading={loadingOlder} onClick={onLoadOlder}>
+        <div className={styles.insightLoadOlder}>
+          <Button
+            type="link"
+            size="small"
+            loading={loadingOlder}
+            onClick={onLoadOlder}
+          >
             {t('pages.chat.timeline.loadOlder')}
           </Button>
         </div>
