@@ -1,8 +1,12 @@
 import { useIntl } from '@umijs/max';
-import { Alert, Card, Table, Tag } from 'antd';
+import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { getProposals, type ProposalItem } from '@/services/insight';
+import {
+  createProposal,
+  getProposals,
+  type ProposalItem,
+} from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function ProposalsPage() {
@@ -11,14 +15,42 @@ export default function ProposalsPage() {
   const token = shell.getToken();
   const [items, setItems] = useState<ProposalItem[]>([]);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [owner, setOwner] = useState('');
+  const [summary, setSummary] = useState('');
+  const [saving, setSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
-  useEffect(() => {
+  const load = () => {
     if (!token) return;
     getProposals(token)
       .then(setItems)
       .catch(() => setFailed(true));
-  }, [token]);
+  };
+
+  useEffect(load, [token]);
+
+  const save = async () => {
+    if (!token || !title.trim()) return;
+    setSaving(true);
+    try {
+      await createProposal(token, {
+        title: title.trim(),
+        owner: owner || undefined,
+        summary: summary || undefined,
+      });
+      setOpen(false);
+      setTitle('');
+      setOwner('');
+      setSummary('');
+      load();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <PageShell
@@ -33,6 +65,11 @@ export default function ProposalsPage() {
           title={t('common.loadFailed')}
         />
       ) : null}
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" onClick={() => setOpen(true)}>
+          {t('pages.actions.create')}
+        </Button>
+      </Space>
       <Card size="small">
         <Table
           size="small"
@@ -62,6 +99,32 @@ export default function ProposalsPage() {
           ]}
         />
       </Card>
+      <Modal
+        open={open}
+        title={t('pages.actions.create')}
+        okText={t('common.save')}
+        confirmLoading={saving}
+        onOk={() => void save()}
+        onCancel={() => setOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={t('pages.actions.title')}
+          />
+          <Input
+            value={owner}
+            onChange={(event) => setOwner(event.target.value)}
+            placeholder={t('pages.actions.owner')}
+          />
+          <Input
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+            placeholder={t('pages.actions.measure')}
+          />
+        </Space>
+      </Modal>
     </PageShell>
   );
 }

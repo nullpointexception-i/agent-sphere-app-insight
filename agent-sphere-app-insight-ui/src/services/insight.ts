@@ -1679,6 +1679,41 @@ export function getProposals(token: string) {
   });
 }
 
+export function createProposal(
+  token: string,
+  body: {
+    title: string;
+    owner?: string;
+    summary?: string;
+    dueDate?: string;
+  },
+) {
+  return api<ProposalItem>(`${insightApiBase()}/proposals`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createPlan(
+  token: string,
+  body: {
+    title: string;
+    owner?: string;
+    period?: string;
+    target?: string;
+    measure?: string;
+  },
+) {
+  return api<PlanItem>(`${insightApiBase()}/plans`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function getPlans(token: string) {
   return api<PlanItem[]>(`${insightApiBase()}/plans`, {
     method: 'GET',

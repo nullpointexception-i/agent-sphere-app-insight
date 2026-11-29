@@ -1,8 +1,8 @@
 import { useIntl } from '@umijs/max';
-import { Alert, Card, Table, Tag } from 'antd';
+import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { getPlans, type PlanItem } from '@/services/insight';
+import { createPlan, getPlans, type PlanItem } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function PlansPage() {
@@ -11,14 +11,48 @@ export default function PlansPage() {
   const token = shell.getToken();
   const [items, setItems] = useState<PlanItem[]>([]);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [owner, setOwner] = useState('');
+  const [period, setPeriod] = useState('');
+  const [target, setTarget] = useState('');
+  const [measure, setMeasure] = useState('');
+  const [saving, setSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
-  useEffect(() => {
+  const load = () => {
     if (!token) return;
     getPlans(token)
       .then(setItems)
       .catch(() => setFailed(true));
-  }, [token]);
+  };
+
+  useEffect(load, [token]);
+
+  const save = async () => {
+    if (!token || !title.trim()) return;
+    setSaving(true);
+    try {
+      await createPlan(token, {
+        title: title.trim(),
+        owner: owner || undefined,
+        period: period || undefined,
+        target: target || undefined,
+        measure: measure || undefined,
+      });
+      setOpen(false);
+      setTitle('');
+      setOwner('');
+      setPeriod('');
+      setTarget('');
+      setMeasure('');
+      load();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <PageShell
@@ -33,6 +67,11 @@ export default function PlansPage() {
           title={t('common.loadFailed')}
         />
       ) : null}
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" onClick={() => setOpen(true)}>
+          {t('pages.actions.create')}
+        </Button>
+      </Space>
       <Card size="small">
         <Table
           size="small"
@@ -59,6 +98,42 @@ export default function PlansPage() {
           ]}
         />
       </Card>
+      <Modal
+        open={open}
+        title={t('pages.actions.create')}
+        okText={t('common.save')}
+        confirmLoading={saving}
+        onOk={() => void save()}
+        onCancel={() => setOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder={t('pages.actions.title')}
+          />
+          <Input
+            value={owner}
+            onChange={(event) => setOwner(event.target.value)}
+            placeholder={t('pages.actions.owner')}
+          />
+          <Input
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+            placeholder={t('pages.plans.period')}
+          />
+          <Input
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+            placeholder={t('pages.plans.target')}
+          />
+          <Input
+            value={measure}
+            onChange={(event) => setMeasure(event.target.value)}
+            placeholder={t('pages.actions.measure')}
+          />
+        </Space>
+      </Modal>
     </PageShell>
   );
 }
