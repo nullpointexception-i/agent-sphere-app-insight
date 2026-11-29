@@ -1407,6 +1407,51 @@ export function approveMetricGoal(token: string, id: number) {
   });
 }
 
+export interface MetricBenchmark {
+  id: number;
+  metricCode: string;
+  scopeType: string;
+  scopeKey?: string | null;
+  benchmarkType: string;
+  name: string;
+  value?: number | null;
+  source?: string | null;
+  startPeriod: string;
+  endPeriod?: string | null;
+  status: string;
+}
+
+export function getMetricBenchmarks(token: string, metricCode?: string) {
+  return api<MetricBenchmark[]>(`${insightApiBase()}/metric-benchmarks`, {
+    method: 'GET',
+    params: metricCode ? { metricCode } : undefined,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createMetricBenchmark(
+  token: string,
+  body: {
+    metricCode: string;
+    benchmarkType: string;
+    name: string;
+    value?: number;
+    source?: string;
+    startPeriod: string;
+    endPeriod?: string;
+    scopeType?: string;
+    scopeKey?: string;
+  },
+) {
+  return api<MetricBenchmark>(`${insightApiBase()}/metric-benchmarks`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function getMetricFavorites(token: string) {
   return api<string[]>(`${insightApiBase()}/metric-favorites`, {
     method: 'GET',

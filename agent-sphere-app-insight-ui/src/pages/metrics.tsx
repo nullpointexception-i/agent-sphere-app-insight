@@ -29,13 +29,16 @@ import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   addMetricFavorite,
   approveMetricGoal,
+  createMetricBenchmark,
   createMetricGoal,
   executePackMetricAuto,
+  getMetricBenchmarks,
   getMetricFavorites,
   getMetricGoals,
   getPackMetricDefinitions,
   getPackMetricResults,
   getPackMetricSeries,
+  type MetricBenchmark,
   type MetricGoal,
   type PackMetricDefinition,
   type PackMetricResult,
@@ -103,6 +106,13 @@ export default function MetricsPage() {
   const [goalTarget, setGoalTarget] = useState<number | null>(null);
   const [goalSource, setGoalSource] = useState('');
   const [goalSaving, setGoalSaving] = useState(false);
+  const [benchmarks, setBenchmarks] = useState<MetricBenchmark[]>([]);
+  const [benchmarkOpen, setBenchmarkOpen] = useState(false);
+  const [benchmarkType, setBenchmarkType] = useState('INTERNAL');
+  const [benchmarkName, setBenchmarkName] = useState('');
+  const [benchmarkValue, setBenchmarkValue] = useState<number | null>(null);
+  const [benchmarkSource, setBenchmarkSource] = useState('');
+  const [benchmarkSaving, setBenchmarkSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   useEffect(() => {
@@ -201,7 +211,11 @@ export default function MetricsPage() {
   const openDetail = (definition: PackMetricDefinition) => {
     setSelected(definition);
     setSeries(null);
+    setBenchmarks([]);
     if (!token) return;
+    getMetricBenchmarks(token, definition.code)
+      .then(setBenchmarks)
+      .catch(() => setBenchmarks([]));
     const periods = Array.from({ length: 12 }, (_, index) =>
       shiftMonth(period, index - 11),
     );
@@ -258,6 +272,30 @@ export default function MetricsPage() {
     }
   };
 
+  const saveBenchmark = async () => {
+    if (!token || !selected || !benchmarkName.trim()) return;
+    setBenchmarkSaving(true);
+    try {
+      const created = await createMetricBenchmark(token, {
+        metricCode: selected.code,
+        benchmarkType,
+        name: benchmarkName.trim(),
+        value: benchmarkValue ?? undefined,
+        source: benchmarkSource || undefined,
+        startPeriod: period,
+      });
+      setBenchmarks((items) => [created, ...items]);
+      setBenchmarkOpen(false);
+      setBenchmarkName('');
+      setBenchmarkValue(null);
+      setBenchmarkSource('');
+    } catch {
+      setFailed(true);
+    } finally {
+      setBenchmarkSaving(false);
+    }
+  };
+
   const managementColumns: TableColumnsType<PackMetricDefinition> = [
     { title: t('pages.metrics.code'), dataIndex: 'code', width: 130 },
     { title: t('pages.metrics.name'), dataIndex: 'name' },
@@ -283,6 +321,38 @@ export default function MetricsPage() {
       ),
     },
   ];
+
+  const exportCsv = () => {
+    const header = ['code', 'name', 'department', 'unit', 'value', 'mom'];
+    const lines = filtered.map((definition) => {
+      const value = current[definition.code]?.value ?? null;
+      const previousValue = previous[definition.code]?.value ?? null;
+      const delta =
+        value != null && previousValue != null ? value - previousValue : null;
+      return [
+        definition.code,
+        definition.name,
+        definition.department ?? '',
+        definition.unit,
+        value ?? '',
+        delta ?? '',
+      ]
+        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+        .join(',');
+    });
+    const blob = new Blob(
+      [`\ufeff${[header.join(','), ...lines].join('\n')}`],
+      {
+        type: 'text/csv;charset=utf-8',
+      },
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `metrics-${period}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const performance = (
     <>
@@ -311,6 +381,7 @@ export default function MetricsPage() {
             { label: t('pages.metrics.allMetrics'), value: 'all' },
           ]}
         />
+        <Button onClick={exportCsv}>{t('pages.metrics.export')}</Button>
       </Space>
       {filtered.length ? (
         <Row gutter={[16, 16]}>
@@ -505,6 +576,52 @@ export default function MetricsPage() {
           />
         </Space>
       </Modal>
+      <Modal
+        open={benchmarkOpen}
+        title={t('pages.metrics.benchmarkCreate')}
+        okText={t('common.save')}
+        confirmLoading={benchmarkSaving}
+        onOk={() => void saveBenchmark()}
+        onCancel={() => setBenchmarkOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Select
+            value={benchmarkType}
+            onChange={setBenchmarkType}
+            options={[
+              {
+                value: 'INTERNAL',
+                label: t('pages.metrics.benchmarkType.internal'),
+              },
+              {
+                value: 'INDUSTRY',
+                label: t('pages.metrics.benchmarkType.industry'),
+              },
+              {
+                value: 'HISTORY_MEDIAN',
+                label: t('pages.metrics.benchmarkType.history'),
+              },
+            ]}
+            style={{ width: '100%' }}
+          />
+          <Input
+            value={benchmarkName}
+            onChange={(event) => setBenchmarkName(event.target.value)}
+            placeholder={t('pages.metrics.benchmarkName')}
+          />
+          <InputNumber
+            value={benchmarkValue ?? undefined}
+            onChange={(value) => setBenchmarkValue(value ?? null)}
+            placeholder={t('pages.metrics.benchmarkValue')}
+            style={{ width: '100%' }}
+          />
+          <Input
+            value={benchmarkSource}
+            onChange={(event) => setBenchmarkSource(event.target.value)}
+            placeholder={t('pages.metrics.benchmarkSource')}
+          />
+        </Space>
+      </Modal>
       <Drawer
         open={Boolean(selected)}
         size={620}
@@ -536,6 +653,48 @@ export default function MetricsPage() {
                 {selected.limitations ?? '-'}
               </Descriptions.Item>
             </Descriptions>
+            <Card
+              size="small"
+              title={t('pages.metrics.benchmarkTitle')}
+              extra={
+                <Button size="small" onClick={() => setBenchmarkOpen(true)}>
+                  {t('pages.metrics.benchmarkCreate')}
+                </Button>
+              }
+            >
+              <Table
+                size="small"
+                rowKey="id"
+                pagination={false}
+                dataSource={benchmarks}
+                locale={{ emptyText: t('pages.metrics.benchmarkEmpty') }}
+                columns={[
+                  {
+                    title: t('pages.metrics.benchmarkType'),
+                    dataIndex: 'benchmarkType',
+                    width: 110,
+                  },
+                  {
+                    title: t('pages.metrics.benchmarkName'),
+                    dataIndex: 'name',
+                  },
+                  {
+                    title: t('pages.metrics.benchmarkValue'),
+                    dataIndex: 'value',
+                    width: 120,
+                  },
+                  {
+                    title: t('pages.metrics.benchmarkSource'),
+                    dataIndex: 'source',
+                  },
+                  {
+                    title: t('common.period'),
+                    dataIndex: 'startPeriod',
+                    width: 100,
+                  },
+                ]}
+              />
+            </Card>
             <Card size="small" title={t('pages.metrics.series')}>
               {series?.points?.some((point) => point.value != null) ? (
                 <Line
