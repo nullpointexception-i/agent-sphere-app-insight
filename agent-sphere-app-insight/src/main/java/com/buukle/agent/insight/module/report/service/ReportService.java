@@ -30,6 +30,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,6 +43,8 @@ public class ReportService {
 
     private static final String DEFAULT_SCOPE = "ALL";
     private static final String STATUS_DRAFT = "DRAFT";
+    private static final Set<String> REVIEW_STATUSES =
+            Set.of("DRAFT", "REVIEWED", "PUBLISHED", "ARCHIVED");
     private static final int LIST_LIMIT = 50;
     private static final List<String> METRIC_CODES = List.of("REV", "GM", "CONTRIB", "OTD");
 
@@ -126,13 +129,31 @@ public class ReportService {
         Map<Long, String> versionLabels = versionLabels(
                 reports.stream().map(Report::getDatasetVersionId).toList(), tenantId);
         return reports.stream()
-                .map(report -> toVO(report, versionLabels.get(report.getDatasetVersionId()),
-                        sections(report)))
+                .map(report -> toVO(report, versionLabel(versionLabels, report), sections(report)))
                 .toList();
     }
 
     public ReportVO get(Long id, Long tenantId) {
         Report report = require(id, tenantId);
+        return toVO(report, datasetVersion(report.getDatasetVersionId(), tenantId, false),
+                sections(report));
+    }
+
+    @Transactional
+    public ReportVO updateReview(Long id, String status, Long tenantId, Long userId) {
+        String normalized = status == null ? "" : status.trim().toUpperCase();
+        if (!REVIEW_STATUSES.contains(normalized)) {
+            throw new IllegalArgumentException("unsupported report review status: " + status);
+        }
+        Report report = require(id, tenantId);
+        report.setReviewStatus(normalized);
+        report.setReviewedBy(userId);
+        report.setReviewedAt(LocalDateTime.now());
+        if ("PUBLISHED".equals(normalized)) {
+            report.setPublishedAt(LocalDateTime.now());
+        }
+        report.setUpdatedAt(LocalDateTime.now());
+        reportMapper.updateById(report);
         return toVO(report, datasetVersion(report.getDatasetVersionId(), tenantId, false),
                 sections(report));
     }
@@ -207,10 +228,16 @@ public class ReportService {
         return report;
     }
 
+    /** Resolves a report's version label without using a null key against an immutable map. */
+    private static String versionLabel(Map<Long, String> versionLabels, Report report) {
+        Long datasetVersionId = report.getDatasetVersionId();
+        return datasetVersionId == null ? null : versionLabels.get(datasetVersionId);
+    }
+
     private Map<Long, String> versionLabels(Collection<Long> ids, Long tenantId) {
         List<Long> distinct = ids.stream().filter(id -> id != null).distinct().toList();
         if (distinct.isEmpty()) {
-            return Map.of();
+            return Collections.emptyMap();
         }
         Map<Long, String> labels = new HashMap<>();
         for (DatasetVersion version : datasetVersionMapper.selectBatchIds(distinct)) {
@@ -322,7 +349,8 @@ public class ReportService {
         return new ReportVO(report.getId(), report.getPeriod(), report.getScope(),
                 report.getStatus(), versionLabel, report.getTemplateId(),
                 report.getTemplateName(), report.getTemplateVersion(), sections,
-                report.getJsonBody(), report.getCreatedAt());
+                report.getJsonBody(), report.getCreatedAt(), report.getReviewStatus(),
+                report.getReviewedBy(), report.getReviewedAt(), report.getPublishedAt());
     }
 
     private static String renderHtml(String period, String version, ReportTemplate template,

@@ -12,5 +12,14 @@ public record JobCreateDTO(
         String idempotencyKey,
         Long batchId,
         Long importFileId,
-        Boolean importAllSheets) {
+        Boolean importAllSheets,
+        String packCode,
+        Boolean autoBindPack) {
+
+    public JobCreateDTO(String type, Long datasetVersionId, String period, String scope,
+                        Long datasourceId, String idempotencyKey, Long batchId,
+                        Long importFileId, Boolean importAllSheets) {
+        this(type, datasetVersionId, period, scope, datasourceId, idempotencyKey,
+                batchId, importFileId, importAllSheets, null, Boolean.FALSE);
+    }
 }

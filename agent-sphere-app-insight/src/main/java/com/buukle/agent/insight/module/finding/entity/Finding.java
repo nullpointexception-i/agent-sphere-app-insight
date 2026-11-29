@@ -1,8 +1,10 @@
 package com.buukle.agent.insight.module.finding.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.buukle.agent.insight.infra.persistence.JsonbTypeHandler;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -27,6 +29,14 @@ public class Finding {
     private String causeStatus;
     private String explanation;
     private String followUp;
+    private String ruleVersion;
+    private String ownerDepartment;
+    private String overlapGroup;
+    private String evidenceLevel;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String ruleSnapshot;
+
     private Boolean deleteFlag;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

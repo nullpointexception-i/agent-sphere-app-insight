@@ -12,7 +12,10 @@ import com.buukle.agent.insight.module.report.service.ReportTemplateService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -44,6 +47,17 @@ class ReportServiceTest {
         assertEquals(0, compare.metrics().get(0).delta().compareTo(java.math.BigDecimal.valueOf(50)));
         assertEquals(1, compare.baseFindingCount());
         assertEquals(0, compare.targetFindingCount());
+    }
+
+    @Test
+    void listsReportsWhenDatasetVersionIsMissing() {
+        Report report = report(3L, "2026-10", "{}");
+        when(reportMapper.selectList(any())).thenReturn(List.of(report));
+
+        var reports = service.list(1L, null);
+
+        assertEquals(1, reports.size());
+        assertNull(reports.get(0).datasetVersion());
     }
 
     private static Report report(Long id, String period, String body) {

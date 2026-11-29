@@ -273,6 +273,24 @@ export default function FindingsPage() {
                 dataIndex: 'sourceObject',
               },
               {
+                title: t('pages.findings.evidenceObject'),
+                dataIndex: 'objectKey',
+                width: 180,
+              },
+              {
+                title: t('pages.findings.evidenceRecalculation'),
+                dataIndex: 'recalculation',
+                width: 220,
+                render: (value: string | null | undefined) =>
+                  value ? (
+                    <Typography.Text ellipsis style={{ maxWidth: 200 }}>
+                      {value}
+                    </Typography.Text>
+                  ) : (
+                    '-'
+                  ),
+              },
+              {
                 title: t('pages.findings.evidenceRef'),
                 dataIndex: 'queryRef',
                 width: 120,

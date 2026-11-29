@@ -1,0 +1,78 @@
+code: retail
+name: 零售经营分析（泛化 smoke）
+version: 0.1.0
+compatibleCore: ">=1.0 <2.0"
+status: DEMO
+
+objectTypes:
+  - code: store
+    name: 门店
+    grain: store
+    keyFields: [store_code]
+    temporalRule: current_master
+  - code: sales_fact
+    name: 销售事实
+    grain: sales_line
+    keyFields: [sales_line_id]
+    temporalRule: sales_date
+
+relations:
+  - code: sales_fact_store
+    from: sales_fact
+    to: store
+    fromKey: store_code
+    toKey: store_code
+    cardinality: N:1
+
+metrics:
+  - code: SALES
+    name: 销售额
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(sales_amount)"
+    grain: sales_line
+    timeBasis: sales_date
+    kind: REGISTERED
+  - code: MARGIN
+    name: 毛利
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(sales_amount) - sum(cost_amount)"
+    grain: sales_line
+    timeBasis: sales_date
+    kind: REGISTERED
+  - code: BASKET
+    name: 客单价
+    unit: CNY
+    aggregation: RATIO
+    formula: "ratio(sum(sales_amount), sum(order_count))"
+    grain: store_day
+    timeBasis: sales_date
+    kind: REGISTERED
+
+rules:
+  - code: R01
+    name: 负毛利销售
+    grain: sales_line
+    formula: "sales_amount - cost_amount < 0"
+    ownerDepartment: STORE
+    overlapGroup: MARGIN
+
+scenarios: []
+
+reportTemplates:
+  - code: retail_monthly
+    name: 零售月报
+    scope: STORE
+    sections: [SUMMARY, METRICS]
+
+datasets:
+  - objectType: sales_fact
+    sheetName: Sales
+    grain: sales_line
+    periodField: period
+
+pages:
+  - key: retail_home
+    group: main
+    requires: [dataset_version, metric_definitions]

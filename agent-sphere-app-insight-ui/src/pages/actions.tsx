@@ -128,6 +128,30 @@ export default function ActionsPage() {
         </Tag>
       ),
     },
+    {
+      title: t('pages.actions.decision'),
+      dataIndex: 'decisionStatus',
+      width: 120,
+      render: (value: string | null | undefined) => (
+        <Tag>{value ?? 'DRAFT'}</Tag>
+      ),
+    },
+    {
+      title: t('pages.actions.execution'),
+      dataIndex: 'executionStatus',
+      width: 150,
+      render: (value: string | null | undefined) => (
+        <Tag>{value ?? 'NOT_STARTED'}</Tag>
+      ),
+    },
+    {
+      title: t('pages.actions.effect'),
+      dataIndex: 'effectStatus',
+      width: 130,
+      render: (value: string | null | undefined) => (
+        <Tag>{value ?? 'UNVERIFIED'}</Tag>
+      ),
+    },
     { title: t('pages.actions.measure'), dataIndex: 'measure', ellipsis: true },
     {
       title: '',

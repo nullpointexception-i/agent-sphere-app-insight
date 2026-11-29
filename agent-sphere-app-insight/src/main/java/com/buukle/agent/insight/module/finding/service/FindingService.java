@@ -13,6 +13,7 @@ import com.buukle.agent.insight.module.finding.entity.Evidence;
 import com.buukle.agent.insight.module.finding.entity.Finding;
 import com.buukle.agent.insight.module.finding.mapper.EvidenceMapper;
 import com.buukle.agent.insight.module.finding.mapper.FindingMapper;
+import com.buukle.agent.insight.module.metric.dto.MetricBreakdownVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,6 +32,9 @@ public class FindingService {
 
     private static final String RULE_D01 = "D01";
     private static final String RULE_D02 = "D02";
+    private static final String RULE_D03 = "D03";
+    private static final String RULE_D04 = "D04";
+    private static final String RULE_D05 = "D05";
     private static final String RULE_D06 = "D06";
     private static final String STATUS_PENDING = "PENDING";
     private static final String STATUS_ACKNOWLEDGED = "ACKNOWLEDGED";
@@ -43,6 +47,16 @@ public class FindingService {
     private static final String FIELD_RECEIVABLE = "receivable_amount";
     private static final String FIELD_OVERDUE_DAYS = "overdue_days";
     private static final String FIELD_ORDER_LINE = "order_line";
+    private static final String FIELD_FIRST_PASS_QTY = "first_pass_qty";
+    private static final String FIELD_INSPECTED_QTY = "inspected_qty";
+    private static final String FIELD_MATERIAL_COST = "material_cost";
+    private static final String FIELD_STANDARD_MATERIAL_COST = "standard_material_cost";
+    private static final String FIELD_REMAINING_QTY = "remaining_qty";
+    private static final String FIELD_DEMAND_STATUS = "demand_status";
+    private static final String FIELD_PRODUCTION_BATCH = "production_batch";
+    private static final String OBSOLETE_DEMAND_PATTERN = "%旧BOM失效%";
+    private static final BigDecimal FPY_THRESHOLD = new BigDecimal("0.95");
+    private static final BigDecimal MATERIAL_DELTA_THRESHOLD = new BigDecimal("0.05");
     private static final String SOURCE_TABLE = "insight_dataset_row";
     private static final String PERIOD_UNKNOWN = "unknown";
     private static final int MAX_FINDINGS = 100;
@@ -118,6 +132,9 @@ public class FindingService {
             evidence.setSourceKey("{\"row_no\":" + item.getRowNo() + "}");
             evidence.setSourceObject("row:" + item.getRowNo());
             evidence.setQueryRef(item.getRuleId());
+            evidence.setObjectType(objectType(item.getRuleId()));
+            evidence.setObjectKey(item.getObjectKey());
+            evidence.setRecalculation(recalculation(item));
             evidenceMapper.insert(evidence);
 
             result.add(new FindingVO(finding.getId(), item.getRuleId(), item.getObjectKey(),
@@ -159,7 +176,8 @@ public class FindingService {
                         .orderByAsc(Evidence::getId))
                 .stream()
                 .map(item -> new EvidenceVO(item.getId(), item.getSourceTable(),
-                        item.getSourceObject(), item.getQueryRef()))
+                        item.getSourceObject(), item.getQueryRef(), item.getObjectType(),
+                        item.getObjectKey(), item.getRecalculation()))
                 .toList();
     }
 
@@ -169,6 +187,9 @@ public class FindingService {
         addNegative(candidates, datasetVersionId, FIELD_CONTRIBUTION, RULE_D01, orderField);
         addNegative(candidates, datasetVersionId, FIELD_GROSS_PROFIT, RULE_D02, orderField);
         addOverdue(candidates, datasetVersionId, orderField);
+        addFirstPassYield(candidates, datasetVersionId, orderField);
+        addMaterialOverStandard(candidates, datasetVersionId, orderField);
+        addObsoleteInventory(candidates, datasetVersionId, orderField);
         return candidates;
     }
 
@@ -203,6 +224,76 @@ public class FindingService {
         }
     }
 
+    private void addFirstPassYield(List<FindingCandidate> candidates, Long datasetVersionId,
+                                   String orderField) {
+        Optional<String> first = physicalColumn(FIELD_FIRST_PASS_QTY, datasetVersionId);
+        Optional<String> inspected = physicalColumn(FIELD_INSPECTED_QTY, datasetVersionId);
+        Optional<String> batch = physicalColumn(FIELD_PRODUCTION_BATCH, datasetVersionId);
+        if (first.isEmpty() || inspected.isEmpty()) {
+            return;
+        }
+        String groupField = batch.orElse(orderField);
+        if (!StringUtils.hasText(groupField)) {
+            return;
+        }
+        for (MetricBreakdownVO.Row row : datasetRowMapper.groupedRatio(
+                first.get(), inspected.get(), groupField, datasetVersionId, MAX_FINDINGS)) {
+            BigDecimal inspectedQty = row.denominator() == null
+                    ? BigDecimal.ZERO : row.denominator();
+            BigDecimal firstPassQty = row.numerator() == null
+                    ? BigDecimal.ZERO : row.numerator();
+            if (inspectedQty.compareTo(BigDecimal.ZERO) > 0
+                    && firstPassQty.compareTo(inspectedQty.multiply(FPY_THRESHOLD)) < 0) {
+                candidates.add(candidate(RULE_D03, row.objectKey(),
+                        inspectedQty.subtract(firstPassQty)));
+            }
+        }
+    }
+
+    private void addMaterialOverStandard(List<FindingCandidate> candidates,
+                                         Long datasetVersionId, String orderField) {
+        Optional<String> material = physicalColumn(FIELD_MATERIAL_COST, datasetVersionId);
+        Optional<String> standard = physicalColumn(FIELD_STANDARD_MATERIAL_COST, datasetVersionId);
+        if (material.isEmpty() || standard.isEmpty() || !StringUtils.hasText(orderField)) {
+            return;
+        }
+        for (MetricBreakdownVO.Row row : datasetRowMapper.groupedRatio(
+                material.get(), standard.get(), orderField, datasetVersionId, MAX_FINDINGS)) {
+            BigDecimal actual = row.numerator() == null ? BigDecimal.ZERO : row.numerator();
+            BigDecimal baseline = row.denominator() == null ? BigDecimal.ZERO : row.denominator();
+            BigDecimal limit = baseline.multiply(BigDecimal.ONE.add(MATERIAL_DELTA_THRESHOLD));
+            if (baseline.compareTo(BigDecimal.ZERO) > 0 && actual.compareTo(limit) > 0) {
+                candidates.add(candidate(RULE_D04, row.objectKey(), actual.subtract(baseline)));
+            }
+        }
+    }
+
+    private void addObsoleteInventory(List<FindingCandidate> candidates,
+                                      Long datasetVersionId, String orderField) {
+        Optional<String> quantity = physicalColumn(FIELD_REMAINING_QTY, datasetVersionId);
+        Optional<String> status = physicalColumn(FIELD_DEMAND_STATUS, datasetVersionId);
+        if (quantity.isEmpty() || status.isEmpty()) {
+            return;
+        }
+        List<FindingCandidate> rows = datasetRowMapper.selectPositiveWithTextFlagLike(
+                quantity.get(), status.get(), OBSOLETE_DEMAND_PATTERN, orderField,
+                datasetVersionId, MAX_FINDINGS);
+        for (FindingCandidate row : rows) {
+            row.setRuleId(RULE_D05);
+            normalize(row);
+            candidates.add(row);
+        }
+    }
+
+    private static FindingCandidate candidate(String ruleId, String objectKey,
+                                              BigDecimal amount) {
+        FindingCandidate candidate = new FindingCandidate();
+        candidate.setRuleId(ruleId);
+        candidate.setObjectKey(objectKey);
+        candidate.setAmount(amount);
+        return candidate;
+    }
+
     private static void normalize(FindingCandidate row) {
         if (!StringUtils.hasText(row.getObjectKey())) {
             row.setObjectKey("row_" + row.getRowNo());
@@ -212,9 +303,25 @@ public class FindingService {
         }
     }
 
+    private static String objectType(String ruleId) {
+        return switch (ruleId) {
+            case RULE_D03 -> FIELD_PRODUCTION_BATCH;
+            case RULE_D05 -> "inventory_lot";
+            default -> FIELD_ORDER_LINE;
+        };
+    }
+
+    private static String recalculation(FindingCandidate item) {
+        BigDecimal amount = item.getAmount() == null ? BigDecimal.ZERO : item.getAmount();
+        return "{\"observedValue\":" + amount.toPlainString() + ",\"baselineValue\":0}";
+    }
+
     private static String explanation(String ruleId) {
         return switch (ruleId) {
             case RULE_D02 -> "Negative gross profit. Check cost allocation and discount approval.";
+            case RULE_D03 -> "First pass yield is below threshold. Check defect layers and rework.";
+            case RULE_D04 -> "Material cost exceeds standard. Check price variance and usage.";
+            case RULE_D05 -> "Obsolete material remains in stock. Assess substitution and disposal.";
             case RULE_D06 -> "Receivable is overdue. Confirm collection status and customer risk.";
             default -> "Negative contribution. Verify quote approval, cost allocation and channel fees.";
         };
@@ -223,6 +330,9 @@ public class FindingService {
     private static String followUp(String ruleId) {
         return switch (ruleId) {
             case RULE_D02 -> "Recheck cost and price records before adjusting the quote.";
+            case RULE_D03 -> "Compare batch, process version and incoming material evidence.";
+            case RULE_D04 -> "Recheck price agreements, BOM usage and yield before action.";
+            case RULE_D05 -> "Check BOM validity, substitution approval and disposal conditions.";
             case RULE_D06 -> "Contact the owner and record a collection plan.";
             default -> "Recheck the source documents before proposing a price or cost action.";
         };

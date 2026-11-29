@@ -5,6 +5,7 @@ import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
 import com.buukle.agent.insight.module.report.dto.ReportCreateDTO;
+import com.buukle.agent.insight.module.report.dto.ReportReviewDTO;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.service.ReportService;
 import com.buukle.agent.insight.security.dto.AsClaims;
@@ -12,6 +13,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -72,6 +74,20 @@ public class ReportController {
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             return ResponseEntity.ok(ApiResponse.ok(reportService.get(id, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/{id}/review")
+    public ResponseEntity<ApiResponse<ReportVO>> review(
+            @PathVariable Long id,
+            @Valid @RequestBody ReportReviewDTO request,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(reportService.updateReview(
+                    id, request.status(), claims.tenantId(), claims.userId())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

@@ -1,0 +1,14 @@
+package com.buukle.agent.insight.module.action.dto;
+
+import java.time.LocalDateTime;
+
+public record PlanVO(
+        Long id,
+        String title,
+        String owner,
+        String period,
+        String status,
+        String target,
+        String measure,
+        LocalDateTime createdAt) {
+}

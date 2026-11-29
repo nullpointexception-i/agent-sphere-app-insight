@@ -4,13 +4,19 @@ import com.buukle.agent.insight.mcp.McpAuthService.McpIdentity;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
 import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
 import com.buukle.agent.insight.module.dataset.service.DatasetService;
+import com.buukle.agent.insight.module.finding.dto.EvidenceVO;
 import com.buukle.agent.insight.module.finding.dto.FindingVO;
 import com.buukle.agent.insight.module.finding.service.FindingService;
+import com.buukle.agent.insight.module.action.dto.ActionVO;
+import com.buukle.agent.insight.module.action.service.ActionService;
 import com.buukle.agent.insight.module.metric.dto.MetricDefinitionVO;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
 import com.buukle.agent.insight.module.metric.dto.OverviewVO;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
 import com.buukle.agent.insight.module.metric.service.OverviewService;
+import com.buukle.agent.insight.module.object.dto.ObjectTraceVO;
+import com.buukle.agent.insight.module.object.entity.InsightObjectRef;
+import com.buukle.agent.insight.module.object.service.ObjectTraceService;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.service.ReportService;
 import io.modelcontextprotocol.common.McpTransportContext;
@@ -40,6 +46,10 @@ public class InsightMcpTools {
     private static final String TOOL_OVERVIEW = "insight_overview";
     private static final String TOOL_QUERY_METRIC = "insight_query_metric";
     private static final String TOOL_LIST_FINDINGS = "insight_list_findings";
+    private static final String TOOL_GET_EVIDENCE = "insight_get_evidence";
+    private static final String TOOL_LIST_ACTIONS = "insight_list_actions";
+    private static final String TOOL_GET_OBJECT = "insight_get_object";
+    private static final String TOOL_GET_RELATIONS = "insight_get_relations";
     private static final String TOOL_GET_REPORT = "insight_get_report";
     private static final int VERSION_LIST_LIMIT = 20;
 
@@ -48,6 +58,8 @@ public class InsightMcpTools {
     private final MetricQueryService metricQueryService;
     private final OverviewService overviewService;
     private final FindingService findingService;
+    private final ActionService actionService;
+    private final ObjectTraceService objectTraceService;
     private final ReportService reportService;
 
     @McpTool(name = TOOL_LIST_VERSIONS,
@@ -134,6 +146,60 @@ public class InsightMcpTools {
             findings.removeIf(item -> !status.equalsIgnoreCase(item.status()));
         }
         return findings;
+    }
+
+    @McpTool(name = TOOL_GET_EVIDENCE,
+            description = "Read the evidence chain for one finding, including source records, "
+                    + "business object keys and recalculation snapshots.",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false))
+    public List<EvidenceVO> getEvidence(
+            McpTransportContext context,
+            @McpToolParam(description = "Finding id", required = true) Long findingId) {
+        McpIdentity identity = authService.authenticate(context);
+        return findingService.evidence(findingId, identity.tenantId());
+    }
+
+    @McpTool(name = TOOL_LIST_ACTIONS,
+            description = "List improvement actions with decision, execution and effect status.",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false))
+    public List<ActionVO> listActions(
+            McpTransportContext context,
+            @McpToolParam(description = "Optional legacy action status filter", required = false)
+            String status) {
+        McpIdentity identity = authService.authenticate(context);
+        return actionService.list(identity.tenantId(), status);
+    }
+
+    @McpTool(name = TOOL_GET_OBJECT,
+            description = "Resolve one business object by pack, type and key.",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false))
+    public InsightObjectRef getObject(
+            McpTransportContext context,
+            @McpToolParam(description = "Pack code", required = true) String packCode,
+            @McpToolParam(description = "Object type code", required = true) String typeCode,
+            @McpToolParam(description = "Business object key", required = true) String objectKey) {
+        McpIdentity identity = authService.authenticate(context);
+        return objectTraceService.findRef(identity.tenantId(), packCode, typeCode, objectKey);
+    }
+
+    @McpTool(name = TOOL_GET_RELATIONS,
+            description = "Read incoming and outgoing relations for one business object.",
+            annotations = @McpTool.McpAnnotations(
+                    readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false))
+    public ObjectTraceVO getRelations(
+            McpTransportContext context,
+            @McpToolParam(description = "Pack code", required = true) String packCode,
+            @McpToolParam(description = "Object type code", required = true) String typeCode,
+            @McpToolParam(description = "Business object key", required = true) String objectKey) {
+        McpIdentity identity = authService.authenticate(context);
+        return objectTraceService.trace(identity.tenantId(), packCode, typeCode, objectKey);
     }
 
     @McpTool(name = TOOL_GET_REPORT,

@@ -52,14 +52,19 @@ const KNOWN_SEMANTIC_FIELDS = [
 const UNMAPPED_OPTION = '__unmapped__';
 
 function isUnmappedSemantic(value?: string) {
-  return Boolean(value && value.startsWith('unmapped_'));
+  return Boolean(value?.startsWith('unmapped_'));
 }
 
-function apiErrorMessage(error: any, fallback: string) {
+function apiErrorMessage(error: unknown, fallback: string) {
+  const candidate = error as {
+    response?: { data?: { message?: string } };
+    data?: { message?: string };
+    message?: string;
+  } | null;
   return (
-    error?.response?.data?.message ||
-    error?.data?.message ||
-    error?.message ||
+    candidate?.response?.data?.message ||
+    candidate?.data?.message ||
+    candidate?.message ||
     fallback
   );
 }
@@ -125,6 +130,10 @@ export default function DataSourcesPage() {
   const [batchPeriod, setBatchPeriod] = useState(
     localStorage.getItem('insight.period') ?? '',
   );
+  const [batchPackCode, setBatchPackCode] = useState(
+    String(shell.appConfig?.packCode ?? 'manufacturing'),
+  );
+  const [autoBindPack, setAutoBindPack] = useState(true);
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({ id }, values);
 
@@ -199,6 +208,8 @@ export default function DataSourcesPage() {
       const created = await uploadWorkbookBatch(token, batchFiles, {
         period: batchPeriod.trim() || undefined,
         importAllSheets,
+        packCode: batchPackCode.trim() || undefined,
+        autoBindPack,
         onProgress: (percent) => setUploadPercent(percent),
       });
       setUploadPercent(100);
@@ -669,6 +680,20 @@ export default function DataSourcesPage() {
                     placeholder={t('pages.datasources.batch.periodPlaceholder')}
                     style={{ width: 170 }}
                   />
+                  <Input
+                    value={batchPackCode}
+                    onChange={(event) => setBatchPackCode(event.target.value)}
+                    placeholder={t(
+                      'pages.datasources.batch.packCodePlaceholder',
+                    )}
+                    style={{ width: 200 }}
+                  />
+                  <Checkbox
+                    checked={autoBindPack}
+                    onChange={(event) => setAutoBindPack(event.target.checked)}
+                  >
+                    {t('pages.datasources.batch.autoBindPack')}
+                  </Checkbox>
                   <Button
                     type="primary"
                     loading={batchBusy}

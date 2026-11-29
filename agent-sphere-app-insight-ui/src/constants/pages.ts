@@ -9,6 +9,46 @@ export interface PageMeta {
 
 export const PAGES: PageMeta[] = [
   {
+    key: 'home',
+    path: '/',
+    titleKey: 'menu.home',
+    descKey: 'pages.overview.description',
+    guideKey: 'guide.ask.text',
+    group: 'main',
+  },
+  {
+    key: 'profit',
+    path: '/profit',
+    titleKey: 'menu.profit',
+    descKey: 'pages.profit.description',
+    guideKey: 'guide.ask.text',
+    group: 'main',
+  },
+  {
+    key: 'worklist',
+    path: '/worklist',
+    titleKey: 'menu.worklist',
+    descKey: 'pages.worklist.description',
+    guideKey: 'guide.ask.text',
+    group: 'more',
+  },
+  {
+    key: 'opportunities',
+    path: '/opportunities',
+    titleKey: 'menu.opportunities',
+    descKey: 'pages.opportunities.description',
+    guideKey: 'guide.ask.text',
+    group: 'more',
+  },
+  {
+    key: 'deepseek',
+    path: '/deepseek',
+    titleKey: 'menu.deepseek',
+    descKey: 'pages.deepseek.description',
+    guideKey: 'guide.ask.text',
+    group: 'more',
+  },
+  {
     key: 'ask',
     path: '/ask',
     titleKey: 'menu.ask',

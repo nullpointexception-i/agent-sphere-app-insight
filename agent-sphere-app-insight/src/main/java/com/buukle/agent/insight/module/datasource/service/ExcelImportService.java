@@ -62,26 +62,40 @@ public class ExcelImportService {
     private final FieldMappingMapper fieldMappingMapper;
     private final DatasetRowMapper datasetRowMapper;
     private final ObjectMapper objectMapper;
+    private final SemanticFieldResolver semanticFieldResolver;
+    private final DerivedFieldService derivedFieldService;
 
     public ExcelImportService(DatasourceMapper datasourceMapper, DatasetMapper datasetMapper,
                               DatasetVersionMapper datasetVersionMapper,
                               FieldMappingMapper fieldMappingMapper,
-                              DatasetRowMapper datasetRowMapper, ObjectMapper objectMapper) {
+                              DatasetRowMapper datasetRowMapper, ObjectMapper objectMapper,
+                              SemanticFieldResolver semanticFieldResolver,
+                              DerivedFieldService derivedFieldService) {
         this.datasourceMapper = datasourceMapper;
         this.datasetMapper = datasetMapper;
         this.datasetVersionMapper = datasetVersionMapper;
         this.fieldMappingMapper = fieldMappingMapper;
         this.datasetRowMapper = datasetRowMapper;
         this.objectMapper = objectMapper;
+        this.semanticFieldResolver = semanticFieldResolver;
+        this.derivedFieldService = derivedFieldService;
     }
 
     @Transactional
     public ImportResultVO importWorkbook(MultipartFile file, String datasetName, String sheetName,
                                          String period, Long tenantId, Long userId, String username) {
+        return importWorkbook(file, datasetName, sheetName, period, tenantId, userId,
+                username, null);
+    }
+
+    @Transactional
+    public ImportResultVO importWorkbook(MultipartFile file, String datasetName, String sheetName,
+                                         String period, Long tenantId, Long userId,
+                                         String username, String packCode) {
         validate(file, tenantId);
         try {
-            return importWorkbook(file.getBytes(), file.getOriginalFilename(), datasetName, sheetName,
-                    period, tenantId, userId, username);
+            return importWorkbook(file.getBytes(), file.getOriginalFilename(), datasetName,
+                    sheetName, period, tenantId, userId, username, packCode);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
@@ -97,6 +111,14 @@ public class ExcelImportService {
     public ImportResultVO importWorkbook(byte[] content, String fileName, String datasetName,
                                          String sheetName, String period, Long tenantId,
                                          Long userId, String username) {
+        return importWorkbook(content, fileName, datasetName, sheetName, period,
+                tenantId, userId, username, null);
+    }
+
+    @Transactional
+    public ImportResultVO importWorkbook(byte[] content, String fileName, String datasetName,
+                                         String sheetName, String period, Long tenantId,
+                                         Long userId, String username, String packCode) {
         validateContent(content, fileName, tenantId);
         String name = StringUtils.hasText(datasetName)
                 ? datasetName.trim() : stripExtension(fileName);
@@ -145,8 +167,8 @@ public class ExcelImportService {
         datasetVersion.setCreatedByName(username);
         datasetVersionMapper.insert(datasetVersion);
 
-        insertFieldMappings(tenantId, datasetVersion.getId(), parsed);
-        insertRows(tenantId, datasetVersion.getId(), parsed);
+        insertFieldMappings(tenantId, datasetVersion.getId(), parsed, packCode);
+        insertRows(tenantId, datasetVersion.getId(), parsed, packCode);
 
         return new ImportResultVO(dataset.getId(), datasetVersion.getId(), version,
                 parsed.rows().size(), parsed.columns());
@@ -283,7 +305,7 @@ public class ExcelImportService {
                     rows.add(values);
                 }
             }
-            return new ParsedSheet(columns, headers, rows);
+            return new ParsedSheet(sheet.getSheetName(), columns, headers, rows);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
@@ -319,7 +341,8 @@ public class ExcelImportService {
         return 0;
     }
 
-    private void insertFieldMappings(Long tenantId, Long versionId, ParsedSheet parsed) {
+    private void insertFieldMappings(Long tenantId, Long versionId, ParsedSheet parsed,
+                                     String packCode) {
         List<FieldMapping> batch = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int index = 0; index < parsed.columns().size(); index++) {
@@ -327,7 +350,8 @@ public class ExcelImportService {
             String header = parsed.headers().get(index);
             String label = SemanticFields.label(
                     StringUtils.hasText(header) ? header : physical);
-            String semantic = SemanticFields.resolve(label);
+            String semantic = semanticFieldResolver.resolve(
+                    packCode, parsed.sheetName(), label);
             if (semantic == null || !seen.add(semantic)) {
                 semantic = SemanticFields.unmapped(index + 1, seen);
             }
@@ -341,16 +365,32 @@ public class ExcelImportService {
             mapping.setDataType(DATA_TYPE_TEXT);
             batch.add(mapping);
         }
+        for (String code : derivedFieldService.codes(packCode, parsed.sheetName())) {
+            if (!seen.add(code)) {
+                continue;
+            }
+            FieldMapping mapping = new FieldMapping();
+            mapping.setTenantId(tenantId);
+            mapping.setDatasetVersionId(versionId);
+            mapping.setEntity(ENTITY_UPLOAD);
+            mapping.setSemanticField(code);
+            mapping.setPhysicalColumn(code);
+            mapping.setLabel(code);
+            mapping.setDataType(DATA_TYPE_TEXT);
+            batch.add(mapping);
+        }
         if (!batch.isEmpty()) {
             fieldMappingMapper.insertBatch(batch);
         }
     }
 
-    private void insertRows(Long tenantId, Long versionId, ParsedSheet parsed) {
+    private void insertRows(Long tenantId, Long versionId, ParsedSheet parsed,
+                            String packCode) {
         List<DatasetRow> batch = new ArrayList<>();
         int rowNo = 1;
         for (Map<String, String> row : parsed.rows()) {
             try {
+                derivedFieldService.enrich(packCode, parsed.sheetName(), row);
                 DatasetRow entity = new DatasetRow();
                 entity.setTenantId(tenantId);
                 entity.setDatasetVersionId(versionId);
@@ -399,7 +439,7 @@ public class ExcelImportService {
         return value == null ? "" : value.trim();
     }
 
-    private record ParsedSheet(List<String> columns, List<String> headers,
+    private record ParsedSheet(String sheetName, List<String> columns, List<String> headers,
                                List<Map<String, String>> rows) {
     }
 }

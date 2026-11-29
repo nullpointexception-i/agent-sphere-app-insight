@@ -8,5 +8,7 @@ public record AnalysisCreateDTO(
         String answer,
         Long sessionId,
         Long runId,
-        Long datasetVersionId) {
+        Long datasetVersionId,
+        String toolCalls,
+        String citations) {
 }

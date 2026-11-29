@@ -80,6 +80,28 @@ public interface DatasetRowMapper extends BaseMapper<DatasetRow> {
                                                   @Param("versionId") Long versionId,
                                                   @Param("limit") int limit);
 
+    /** Selects rows with a positive amount and a text flag matching a LIKE pattern. */
+    @Select("""
+            SELECT row_no AS rowNo,
+                   CASE WHEN #{orderField,jdbcType=VARCHAR} IS NULL THEN NULL
+                        ELSE jsonb_extract_path_text(data, #{orderField,jdbcType=VARCHAR})
+                   END AS objectKey,
+                   CAST(jsonb_extract_path_text(data, #{amountField,jdbcType=VARCHAR}) AS numeric) AS amount
+            FROM insight_dataset_row
+            WHERE dataset_version_id = #{versionId} AND delete_flag = FALSE
+              AND CAST(jsonb_extract_path_text(data, #{amountField,jdbcType=VARCHAR}) AS numeric) > 0
+              AND jsonb_extract_path_text(data, #{flagField,jdbcType=VARCHAR}) LIKE #{flagPattern}
+            ORDER BY row_no
+            LIMIT #{limit}
+            """)
+    List<FindingCandidate> selectPositiveWithTextFlagLike(
+            @Param("amountField") String amountField,
+            @Param("flagField") String flagField,
+            @Param("flagPattern") String flagPattern,
+            @Param("orderField") String orderField,
+            @Param("versionId") Long versionId,
+            @Param("limit") int limit);
+
     /** Sums one JSONB numeric field grouped by another field. */
     @Select("""
             SELECT COALESCE(NULLIF(jsonb_extract_path_text(data, #{groupField}), ''), 'unknown') AS objectKey,
@@ -112,6 +134,18 @@ public interface DatasetRowMapper extends BaseMapper<DatasetRow> {
                                              @Param("groupField") String groupField,
                                              @Param("versionId") Long versionId,
                                              @Param("limit") int limit);
+
+    /** Sums one JSONB numeric field where another numeric field is greater than a threshold. */
+    @Select("""
+            SELECT COALESCE(SUM(CAST(NULLIF(jsonb_extract_path_text(data, #{field}), '') AS numeric)), 0)
+            FROM insight_dataset_row
+            WHERE dataset_version_id = #{versionId} AND delete_flag = FALSE
+              AND CAST(NULLIF(jsonb_extract_path_text(data, #{flagField}), '') AS numeric) > #{threshold}
+            """)
+    BigDecimal sumWherePositive(@Param("field") String field,
+                                @Param("flagField") String flagField,
+                                @Param("threshold") BigDecimal threshold,
+                                @Param("versionId") Long versionId);
 
     /** Total rows in one dataset version. */
     @Select("""

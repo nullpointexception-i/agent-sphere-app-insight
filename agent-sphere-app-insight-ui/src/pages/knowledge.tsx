@@ -1,16 +1,6 @@
 import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
-import {
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Input,
-  Modal,
-  Space,
-  Table,
-  Tag,
-} from 'antd';
+import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {

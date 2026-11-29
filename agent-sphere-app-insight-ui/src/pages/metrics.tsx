@@ -17,14 +17,18 @@ import { useEffect, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
 import { PageShell } from '@/components/PageShell';
 import {
+  executePackMetricAuto,
   getMetricBreakdown,
   getMetricDefinitions,
   getMetricSeries,
   getOverview,
+  getPackMetricDefinitions,
   type MetricBreakdown,
   type MetricDefinition,
   type MetricSeries,
   type OverviewVO,
+  type PackMetricDefinition,
+  type PackMetricResult,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -63,6 +67,13 @@ export default function MetricsPage() {
   const [series, setSeries] = useState<MetricSeries | null>(null);
   const [breakdown, setBreakdown] = useState<MetricBreakdown | null>(null);
   const [detail, setDetail] = useState<MetricDefinition | null>(null);
+  const [packDefinitions, setPackDefinitions] = useState<
+    PackMetricDefinition[]
+  >([]);
+  const [packResult, setPackResult] = useState<PackMetricResult | null>(null);
+  const [packBusy, setPackBusy] = useState<string | null>(null);
+  const [packFailed, setPackFailed] = useState(false);
+  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
   const rawVersion = localStorage.getItem('insight.datasetVersionId');
   const datasetVersionId = rawVersion ? Number(rawVersion) : 0;
@@ -98,6 +109,21 @@ export default function MetricsPage() {
   }, [token]);
 
   useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getPackMetricDefinitions(token, packCode)
+      .then((data) => {
+        if (active) setPackDefinitions(data);
+      })
+      .catch(() => {
+        if (active) setPackDefinitions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, packCode]);
+
+  useEffect(() => {
     if (!token || !datasetVersionId) return;
     let active = true;
     getMetricSeries(token, seriesCode, datasetVersionId)
@@ -121,6 +147,19 @@ export default function MetricsPage() {
 
   const metricValue = (code: string) =>
     overview?.metrics?.find((item) => item.code === code)?.value ?? null;
+
+  const runPackMetric = async (code: string) => {
+    if (!token) return;
+    setPackBusy(code);
+    try {
+      setPackResult(await executePackMetricAuto(token, code, packCode));
+      setPackFailed(false);
+    } catch {
+      setPackFailed(true);
+    } finally {
+      setPackBusy(null);
+    }
+  };
 
   const rows: MetricRow[] = Object.keys(METRIC_NAMES).map((code) => ({
     key: code,
@@ -290,6 +329,64 @@ export default function MetricsPage() {
             },
           ]}
         />
+      </Card>
+
+      <Card
+        size="small"
+        style={{ marginTop: 16 }}
+        title={t('pages.metrics.packTitle')}
+      >
+        {packFailed ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title={t('pages.metrics.packFailed')}
+          />
+        ) : null}
+        <Table<PackMetricDefinition>
+          size="small"
+          rowKey="code"
+          pagination={false}
+          dataSource={packDefinitions}
+          locale={{ emptyText: t('pages.metrics.packEmpty') }}
+          columns={[
+            { title: t('pages.metrics.code'), dataIndex: 'code', width: 100 },
+            { title: t('pages.metrics.name'), dataIndex: 'name' },
+            { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
+            {
+              title: t('pages.metrics.packFormula'),
+              dataIndex: 'formula',
+              ellipsis: true,
+            },
+            {
+              title: '',
+              width: 100,
+              render: (_, record) => (
+                <Button
+                  size="small"
+                  loading={packBusy === record.code}
+                  onClick={() => void runPackMetric(record.code)}
+                >
+                  {t('pages.metrics.packExecute')}
+                </Button>
+              ),
+            },
+          ]}
+        />
+        {packResult ? (
+          <Alert
+            type="success"
+            showIcon
+            style={{ marginTop: 12 }}
+            title={`${packResult.metricCode}: ${packResult.value ?? '-'} ${
+              packResult.unit ?? ''
+            }`}
+            description={`${t('pages.metrics.packResult')} · dataset ${
+              packResult.datasetVersionId
+            }`}
+          />
+        ) : null}
       </Card>
 
       <Drawer

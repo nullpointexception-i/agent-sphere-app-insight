@@ -2,6 +2,7 @@ package com.buukle.agent.insight.module.action.controller;
 
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.action.dto.ActionCreateDTO;
+import com.buukle.agent.insight.module.action.dto.ActionLifecycleDTO;
 import com.buukle.agent.insight.module.action.dto.ActionStatusDTO;
 import com.buukle.agent.insight.module.action.dto.ActionVO;
 import com.buukle.agent.insight.module.action.service.ActionService;
@@ -60,6 +61,20 @@ public class ActionController {
         try {
             return ResponseEntity.ok(ApiResponse.ok(
                     actionService.list(claims.tenantId(), status)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @PatchMapping("/{id}/lifecycle")
+    public ResponseEntity<ApiResponse<ActionVO>> updateLifecycle(
+            @PathVariable Long id,
+            @RequestBody ActionLifecycleDTO request,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(actionService.updateLifecycle(
+                    id, request, claims.tenantId())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

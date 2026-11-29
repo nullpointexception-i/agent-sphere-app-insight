@@ -25,6 +25,12 @@ public class Evidence {
 
     private String sourceObject;
     private String queryRef;
+    private String objectType;
+    private String objectKey;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String recalculation;
+
     private Boolean deleteFlag;
     private LocalDateTime createdAt;
 }

@@ -62,6 +62,22 @@ export default function AnalysisDetailPage() {
                 <Typography.Text type="secondary">-</Typography.Text>
               )}
             </div>
+            {item.toolCalls ? (
+              <div style={{ marginTop: 16 }}>
+                <Typography.Title level={5}>
+                  {t('pages.analysis.toolCalls')}
+                </Typography.Title>
+                <pre style={{ whiteSpace: 'pre-wrap' }}>{item.toolCalls}</pre>
+              </div>
+            ) : null}
+            {item.citations ? (
+              <div style={{ marginTop: 16 }}>
+                <Typography.Title level={5}>
+                  {t('pages.analysis.citations')}
+                </Typography.Title>
+                <pre style={{ whiteSpace: 'pre-wrap' }}>{item.citations}</pre>
+              </div>
+            ) : null}
           </Card>
         ) : null}
       </Spin>

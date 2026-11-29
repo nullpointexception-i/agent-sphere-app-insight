@@ -14,6 +14,9 @@ import com.buukle.agent.insight.module.job.entity.Job;
 import com.buukle.agent.insight.module.job.service.JobHandler;
 import com.buukle.agent.insight.module.job.service.JobService;
 import com.buukle.agent.insight.module.job.service.JobTypes;
+import com.buukle.agent.insight.pack.PackDatasetBindingService;
+import com.buukle.agent.insight.pack.PackManifest;
+import com.buukle.agent.insight.pack.PackRegistry;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -34,16 +37,21 @@ public class ExcelImportJobHandler implements JobHandler {
     private final ExcelImportService excelImportService;
     private final BatchImportService batchImportService;
     private final JobService jobService;
+    private final PackRegistry packRegistry;
+    private final PackDatasetBindingService datasetBindingService;
 
     public ExcelImportJobHandler(ImportFileMapper fileMapper, ImportResultMapper resultMapper,
                                  ExcelImportService excelImportService,
                                  BatchImportService batchImportService,
-                                 JobService jobService) {
+                                 JobService jobService, PackRegistry packRegistry,
+                                 PackDatasetBindingService datasetBindingService) {
         this.fileMapper = fileMapper;
         this.resultMapper = resultMapper;
         this.excelImportService = excelImportService;
         this.batchImportService = batchImportService;
         this.jobService = jobService;
+        this.packRegistry = packRegistry;
+        this.datasetBindingService = datasetBindingService;
     }
 
     @Override
@@ -74,6 +82,13 @@ public class ExcelImportJobHandler implements JobHandler {
             return;
         }
         boolean importAllSheets = Boolean.TRUE.equals(payload.importAllSheets());
+        PackManifest packManifest;
+        try {
+            packManifest = resolvePack(payload);
+        } catch (RuntimeException e) {
+            failFile(file, e.getMessage());
+            return;
+        }
         List<String> sheets;
         try {
             sheets = excelImportService.listDataSheets(content, importAllSheets);
@@ -101,7 +116,9 @@ public class ExcelImportJobHandler implements JobHandler {
             try {
                 ImportResultVO imported = excelImportService.importWorkbook(
                         content, file.getFileName(), datasetName, sheet, payload.period(),
-                        file.getTenantId(), file.getCreatedBy(), file.getCreatedByName());
+                        file.getTenantId(), file.getCreatedBy(), file.getCreatedByName(),
+                        payload.packCode());
+                bindPackSheet(file, payload.packCode(), packManifest, sheet, imported);
                 recordResult(file, sheet, ImportResultStatus.SUCCEEDED, imported, null);
                 succeeded++;
             } catch (Exception e) {
@@ -132,6 +149,28 @@ public class ExcelImportJobHandler implements JobHandler {
         file.setUpdatedAt(LocalDateTime.now());
         fileMapper.updateById(file);
         batchImportService.refresh(file.getBatchId());
+    }
+
+    private PackManifest resolvePack(JobPayload payload) {
+        if (!Boolean.TRUE.equals(payload.autoBindPack())
+                || !StringUtils.hasText(payload.packCode())) {
+            return null;
+        }
+        return packRegistry.require(payload.packCode());
+    }
+
+    private void bindPackSheet(ImportFile file, String packCode, PackManifest manifest,
+                               String sheet, ImportResultVO imported) {
+        if (manifest == null || !StringUtils.hasText(packCode) || imported == null) {
+            return;
+        }
+        manifest.datasets().stream()
+                .filter(binding -> binding.sheetName().equals(sheet))
+                .findFirst()
+                .ifPresent(binding -> datasetBindingService.bind(file.getTenantId(), packCode,
+                        binding.objectType(), imported.datasetId(),
+                        imported.datasetVersionId(), sheet, binding.grain(),
+                        binding.periodField()));
     }
 
     private void recordResult(ImportFile file, String sheet, ImportResultStatus status,

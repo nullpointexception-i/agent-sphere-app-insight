@@ -25,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -59,6 +60,14 @@ public class BatchImportService {
 
     @Transactional
     public ImportBatchVO create(MultipartFile[] files, String period, boolean importAllSheets,
+                                Long tenantId, Long userId, String username) {
+        return create(files, period, importAllSheets, null, Boolean.FALSE,
+                tenantId, userId, username);
+    }
+
+    @Transactional
+    public ImportBatchVO create(MultipartFile[] files, String period, boolean importAllSheets,
+                                String packCode, Boolean autoBindPack,
                                 Long tenantId, Long userId, String username) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
@@ -96,14 +105,16 @@ public class BatchImportService {
         batchMapper.insert(batch);
 
         for (MultipartFile file : files) {
-            createFile(batch, file, effectivePeriod, importAllSheets, userId, username);
+            createFile(batch, file, effectivePeriod, importAllSheets, packCode,
+                    autoBindPack, userId, username);
         }
         refresh(batch.getId());
         return get(batch.getId(), tenantId);
     }
 
     private void createFile(ImportBatch batch, MultipartFile source, String period,
-                            boolean importAllSheets, Long userId, String username) {
+                            boolean importAllSheets, String packCode, Boolean autoBindPack,
+                            Long userId, String username) {
         String fileName = source.getOriginalFilename() == null
                 ? "workbook.xlsx" : source.getOriginalFilename();
         ImportFile file = new ImportFile();
@@ -126,7 +137,8 @@ public class BatchImportService {
             fileMapper.insert(file);
             JobVO job = jobService.create(new JobCreateDTO(
                             JobTypes.EXCEL_IMPORT, null, period, null, null, null,
-                            batch.getId(), file.getId(), importAllSheets),
+                            batch.getId(), file.getId(), importAllSheets, packCode,
+                            autoBindPack),
                     batch.getTenantId(), userId, username);
             file.setJobId(job.id());
             file.setUpdatedAt(LocalDateTime.now());
@@ -174,7 +186,7 @@ public class BatchImportService {
                 .last("LIMIT " + size));
         List<ImportBatchVO> out = new ArrayList<>();
         for (ImportBatch batch : batches) {
-            out.add(toVO(batch, files(batch.getId()), Map.of()));
+            out.add(toVO(batch, files(batch.getId()), Collections.emptyMap()));
         }
         return out;
     }

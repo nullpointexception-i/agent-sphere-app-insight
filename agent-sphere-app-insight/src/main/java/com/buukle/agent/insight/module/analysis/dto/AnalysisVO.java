@@ -11,5 +11,7 @@ public record AnalysisVO(
         Long runId,
         Long datasetVersionId,
         String status,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        String toolCalls,
+        String citations) {
 }

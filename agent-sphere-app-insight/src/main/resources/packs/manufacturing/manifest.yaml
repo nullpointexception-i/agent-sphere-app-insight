@@ -1,0 +1,692 @@
+code: manufacturing
+name: 制造业经营分析
+version: 1.0.0
+compatibleCore: ">=1.0 <2.0"
+status: ACTIVE
+
+objectTypes:
+  - code: department
+    name: 部门
+    grain: department_version
+    keyFields: [department_code, effective_from]
+    temporalRule: effective_range
+  - code: product
+    name: 产品
+    grain: product
+    keyFields: [product_code]
+    temporalRule: current_master
+  - code: customer
+    name: 客户
+    grain: customer
+    keyFields: [customer_code]
+    temporalRule: current_master
+  - code: supplier
+    name: 供应商
+    grain: supplier
+    keyFields: [supplier_code]
+    temporalRule: current_master
+  - code: material
+    name: 物料
+    grain: material
+    keyFields: [material_code]
+    temporalRule: current_master
+  - code: production_line
+    name: 产线
+    grain: production_line
+    keyFields: [line_code]
+    temporalRule: current_master
+  - code: order_line
+    name: 销售订单行
+    grain: order_line
+    keyFields: [order_line_id]
+    temporalRule: signed_month
+  - code: bom
+    name: BOM 版本
+    grain: product_bom_version
+    keyFields: [bom_line_id]
+    temporalRule: effective_range
+  - code: work_order
+    name: 生产工单
+    grain: work_order
+    keyFields: [work_order_id]
+    temporalRule: production_month
+  - code: purchase_order_line
+    name: 采购订单行
+    grain: purchase_order_line
+    keyFields: [purchase_order_line_id]
+    temporalRule: receipt_month
+  - code: receivable
+    name: 应收记录
+    grain: receivable
+    keyFields: [receivable_id]
+    temporalRule: snapshot_period
+  - code: payable
+    name: 应付记录
+    grain: payable
+    keyFields: [payable_id]
+    temporalRule: snapshot_period
+  - code: inventory_lot
+    name: 库存批次
+    grain: inventory_lot
+    keyFields: [lot_id]
+    temporalRule: snapshot_period
+  - code: employee
+    name: 人员
+    grain: employee
+    keyFields: [employee_code]
+    temporalRule: effective_range
+
+relations:
+  - code: order_line_product
+    from: order_line
+    to: product
+    fromKey: product_code
+    toKey: product_code
+    cardinality: N:1
+  - code: order_line_customer
+    from: order_line
+    to: customer
+    fromKey: customer_code
+    toKey: customer_code
+    cardinality: N:1
+  - code: work_order_order_line
+    from: work_order
+    to: order_line
+    fromKey: order_line_id
+    toKey: order_line_id
+    cardinality: N:1
+  - code: work_order_product
+    from: work_order
+    to: product
+    fromKey: product_code
+    toKey: product_code
+    cardinality: N:1
+  - code: work_order_line
+    from: work_order
+    to: production_line
+    fromKey: line_code
+    toKey: line_code
+    cardinality: N:1
+  - code: purchase_line_supplier
+    from: purchase_order_line
+    to: supplier
+    fromKey: supplier_code
+    toKey: supplier_code
+    cardinality: N:1
+  - code: purchase_line_material
+    from: purchase_order_line
+    to: material
+    fromKey: material_code
+    toKey: material_code
+    cardinality: N:1
+  - code: receivable_customer
+    from: receivable
+    to: customer
+    fromKey: customer_code
+    toKey: customer_code
+    cardinality: N:1
+  - code: payable_supplier
+    from: payable
+    to: supplier
+    fromKey: supplier_code
+    toKey: supplier_code
+    cardinality: N:1
+  - code: inventory_lot_material
+    from: inventory_lot
+    to: material
+    fromKey: material_code
+    toKey: material_code
+    cardinality: N:1
+  - code: employee_department
+    from: employee
+    to: department
+    fromKey: department_code
+    toKey: department_code
+    cardinality: N:1
+
+metrics:
+  - code: REV
+    name: 净收入
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(net_revenue)"
+    grain: order_line
+    timeBasis: signed_month
+    kind: REGISTERED
+  - code: GM
+    name: 毛利
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(gross_profit)"
+    grain: order_line
+    timeBasis: signed_month
+    kind: REGISTERED
+  - code: GMR
+    name: 毛利率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(metric(REV) - sum(cost_of_sales), metric(REV))"
+    grain: summary
+    timeBasis: signed_month
+    kind: REGISTERED
+  - code: CONTRIB
+    name: 订单贡献
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(contribution)"
+    grain: order_line
+    timeBasis: signed_month
+    kind: REGISTERED
+  - code: OP
+    name: 经营利润
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(operating_profit)"
+    grain: enterprise_month
+    timeBasis: period
+    kind: REGISTERED
+  - code: OTD
+    name: 按时签收率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(sum(on_time), sum(delivered))"
+    grain: delivery
+    timeBasis: signed_month
+    kind: REGISTERED
+  - code: FPY
+    name: 首次合格率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(sum(first_pass_qty), sum(inspected_qty))"
+    grain: production_batch
+    timeBasis: inspection_month
+    kind: REGISTERED
+  - code: AR
+    name: 期末应收
+    unit: CNY
+    aggregation: BALANCE
+    formula: "sum(receivable_balance)"
+    grain: receivable_snapshot
+    timeBasis: snapshot_period
+    kind: REGISTERED
+  - code: AR_OVER
+    name: 逾期应收
+    unit: CNY
+    aggregation: BALANCE
+    formula: "sumWhere(receivable_balance, overdue_days, 0)"
+    grain: receivable_snapshot
+    timeBasis: snapshot_period
+    kind: REGISTERED
+  - code: AP
+    name: 期末应付
+    unit: CNY
+    aggregation: BALANCE
+    formula: "sum(payable_balance)"
+    grain: payable_snapshot
+    timeBasis: snapshot_period
+    kind: REGISTERED
+  - code: INV
+    name: 期末库存
+    unit: CNY
+    aggregation: BALANCE
+    formula: "sum(inventory_balance)"
+    grain: inventory_snapshot
+    timeBasis: snapshot_period
+    kind: REGISTERED
+  - code: CASH
+    name: 期末现金
+    unit: CNY
+    aggregation: BALANCE
+    formula: "sum(cash_balance)"
+    grain: enterprise_month
+    timeBasis: snapshot_period
+    kind: REGISTERED
+  - code: PAYROLL
+    name: 部门薪酬
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(payroll)"
+    grain: employee_month
+    timeBasis: period
+    kind: REGISTERED
+  - code: FERR
+    name: 预测偏差
+    unit: QTY
+    aggregation: DIFF
+    formula: "sum(forecast_qty) - sum(actual_qty)"
+    grain: customer_product_month
+    timeBasis: target_period
+    kind: REGISTERED
+  - code: REWORK
+    name: 返工成本项
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(rework_labor)"
+    grain: work_order
+    timeBasis: occurrence_month
+    kind: REGISTERED
+  - code: COGS
+    name: 销售成本
+    unit: CNY
+    aggregation: SUM
+    formula: "sum(cost_of_sales)"
+    grain: order_line
+    timeBasis: signed_month
+    kind: DERIVED
+  - code: CONTRIB_RATE
+    name: 订单贡献率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(metric(CONTRIB), metric(REV))"
+    grain: summary
+    timeBasis: signed_month
+    kind: DERIVED
+  - code: OP_RATE
+    name: 经营利润率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(metric(OP), metric(REV))"
+    grain: enterprise_month
+    timeBasis: period
+    kind: DERIVED
+  - code: DUE_LINE_OTIF
+    name: 到期行按时足量率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(sum(on_time_full_qty), sum(due_qty))"
+    grain: delivery_line
+    timeBasis: signed_month
+    kind: DERIVED
+  - code: DUE_ORDER_OTIF
+    name: 到期整单按时足量率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(sum(on_time_full_orders), sum(due_orders))"
+    grain: order
+    timeBasis: signed_month
+    kind: DERIVED
+
+rules:
+  - code: D01
+    name: 负贡献订单
+    grain: order_line
+    formula: "contribution < 0"
+    ownerDepartment: D01
+    overlapGroup: ORDER_COST
+  - code: D02
+    name: 延期且伴随缺料记录
+    grain: order_line
+    formula: "late_days > 0 and shortage_rows > 0"
+    ownerDepartment: D05
+    overlapGroup: DELIVERY
+  - code: D03
+    name: 首次合格率低于阈值
+    grain: production_batch
+    formula: "first_pass_yield < 0.95"
+    ownerDepartment: D07
+    overlapGroup: QUALITY
+  - code: D04
+    name: 材料成本超标准
+    grain: work_order
+    formula: "material_delta_ratio > 0.05"
+    ownerDepartment: D04
+    overlapGroup: ORDER_COST
+  - code: D05
+    name: 旧版物料待处置
+    grain: inventory_lot
+    formula: "remaining_qty > 0 and demand_status == 'OBSOLETE'"
+    ownerDepartment: D09
+    overlapGroup: INVENTORY
+  - code: D06
+    name: 客户逾期应收
+    grain: receivable
+    formula: "overdue_balance > 0"
+    ownerDepartment: D10
+    overlapGroup: WORKING_CAPITAL
+  - code: D07
+    name: 单位标准工时能耗上升
+    grain: production_line
+    formula: "energy_per_unit_increase > 0.20"
+    ownerDepartment: D08
+    overlapGroup: ENERGY
+  - code: D08
+    name: 已完成订单延期（不限缺料）
+    grain: order_line
+    formula: "late_days > 0"
+    ownerDepartment: D05
+    overlapGroup: DELIVERY
+  - code: D09
+    name: 到期未足量签收（含部分交付）
+    grain: order_line
+    formula: "due_qty > signed_qty"
+    ownerDepartment: D05
+    overlapGroup: DELIVERY
+
+scenarios:
+  - code: S01_PRICE
+    name: 调价
+    inputs: [order_line, price_change_pct]
+  - code: S02_MATERIAL
+    name: 料价变化
+    inputs: [material, material_price_change_pct]
+  - code: S03_DISPOSAL
+    name: 旧料处置
+    inputs: [inventory_lot, recovery_pct, disposal_fee]
+  - code: S04_CAPACITY
+    name: 产能约束
+    inputs: [production_line, demand_qty, available_hours]
+
+reportTemplates:
+  - code: monthly_department
+    name: 部门经营月报
+    scope: DEPARTMENT
+    sections: [SUMMARY, METRICS, FINDINGS, ACTIONS, IMPROVEMENTS, PLAN]
+  - code: monthly_business
+    name: 业务板块经营月报
+    scope: BUSINESS
+    sections: [SUMMARY, METRICS, FINDINGS, ACTIONS]
+
+derivedFields:
+  - code: on_time
+    sheetName: 发货签收与物流费
+    expression: dateLte(实际签收日期, 承诺签收日期)
+  - code: delivered
+    sheetName: 发货签收与物流费
+    expression: constant(1)
+
+semanticFields:
+  - code: order_line
+    label: 订单行
+    unit: ""
+    dataType: TEXT
+    aliases: [订单行编码, 订单行, order_line, order_line_id]
+  - code: net_revenue
+    label: 净收入
+    unit: CNY
+    dataType: NUMBER
+    aliases: [净收入_元, 已确认净收入_元, net_revenue]
+  - code: gross_profit
+    label: 毛利
+    unit: CNY
+    dataType: NUMBER
+    aliases: [毛利_元, gross_profit]
+  - code: cost_of_sales
+    label: 销售成本
+    unit: CNY
+    dataType: NUMBER
+    aliases: [销售成本_元, cost_of_sales]
+  - code: contribution
+    label: 订单贡献
+    unit: CNY
+    dataType: NUMBER
+    aliases: [订单贡献_元, contribution]
+  - code: operating_profit
+    label: 经营利润
+    unit: CNY
+    dataType: NUMBER
+    aliases: [经营利润_元, operating_profit]
+  - code: on_time
+    label: 按时签收
+    unit: BOOLEAN
+    dataType: NUMBER
+    aliases: [是否按时签收, 按时签收, on_time]
+  - code: delivered
+    label: 交付
+    unit: BOOLEAN
+    dataType: NUMBER
+    aliases: [是否交付, 交付, delivered]
+  - code: first_pass_qty
+    label: 首次合格数量
+    unit: QTY
+    dataType: NUMBER
+    aliases: [首次合格数量_台, 首次合格数量]
+  - code: inspected_qty
+    label: 投检数量
+    unit: QTY
+    dataType: NUMBER
+    aliases: [投检数量_台, 投检数量]
+  - code: receivable_balance
+    objectType: receivable
+    label: 应收期末余额
+    unit: CNY
+    dataType: NUMBER
+    aliases: [期末余额_元, 应收余额_元]
+  - code: receivable_original
+    objectType: receivable
+    label: 应收原额
+    unit: CNY
+    dataType: NUMBER
+    aliases: [应收原额_元]
+  - code: overdue_days
+    objectType: receivable
+    label: 逾期天数
+    unit: DAY
+    dataType: NUMBER
+    aliases: [逾期天数]
+  - code: payable_balance
+    objectType: payable
+    label: 应付期末余额
+    unit: CNY
+    dataType: NUMBER
+    aliases: [期末余额_元]
+  - code: payable_original
+    objectType: payable
+    label: 应付原额
+    unit: CNY
+    dataType: NUMBER
+    aliases: [应付原额_元]
+  - code: inventory_balance
+    label: 期末库存金额
+    unit: CNY
+    dataType: NUMBER
+    aliases: [结存金额_元, 结存金额]
+  - code: cash_balance
+    label: 期末现金
+    unit: CNY
+    dataType: NUMBER
+    aliases: [期末现金_元, 期末现金]
+  - code: payroll
+    label: 实付工资
+    unit: CNY
+    dataType: NUMBER
+    aliases: [实付工资_元, 工资_元]
+  - code: forecast_qty
+    label: 预测数量
+    unit: QTY
+    dataType: NUMBER
+    aliases: [预测数量_台, 预测数量]
+  - code: actual_qty
+    label: 实际数量
+    unit: QTY
+    dataType: NUMBER
+    aliases: [实际数量_台, 实际数量]
+  - code: rework_labor
+    label: 返工人工
+    unit: CNY
+    dataType: NUMBER
+    aliases: [返工人工_元]
+  - code: rework_material
+    label: 返工材料
+    unit: CNY
+    dataType: NUMBER
+    aliases: [返工材料_元]
+  - code: material_cost
+    label: 材料成本
+    unit: CNY
+    dataType: NUMBER
+    aliases: [材料成本_元]
+  - code: standard_material_cost
+    label: 标准材料成本
+    unit: CNY
+    dataType: NUMBER
+    aliases: [标准材料总额_元]
+  - code: remaining_qty
+    label: 剩余数量
+    unit: QTY
+    dataType: NUMBER
+    aliases: [剩余数量_件]
+  - code: demand_status
+    label: 需求状态
+    unit: ""
+    dataType: TEXT
+    aliases: [需求状态]
+  - code: production_batch
+    label: 生产批次
+    unit: ""
+    dataType: TEXT
+    aliases: [生产批次编码]
+
+datasets:
+  - objectType: department
+    sheetName: 组织架构
+    grain: department_version
+    periodField: 生效日期
+  - objectType: product
+    sheetName: 产品档案
+    grain: product
+    periodField: ""
+  - objectType: customer
+    sheetName: 客户档案
+    grain: customer
+    periodField: ""
+  - objectType: supplier
+    sheetName: 供应商档案
+    grain: supplier
+    periodField: ""
+  - objectType: material
+    sheetName: 物料档案
+    grain: material
+    periodField: ""
+  - objectType: production_line
+    sheetName: 工厂产线与仓库
+    grain: production_line
+    periodField: ""
+  - objectType: order_line
+    sheetName: 销售订单明细
+    grain: order_line
+    periodField: 期间
+  - objectType: order_line
+    sheetName: 订单贡献核算
+    grain: order_line
+    periodField: 期间
+  - objectType: bom
+    sheetName: BOM版本明细
+    grain: product_bom_version
+    periodField: 生效日期
+  - objectType: work_order
+    sheetName: 生产工单与成本
+    grain: work_order
+    periodField: 期间
+  - objectType: purchase_order_line
+    sheetName: 采购订单明细
+    grain: purchase_order_line
+    periodField: 下单日期
+  - objectType: receivable
+    sheetName: 月末应收账龄
+    grain: receivable
+    periodField: 期间
+  - objectType: payable
+    sheetName: 月末应付余额
+    grain: payable
+    periodField: 期间
+  - objectType: inventory_lot
+    sheetName: 月末库存快照
+    grain: inventory_lot
+    periodField: 期间
+  - objectType: employee
+    sheetName: 人员岗位与技能
+    grain: employee
+    periodField: 入职日期
+
+pages:
+  - key: home
+    group: main
+    requires: [dataset_version, metric_definitions]
+  - key: profit
+    group: main
+    requires: [dataset_version, metric_definitions, evidence]
+  - key: ask
+    group: main
+    requires: [dataset_version]
+  - key: trusted
+    group: more
+    requires: [metric_definitions]
+  - key: reports
+    group: main
+    requires: [dataset_version, report_templates]
+  - key: worklist
+    group: more
+    requires: [findings, actions]
+  - key: metrics
+    group: main
+    requires: [metric_definitions, dataset_version]
+  - key: findings
+    group: more
+    requires: [rule_definitions, dataset_version]
+  - key: scenarios
+    group: more
+    requires: [scenario_templates, dataset_version]
+  - key: skills
+    group: more
+    requires: [methods]
+  - key: readiness
+    group: more
+    requires: [dataset_version]
+  - key: datasources
+    group: more
+    requires: []
+  - key: model
+    group: more
+    requires: [dataset_version]
+  - key: knowledge
+    group: main
+    requires: []
+  - key: opportunities
+    group: more
+    requires: [findings]
+  - key: proposals
+    group: more
+    requires: [scenarios]
+  - key: plans
+    group: more
+    requires: [actions]
+  - key: reviews
+    group: more
+    requires: [actions]
+  - key: actions
+    group: top
+    requires: [actions]
+  - key: trace
+    group: hidden
+    requires: [object_types]
+  - key: deliveries
+    group: hidden
+    requires: [dataset_version]
+  - key: budgets
+    group: hidden
+    requires: [dataset_version]
+  - key: cashflow
+    group: hidden
+    requires: [dataset_version]
+  - key: strategy
+    group: hidden
+    requires: [findings]
+  - key: department
+    group: hidden
+    requires: [dataset_version]
+  - key: analysis
+    group: hidden
+    requires: []
+  - key: jobs
+    group: hidden
+    requires: []
+  - key: settings
+    group: hidden
+    requires: []
+  - key: audit
+    group: hidden
+    requires: []
+  - key: deepseek
+    group: more
+    requires: []
+    enabled: false

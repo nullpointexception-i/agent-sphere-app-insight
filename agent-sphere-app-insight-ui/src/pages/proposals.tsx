@@ -1,22 +1,21 @@
-import { useIntl, useNavigate } from '@umijs/max';
-import { Alert, Button, Card, Descriptions, Space, Table } from 'antd';
+import { useIntl } from '@umijs/max';
+import { Alert, Card, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { getScenarios, type ScenarioItem } from '@/services/insight';
+import { getProposals, type ProposalItem } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function ProposalsPage() {
   const intl = useIntl();
-  const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
-  const [items, setItems] = useState<ScenarioItem[]>([]);
+  const [items, setItems] = useState<ProposalItem[]>([]);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   useEffect(() => {
     if (!token) return;
-    getScenarios(token)
+    getProposals(token)
       .then(setItems)
       .catch(() => setFailed(true));
   }, [token]);
@@ -34,11 +33,6 @@ export default function ProposalsPage() {
           title={t('common.loadFailed')}
         />
       ) : null}
-      <Space style={{ marginBottom: 12 }}>
-        <Button onClick={() => navigate('/scenarios')}>
-          {t('menu.scenarios')}
-        </Button>
-      </Space>
       <Card size="small">
         <Table
           size="small"
@@ -46,41 +40,19 @@ export default function ProposalsPage() {
           pagination={false}
           dataSource={items}
           locale={{ emptyText: t('pages.proposals.empty') }}
-          expandable={{
-            expandedRowRender: (row) => (
-              <Descriptions size="small" column={2}>
-                <Descriptions.Item label={t('pages.scenarios.baseRevenue')}>
-                  {row.result.baseRevenue.toLocaleString()}
-                </Descriptions.Item>
-                <Descriptions.Item label={t('pages.scenarios.scenarioRevenue')}>
-                  {row.result.scenarioRevenue.toLocaleString()}
-                </Descriptions.Item>
-                <Descriptions.Item
-                  label={t('pages.scenarios.grossProfitDelta')}
-                >
-                  {row.result.grossProfitDelta.toLocaleString()}
-                </Descriptions.Item>
-                <Descriptions.Item label={t('pages.scenarios.margin')}>
-                  {row.result.scenarioMargin === null
-                    ? '-'
-                    : `${(row.result.scenarioMargin * 100).toFixed(2)}%`}
-                </Descriptions.Item>
-              </Descriptions>
-            ),
-          }}
           columns={[
-            { title: t('pages.proposals.source'), dataIndex: 'name' },
+            { title: t('pages.proposals.source'), dataIndex: 'title' },
+            { title: t('pages.actions.owner'), dataIndex: 'owner', width: 120 },
             {
-              title: t('pages.scenarios.price'),
-              dataIndex: ['assumptions', 'priceChangePct'],
+              title: t('common.status'),
+              dataIndex: 'status',
+              width: 120,
+              render: (value: string) => <Tag>{value}</Tag>,
             },
             {
-              title: t('pages.scenarios.volume'),
-              dataIndex: ['assumptions', 'volumeChangePct'],
-            },
-            {
-              title: t('pages.scenarios.cost'),
-              dataIndex: ['assumptions', 'costChangePct'],
+              title: t('pages.actions.dueDate'),
+              dataIndex: 'dueDate',
+              width: 130,
             },
             {
               title: t('common.createdAt'),

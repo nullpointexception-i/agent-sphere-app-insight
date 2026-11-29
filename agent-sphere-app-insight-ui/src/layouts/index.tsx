@@ -1,13 +1,17 @@
 ﻿import {
   ApartmentOutlined,
+  ApiOutlined,
   BarChartOutlined,
   BookOutlined,
   BulbOutlined,
   CheckSquareOutlined,
   CloudUploadOutlined,
+  CompassOutlined,
   ExperimentOutlined,
   FileTextOutlined,
+  FundProjectionScreenOutlined,
   HistoryOutlined,
+  HomeOutlined,
   MessageOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -47,6 +51,11 @@ function periodOptions() {
 }
 
 const ICONS: Record<string, ReactNode> = {
+  home: <HomeOutlined />,
+  profit: <FundProjectionScreenOutlined />,
+  worklist: <UnorderedListOutlined />,
+  opportunities: <CompassOutlined />,
+  deepseek: <ApiOutlined />,
   ask: <MessageOutlined />,
   metrics: <BarChartOutlined />,
   reports: <FileTextOutlined />,

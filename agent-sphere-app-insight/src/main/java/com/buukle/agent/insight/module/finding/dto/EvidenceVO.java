@@ -5,5 +5,8 @@ public record EvidenceVO(
         Long id,
         String sourceTable,
         String sourceObject,
-        String queryRef) {
+        String queryRef,
+        String objectType,
+        String objectKey,
+        String recalculation) {
 }

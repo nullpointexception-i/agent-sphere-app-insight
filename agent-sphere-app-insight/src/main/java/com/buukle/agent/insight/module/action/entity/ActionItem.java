@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -25,6 +26,17 @@ public class ActionItem {
     private String status;
     private String evidenceNote;
     private String verification;
+    private String decisionStatus;
+    private String executionStatus;
+    private String effectStatus;
+    private String baselinePeriod;
+    private BigDecimal baselineValue;
+    private String targetPeriod;
+    private BigDecimal targetValue;
+    private BigDecimal actualValue;
+    private String ownerDepartment;
+    private String sourceType;
+    private LocalDateTime closedAt;
     private Boolean deleteFlag;
     private Long createdBy;
     private String createdByName;

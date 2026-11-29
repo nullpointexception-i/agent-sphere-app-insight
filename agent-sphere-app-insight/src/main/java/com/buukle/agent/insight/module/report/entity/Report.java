@@ -32,6 +32,10 @@ public class Report {
     private String jsonBody;
 
     private String htmlBody;
+    private String reviewStatus;
+    private Long reviewedBy;
+    private LocalDateTime reviewedAt;
+    private LocalDateTime publishedAt;
     private Boolean deleteFlag;
     private Long createdBy;
     private String createdByName;

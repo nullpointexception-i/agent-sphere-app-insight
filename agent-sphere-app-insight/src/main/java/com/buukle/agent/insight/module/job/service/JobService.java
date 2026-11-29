@@ -179,7 +179,8 @@ public class JobService {
                     request.datasetVersionId(), request.period(),
                     request.scope(), request.datasourceId(),
                     request.batchId(), request.importFileId(),
-                    request.importAllSheets()));
+                    request.importAllSheets(), request.packCode(),
+                    request.autoBindPack()));
         } catch (Exception e) {
             throw new IllegalArgumentException("unable to serialize job payload");
         }

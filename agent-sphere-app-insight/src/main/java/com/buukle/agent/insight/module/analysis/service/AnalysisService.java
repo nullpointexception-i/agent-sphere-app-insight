@@ -37,6 +37,8 @@ public class AnalysisService {
         record.setSessionId(request.sessionId());
         record.setRunId(request.runId());
         record.setDatasetVersionId(request.datasetVersionId());
+        record.setToolCalls(request.toolCalls());
+        record.setCitations(request.citations());
         record.setStatus(STATUS_COMPLETED);
         record.setCreatedAt(LocalDateTime.now());
         analysisMapper.insert(record);
@@ -71,6 +73,7 @@ public class AnalysisService {
     private static AnalysisVO toVO(AnalysisRecord record) {
         return new AnalysisVO(record.getId(), record.getQuestion(), record.getAnswer(),
                 record.getSessionId(), record.getRunId(), record.getDatasetVersionId(),
-                record.getStatus(), record.getCreatedAt());
+                record.getStatus(), record.getCreatedAt(), record.getToolCalls(),
+                record.getCitations());
     }
 }

@@ -80,6 +80,9 @@ export interface EvidenceItem {
   sourceTable: string;
   sourceObject: string;
   queryRef: string;
+  objectType?: string | null;
+  objectKey?: string | null;
+  recalculation?: string | null;
 }
 
 export interface ReportItem {
@@ -94,6 +97,9 @@ export interface ReportItem {
   sections?: string[] | null;
   jsonBody?: string;
   createdAt?: string;
+  reviewStatus?: string | null;
+  reviewedAt?: string | null;
+  publishedAt?: string | null;
 }
 
 export interface ReportTemplateItem {
@@ -197,6 +203,8 @@ export interface AnalysisItem {
   datasetVersionId?: number | null;
   status?: string;
   createdAt?: string;
+  toolCalls?: string | null;
+  citations?: string | null;
 }
 
 export interface ActionItem {
@@ -211,6 +219,11 @@ export interface ActionItem {
   evidenceNote?: string | null;
   verification?: string | null;
   createdAt?: string;
+  decisionStatus?: string | null;
+  executionStatus?: string | null;
+  effectStatus?: string | null;
+  ownerDepartment?: string | null;
+  sourceType?: string | null;
 }
 
 export interface AuditItem {
@@ -529,6 +542,8 @@ export function uploadWorkbookBatch(
   options?: {
     period?: string;
     importAllSheets?: boolean;
+    packCode?: string;
+    autoBindPack?: boolean;
     onProgress?: (percent: number) => void;
   },
 ) {
@@ -538,6 +553,8 @@ export function uploadWorkbookBatch(
   });
   if (options?.period) data.append('period', options.period);
   data.append('importAllSheets', String(options?.importAllSheets ?? true));
+  if (options?.packCode) data.append('packCode', options.packCode);
+  if (options?.autoBindPack) data.append('autoBindPack', 'true');
   return api<ImportBatch>(`${insightApiBase()}/datasets/import/batch`, {
     method: 'POST',
     data,
@@ -632,6 +649,8 @@ export function createAnalysis(
     sessionId?: number;
     runId?: number;
     datasetVersionId?: number;
+    toolCalls?: string;
+    citations?: string;
   },
 ) {
   return api<AnalysisItem>(`${insightApiBase()}/analyses`, {
@@ -1213,4 +1232,211 @@ export function registerJdbc(token: string, body: JdbcRegisterBody) {
       skipErrorHandler: true,
     },
   );
+}
+
+export interface PackMetricDefinition {
+  code: string;
+  name: string;
+  unit: string;
+  aggregation: string;
+  formula: string;
+  grain: string;
+  timeBasis: string;
+  kind: string;
+  version: string;
+}
+
+export interface PackMetricResult {
+  id: number;
+  metricCode: string;
+  metricVersion: string;
+  datasetVersionId: number;
+  period?: string | null;
+  asOf?: string | null;
+  scopeType: string;
+  scopeKey?: string | null;
+  value: number | null;
+  unit?: string | null;
+  status: string;
+  createdAt?: string | null;
+}
+
+export function getPackMetricDefinitions(token: string, packCode: string) {
+  return api<PackMetricDefinition[]>(
+    `${insightApiBase()}/pack-metrics/definitions`,
+    {
+      method: 'GET',
+      params: { packCode },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export function executePackMetricAuto(
+  token: string,
+  code: string,
+  packCode: string,
+  period?: string,
+) {
+  return api<PackMetricResult>(
+    `${insightApiBase()}/pack-metrics/${code}/execute-auto`,
+    {
+      method: 'POST',
+      params: { packCode, period },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export function getPackMetricResults(
+  token: string,
+  packCode: string,
+  metricCode?: string,
+) {
+  return api<PackMetricResult[]>(`${insightApiBase()}/pack-metrics/results`, {
+    method: 'GET',
+    params: metricCode ? { packCode, metricCode } : { packCode },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export interface PackManifestMetric {
+  code: string;
+  name: string;
+  unit: string;
+  kind: string;
+  formula?: string | null;
+}
+
+export interface PackManifestObjectType {
+  code: string;
+  name: string;
+  grain: string;
+}
+
+export interface PackManifestRule {
+  code: string;
+  name: string;
+  grain: string;
+}
+
+export interface PackManifestPage {
+  key: string;
+  group: string;
+  requires: string[];
+  enabled?: boolean | null;
+}
+
+export interface PackManifestDataset {
+  objectType: string;
+  sheetName: string;
+  grain: string;
+}
+
+export interface PackManifestView {
+  code: string;
+  name: string;
+  version: string;
+  compatibleCore: string;
+  status: string;
+  objectTypes: PackManifestObjectType[];
+  metrics: PackManifestMetric[];
+  rules: PackManifestRule[];
+  pages: PackManifestPage[];
+  datasets: PackManifestDataset[];
+}
+
+export function getPackManifest(token: string, packCode: string) {
+  return api<PackManifestView>(`${insightApiBase()}/packs/${packCode}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function reviewReport(token: string, id: number, status: string) {
+  return api<ReportItem>(`${insightApiBase()}/reports/${id}/review`, {
+    method: 'PATCH',
+    data: { status },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function updateActionLifecycle(
+  token: string,
+  actionId: number,
+  body: {
+    decisionStatus?: string;
+    executionStatus?: string;
+    effectStatus?: string;
+  },
+) {
+  return api<ActionItem>(`${insightApiBase()}/actions/${actionId}/lifecycle`, {
+    method: 'PATCH',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export interface ProposalItem {
+  id: number;
+  title: string;
+  findingId?: number | null;
+  scenarioId?: number | null;
+  owner?: string | null;
+  summary?: string | null;
+  status: string;
+  dueDate?: string | null;
+  createdAt?: string;
+}
+
+export interface PlanItem {
+  id: number;
+  title: string;
+  owner?: string | null;
+  period?: string | null;
+  status: string;
+  target?: string | null;
+  measure?: string | null;
+  createdAt?: string;
+}
+
+export function getProposals(token: string) {
+  return api<ProposalItem[]>(`${insightApiBase()}/proposals`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getPlans(token: string) {
+  return api<PlanItem[]>(`${insightApiBase()}/plans`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export interface DataContractItem {
+  id: number;
+  code: string;
+  name: string;
+  scope?: string | null;
+  version: string;
+  status: string;
+  updatedAt?: string | null;
+}
+
+export function getDataContracts(token: string, packCode: string) {
+  return api<DataContractItem[]>(`${insightApiBase()}/data-contracts`, {
+    method: 'GET',
+    params: { packCode },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
 }

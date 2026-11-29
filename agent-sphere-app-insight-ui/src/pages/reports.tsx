@@ -27,6 +27,7 @@ import {
   type ReportCompare,
   type ReportItem,
   type ReportTemplateItem,
+  reviewReport,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -158,6 +159,16 @@ export default function ReportsPage() {
     }
   };
 
+  const review = async (row: ReportItem, status: string) => {
+    if (!token) return;
+    try {
+      await reviewReport(token, row.id, status);
+      load();
+    } catch {
+      setError(t('pages.reports.templateFailed'));
+    }
+  };
+
   const runCompare = async () => {
     if (!token || !baseId || !targetId) {
       setError(t('pages.reports.noCompare'));
@@ -186,11 +197,19 @@ export default function ReportsPage() {
       width: 100,
       render: (value: string) => <Tag>{value}</Tag>,
     },
+    {
+      title: t('pages.reports.review'),
+      dataIndex: 'reviewStatus',
+      width: 120,
+      render: (value: string | null | undefined) => (
+        <Tag>{value ?? 'DRAFT'}</Tag>
+      ),
+    },
     { title: t('pages.reports.version'), dataIndex: 'datasetVersion' },
     { title: t('pages.reports.createdAt'), dataIndex: 'createdAt' },
     {
       title: '',
-      width: 160,
+      width: 280,
       render: (_, row) => (
         <Space size={0}>
           <Button type="link" size="small" onClick={() => void view(row)}>
@@ -199,6 +218,24 @@ export default function ReportsPage() {
           <Button type="link" size="small" onClick={() => void download(row)}>
             {t('pages.reports.download')}
           </Button>
+          {!row.reviewStatus || row.reviewStatus === 'DRAFT' ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void review(row, 'REVIEWED')}
+            >
+              {t('pages.reports.reviewSubmit')}
+            </Button>
+          ) : null}
+          {row.reviewStatus === 'REVIEWED' ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void review(row, 'PUBLISHED')}
+            >
+              {t('pages.reports.reviewPublish')}
+            </Button>
+          ) : null}
         </Space>
       ),
     },

@@ -2,7 +2,14 @@ import { useIntl } from '@umijs/max';
 import { Alert, Card, Descriptions, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { getModelSummary, type ModelSummary } from '@/services/insight';
+import {
+  type DataContractItem,
+  getDataContracts,
+  getModelSummary,
+  getPackManifest,
+  type ModelSummary,
+  type PackManifestView,
+} from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function ModelPage() {
@@ -10,7 +17,10 @@ export default function ModelPage() {
   const shell = useShell();
   const token = shell.getToken();
   const [summary, setSummary] = useState<ModelSummary | null>(null);
+  const [manifest, setManifest] = useState<PackManifestView | null>(null);
+  const [contracts, setContracts] = useState<DataContractItem[]>([]);
   const [failed, setFailed] = useState(false);
+  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
   const raw = localStorage.getItem('insight.datasetVersionId');
   const datasetVersionId = raw ? Number(raw) : 0;
@@ -38,6 +48,28 @@ export default function ModelPage() {
     };
   }, [token, datasetVersionId]);
 
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getPackManifest(token, packCode)
+      .then((data) => {
+        if (active) setManifest(data);
+      })
+      .catch(() => {
+        if (active) setManifest(null);
+      });
+    getDataContracts(token, packCode)
+      .then((data) => {
+        if (active) setContracts(data);
+      })
+      .catch(() => {
+        if (active) setContracts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, packCode]);
+
   return (
     <PageShell
       title={t('menu.model')}
@@ -51,6 +83,89 @@ export default function ModelPage() {
           title={t('pages.model.failed')}
         />
       ) : null}
+      {manifest ? (
+        <Card
+          size="small"
+          title={t('pages.model.packTitle')}
+          style={{ marginBottom: 16 }}
+        >
+          <Descriptions size="small" column={3}>
+            <Descriptions.Item label={t('pages.metrics.code')}>
+              {manifest.code}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.version')}>
+              {manifest.version}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
+              <Tag>{manifest.status}</Tag>
+            </Descriptions.Item>
+          </Descriptions>
+          <Table
+            size="small"
+            rowKey="code"
+            pagination={false}
+            dataSource={manifest.metrics}
+            columns={[
+              { title: t('pages.metrics.code'), dataIndex: 'code', width: 100 },
+              { title: t('pages.metrics.name'), dataIndex: 'name' },
+              {
+                title: t('pages.model.packKind'),
+                dataIndex: 'kind',
+                width: 120,
+              },
+              { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
+            ]}
+          />
+          <Table
+            style={{ marginTop: 12 }}
+            size="small"
+            rowKey={(row) => `${row.objectType}-${row.sheetName}`}
+            pagination={false}
+            dataSource={manifest.datasets}
+            columns={[
+              {
+                title: t('pages.model.entity'),
+                dataIndex: 'objectType',
+                width: 160,
+              },
+              { title: t('pages.model.sheet'), dataIndex: 'sheetName' },
+              { title: t('pages.model.grain'), dataIndex: 'grain', width: 160 },
+            ]}
+          />
+        </Card>
+      ) : null}
+      <Card
+        size="small"
+        title={t('pages.model.contracts')}
+        style={{ marginTop: 16 }}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          pagination={false}
+          dataSource={contracts}
+          locale={{ emptyText: t('common.empty') }}
+          columns={[
+            {
+              title: t('pages.model.contractCode'),
+              dataIndex: 'code',
+              width: 180,
+            },
+            { title: t('pages.model.contractName'), dataIndex: 'name' },
+            {
+              title: t('pages.model.contractVersion'),
+              dataIndex: 'version',
+              width: 100,
+            },
+            {
+              title: t('pages.model.contractStatus'),
+              dataIndex: 'status',
+              width: 110,
+              render: (value: string) => <Tag>{value}</Tag>,
+            },
+          ]}
+        />
+      </Card>
       {!summary?.datasetVersionId ? (
         <Alert type="info" showIcon title={t('pages.model.noDataset')} />
       ) : (

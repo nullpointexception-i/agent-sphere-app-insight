@@ -15,5 +15,9 @@ public record ReportVO(
         Integer templateVersion,
         List<String> sections,
         String jsonBody,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        String reviewStatus,
+        Long reviewedBy,
+        LocalDateTime reviewedAt,
+        LocalDateTime publishedAt) {
 }

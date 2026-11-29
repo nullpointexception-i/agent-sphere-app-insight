@@ -61,10 +61,12 @@ public class DatasetImportController {
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String sheet,
             @RequestParam(required = false) String period,
+            @RequestParam(required = false) String packCode,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             ImportResultVO result = importService.importWorkbook(
-                    file, name, sheet, period, claims.tenantId(), claims.userId(), claims.username());
+                    file, name, sheet, period, claims.tenantId(), claims.userId(),
+                    claims.username(), packCode);
             auditService.record(claims.tenantId(), claims.userId(), claims.username(),
                     AuditActions.IMPORT, "DATASET_VERSION",
                     String.valueOf(result.datasetVersionId()),
@@ -81,10 +83,12 @@ public class DatasetImportController {
             @RequestParam("files") MultipartFile[] files,
             @RequestParam(required = false) String period,
             @RequestParam(defaultValue = "true") boolean importAllSheets,
+            @RequestParam(required = false) String packCode,
+            @RequestParam(defaultValue = "false") boolean autoBindPack,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             ImportBatchVO batch = batchImportService.create(files, period, importAllSheets,
-                    claims.tenantId(), claims.userId(), claims.username());
+                    packCode, autoBindPack, claims.tenantId(), claims.userId(), claims.username());
             auditService.record(claims.tenantId(), claims.userId(), claims.username(),
                     AuditActions.IMPORT, "IMPORT_BATCH", String.valueOf(batch.id()),
                     Map.of("files", batch.totalFiles(),

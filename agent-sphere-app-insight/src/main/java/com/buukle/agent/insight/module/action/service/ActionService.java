@@ -2,6 +2,7 @@ package com.buukle.agent.insight.module.action.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.action.dto.ActionCreateDTO;
+import com.buukle.agent.insight.module.action.dto.ActionLifecycleDTO;
 import com.buukle.agent.insight.module.action.dto.ActionVO;
 import com.buukle.agent.insight.module.action.entity.ActionItem;
 import com.buukle.agent.insight.module.action.mapper.ActionMapper;
@@ -23,6 +24,16 @@ public class ActionService {
     public static final String STATUS_PENDING_REVIEW = "PENDING_REVIEW";
     public static final String STATUS_CLOSED = "CLOSED";
     public static final String STATUS_REOPENED = "REOPENED";
+    public static final String DECISION_DRAFT = "DRAFT";
+    public static final String EXECUTION_NOT_STARTED = "NOT_STARTED";
+    public static final String EFFECT_UNVERIFIED = "UNVERIFIED";
+    private static final Set<String> DECISIONS = Set.of("DRAFT", "CONFIRMED", "DEFERRED",
+            "CANCELLED");
+    private static final Set<String> EXECUTIONS = Set.of("NOT_STARTED", "IN_PROGRESS",
+            "PENDING_VALIDATION", "CLOSED", "REOPENED");
+    private static final Set<String> EFFECTS = Set.of("UNVERIFIED", "VERIFIED", "FAILED",
+            "INCONCLUSIVE");
+    private static final String SOURCE_MANUAL = "MANUAL";
     private static final Set<String> STATUSES = Set.of(STATUS_OPEN, STATUS_IN_PROGRESS,
             STATUS_PENDING_REVIEW, STATUS_CLOSED, STATUS_REOPENED);
     private static final int LIST_LIMIT = 100;
@@ -49,6 +60,10 @@ public class ActionService {
         item.setStatus(STATUS_OPEN);
         item.setEvidenceNote(request.evidenceNote());
         item.setVerification(request.verification());
+        item.setDecisionStatus(DECISION_DRAFT);
+        item.setExecutionStatus(EXECUTION_NOT_STARTED);
+        item.setEffectStatus(EFFECT_UNVERIFIED);
+        item.setSourceType(SOURCE_MANUAL);
         item.setCreatedBy(userId);
         item.setCreatedByName(username);
         item.setCreatedAt(LocalDateTime.now());
@@ -90,10 +105,58 @@ public class ActionService {
         return toVO(item);
     }
 
+    @Transactional
+    public ActionVO updateLifecycle(Long id, ActionLifecycleDTO request, Long tenantId) {
+        if (request == null) {
+            throw new IllegalArgumentException("lifecycle request is required");
+        }
+        ActionItem item = require(id, tenantId);
+        if (StringUtils.hasText(request.decisionStatus())) {
+            item.setDecisionStatus(normalize(request.decisionStatus(), DECISIONS,
+                    "decision status"));
+        }
+        if (StringUtils.hasText(request.executionStatus())) {
+            item.setExecutionStatus(normalize(request.executionStatus(), EXECUTIONS,
+                    "execution status"));
+        }
+        if (StringUtils.hasText(request.effectStatus())) {
+            item.setEffectStatus(normalize(request.effectStatus(), EFFECTS,
+                    "effect status"));
+        }
+        item.setUpdatedAt(LocalDateTime.now());
+        if ("CLOSED".equals(item.getExecutionStatus())) {
+            item.setClosedAt(LocalDateTime.now());
+        }
+        actionMapper.updateById(item);
+        return toVO(item);
+    }
+
+    private static String normalize(String value, Set<String> allowed, String label) {
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (!allowed.contains(normalized)) {
+            throw new IllegalArgumentException("unsupported " + label + ": " + value);
+        }
+        return normalized;
+    }
+
+    private ActionItem require(Long id, Long tenantId) {
+        ActionItem item = actionMapper.selectOne(Wrappers.<ActionItem>lambdaQuery()
+                .eq(ActionItem::getId, id)
+                .eq(ActionItem::getTenantId, tenantId)
+                .eq(ActionItem::getDeleteFlag, false));
+        if (item == null) {
+            throw new IllegalArgumentException("action not found");
+        }
+        return item;
+    }
+
     private static ActionVO toVO(ActionItem item) {
         return new ActionVO(item.getId(), item.getFindingId(), item.getDatasetVersionId(),
                 item.getTitle(), item.getOwner(), item.getDueDate(), item.getMeasure(),
                 item.getStatus(), item.getEvidenceNote(), item.getVerification(),
-                item.getCreatedAt());
+                item.getCreatedAt(), item.getDecisionStatus(), item.getExecutionStatus(),
+                item.getEffectStatus(), item.getBaselinePeriod(), item.getBaselineValue(),
+                item.getTargetPeriod(), item.getTargetValue(), item.getActualValue(),
+                item.getOwnerDepartment(), item.getSourceType());
     }
 }

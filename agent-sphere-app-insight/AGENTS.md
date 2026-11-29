@@ -22,6 +22,7 @@ com.buukle.agent.insight
   infra                         # persistence helpers
   security                      # introspect client/filter, claims cache
   mcp                           # MCP server + auth + tools
+  pack                          # industry pack manifest, registry, tenant binding
   module/
     dataset
     metric
@@ -87,6 +88,14 @@ mvn -Dtest=SomeTest test
 - JUnit 5 + Mockito; no DB/Redis needed.
 - Cover auth filter (missing/invalid/inactive/suspended/valid), introspect cache TTL, job claiming, metric formulas.
 - Run `mvn test` before pushing.
+
+## Guards
+
+- `CollectionNullSafetyScanTest` scans every `src/main/java` tree and rejects null-unsafe collection usage: no-arg `Map.of()`, nullable getters/record accessors inside `Map.of` values, `List.of`/`Set.of`, `Collectors.toMap` keys, `map.get(nullableKey)`, and `null` literals.
+- It covers both `getX()` and record accessors (`x()`). When a nullable field starts being used in these positions, add its accessor to `NULLABLE_ACCESSORS`.
+- Keep `String.valueOf` / `Objects.toString` / `Optional.ofNullable` wrappers in place; the guard treats them as safe.
+- Run the guard alone with `mvn -Dtest=CollectionNullSafetyScanTest test`.
+- Industry pack manifests live in `src/main/resources/packs/<code>/manifest.yaml`; `PackRegistry` fails startup on unknown object types or duplicate codes.
 
 ## Deployment
 

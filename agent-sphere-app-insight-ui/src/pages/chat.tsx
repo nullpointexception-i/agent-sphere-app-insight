@@ -366,6 +366,13 @@ export default function ChatPage() {
     const answer = finalReply || fallbackReply;
     if (!answer || !question) return;
     savedRunsRef.current.add(runId);
+    const toolCalls = rows
+      .filter((row) => row.kind === 'tool')
+      .map((row) => ({
+        title: row.title,
+        state: row.state,
+        content: row.content,
+      }));
     try {
       await createAnalysis(token, {
         question,
@@ -373,6 +380,7 @@ export default function ChatPage() {
         sessionId: sid,
         runId,
         datasetVersionId: datasetVersionId || undefined,
+        toolCalls: toolCalls.length ? JSON.stringify(toolCalls) : undefined,
       });
     } catch {
       savedRunsRef.current.delete(runId);

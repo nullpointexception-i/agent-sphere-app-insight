@@ -15,5 +15,15 @@ public record ActionVO(
         String status,
         String evidenceNote,
         String verification,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        String decisionStatus,
+        String executionStatus,
+        String effectStatus,
+        String baselinePeriod,
+        java.math.BigDecimal baselineValue,
+        String targetPeriod,
+        java.math.BigDecimal targetValue,
+        java.math.BigDecimal actualValue,
+        String ownerDepartment,
+        String sourceType) {
 }
