@@ -713,10 +713,19 @@ export function getAudit(token: string, limit = 50) {
   });
 }
 
-export function getKnowledge(token: string, keyword?: string) {
+export function getKnowledge(
+  token: string,
+  keyword?: string,
+  category?: string,
+  status?: string,
+) {
+  const params: Record<string, string> = {};
+  if (keyword) params.keyword = keyword;
+  if (category) params.category = category;
+  if (status) params.status = status;
   return api<KnowledgeItem[]>(`${insightApiBase()}/knowledge`, {
     method: 'GET',
-    params: keyword ? { keyword } : undefined,
+    params,
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });

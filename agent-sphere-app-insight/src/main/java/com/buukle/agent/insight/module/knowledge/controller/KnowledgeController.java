@@ -35,8 +35,10 @@ public class KnowledgeController {
     @GetMapping
     public ApiResponse<List<KnowledgeVO>> list(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String status,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
-        return ApiResponse.ok(knowledgeService.list(claims.tenantId(), keyword));
+        return ApiResponse.ok(knowledgeService.list(claims.tenantId(), keyword, category, status));
     }
 
     @PostMapping

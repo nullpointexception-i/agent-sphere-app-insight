@@ -30,12 +30,14 @@ public class KnowledgeService {
         this.knowledgeMapper = knowledgeMapper;
     }
 
-    public List<KnowledgeVO> list(Long tenantId, String keyword) {
+    public List<KnowledgeVO> list(Long tenantId, String keyword, String category, String status) {
         return knowledgeMapper.selectList(Wrappers.<KnowledgeItem>lambdaQuery()
                         .eq(KnowledgeItem::getTenantId, tenantId)
                         .eq(KnowledgeItem::getDeleteFlag, false)
                         .like(StringUtils.hasText(keyword), KnowledgeItem::getTitle,
                                 keyword == null ? null : keyword.trim())
+                        .eq(StringUtils.hasText(category), KnowledgeItem::getCategory, category)
+                        .eq(StringUtils.hasText(status), KnowledgeItem::getStatus, status)
                         .orderByDesc(KnowledgeItem::getId)
                         .last("LIMIT " + LIST_LIMIT))
                 .stream().map(KnowledgeService::toVO).toList();

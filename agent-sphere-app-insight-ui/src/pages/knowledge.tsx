@@ -1,6 +1,16 @@
 import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
-import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
@@ -19,15 +29,17 @@ export default function KnowledgePage() {
   const token = shell.getToken();
   const [items, setItems] = useState<KnowledgeItem[]>([]);
   const [keyword, setKeyword] = useState('');
+  const [category, setCategory] = useState('');
+  const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ title: '', summary: '', content: '' });
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
-  const load = (search = keyword) => {
+  const load = (search = keyword, cat = category, sta = status) => {
     if (!token) return;
-    getKnowledge(token, search || undefined)
+    getKnowledge(token, search || undefined, cat || undefined, sta || undefined)
       .then((data) => {
         setItems(data);
         setFailed(false);
@@ -137,9 +149,40 @@ export default function KnowledgePage() {
           allowClear
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
-          onSearch={(value) => load(value)}
+          onSearch={(value) => load(value, category, status)}
           placeholder={t('pages.knowledge.search')}
           style={{ width: 320 }}
+        />
+        <Select
+          allowClear
+          value={category || undefined}
+          placeholder={t('pages.knowledge.category')}
+          onChange={(value) => {
+            setCategory(value ?? '');
+            load(keyword, value ?? '', status);
+          }}
+          options={[
+            { value: '经营经验', label: '经营经验' },
+            { value: '指标口径', label: '指标口径' },
+            { value: '制度与模板', label: '制度与模板' },
+            { value: '分析方法', label: '分析方法' },
+          ]}
+          style={{ width: 150 }}
+        />
+        <Select
+          allowClear
+          value={status || undefined}
+          placeholder={t('common.status')}
+          onChange={(value) => {
+            setStatus(value ?? '');
+            load(keyword, category, value ?? '');
+          }}
+          options={[
+            { value: 'DRAFT', label: 'DRAFT' },
+            { value: 'PUBLISHED', label: 'PUBLISHED' },
+            { value: 'ARCHIVED', label: 'ARCHIVED' },
+          ]}
+          style={{ width: 140 }}
         />
         <Button type="primary" onClick={() => setOpen(true)}>
           {t('pages.knowledge.create')}
