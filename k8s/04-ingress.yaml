@@ -7,7 +7,7 @@ metadata:
     # Strip the public prefixes before forwarding to the services:
     #   /apps/insight/...     -> /...            (insight-ui)
     #   /industry/insight/... -> /api/v1/insight/... (insight-api)
-    traefik.ingress.kubernetes.io/router.middlewares: insight-insight-ui-strip@kubernetescrd,insight-insight-api-strip@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: insight-insight-ui-slash@kubernetescrd,insight-insight-ui-strip@kubernetescrd,insight-insight-api-strip@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:

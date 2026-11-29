@@ -1,6 +1,18 @@
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
+  name: insight-ui-slash
+  namespace: insight
+spec:
+  redirectRegex:
+    # Relative assets need the mount path to end with a slash.
+    regex: ^/apps/insight$
+    replacement: /apps/insight/
+    permanent: false
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
   name: insight-ui-strip
   namespace: insight
 spec:
