@@ -35,7 +35,7 @@ export default function ReadinessPage() {
 
   return (
     <PageShell
-      title={t('menu.readiness')}
+      title={t('pages.readiness.title')}
       description={t('pages.readiness.description')}
     >
       {failed ? (

@@ -3,17 +3,22 @@ package com.buukle.agent.insight.module.metric.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.metric.dto.PackMetricDefinitionVO;
 import com.buukle.agent.insight.module.metric.dto.PackMetricResultVO;
+import com.buukle.agent.insight.module.metric.dto.PackMetricSeriesRequest;
+import com.buukle.agent.insight.module.metric.dto.PackMetricSeriesVO;
 import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.entity.MetricResult;
 import com.buukle.agent.insight.module.metric.service.MetricDefinitionService;
 import com.buukle.agent.insight.module.metric.service.MetricExecutionService;
 import com.buukle.agent.insight.module.metric.service.MetricResultService;
 import com.buukle.agent.insight.security.dto.AsClaims;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +31,7 @@ import java.util.List;
 public class PackMetricController {
 
     private static final int BAD_REQUEST = 400;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final MetricDefinitionService definitionService;
     private final MetricExecutionService executionService;
@@ -84,6 +90,26 @@ public class PackMetricController {
         }
     }
 
+    @PostMapping("/{code}/series")
+    public ResponseEntity<ApiResponse<PackMetricSeriesVO>> series(
+            @PathVariable String code,
+            @RequestBody(required = false) PackMetricSeriesRequest request,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        if (request == null || request.packCode() == null || request.packCode().isBlank()
+                || request.periods() == null || request.periods().isEmpty()
+                || request.periods().size() > 36) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, "packCode and 1-36 periods are required"));
+        }
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(executionService.series(
+                    claims.tenantId(), request.packCode(), code, request.periods())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
     @GetMapping("/results")
     public ResponseEntity<ApiResponse<List<PackMetricResultVO>>> results(
             @RequestParam String packCode,
@@ -105,7 +131,19 @@ public class PackMetricController {
         return new PackMetricDefinitionVO(definition.getMetricCode(), definition.getName(),
                 definition.getUnit(), definition.getAggregation(), definition.getFormula(),
                 definition.getGrain(), definition.getTimeBasis(), definition.getKind(),
-                definition.getVersion());
+                definition.getDepartment(), definition.getDefinition(), definition.getLimitations(),
+                tags(definition.getTags()), definition.getVersion());
+    }
+
+    private static List<String> tags(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        try {
+            return JSON.readValue(value, new TypeReference<List<String>>() { });
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private static PackMetricResultVO result(MetricResult result) {

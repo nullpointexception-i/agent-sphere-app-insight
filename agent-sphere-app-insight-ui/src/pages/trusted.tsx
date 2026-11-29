@@ -51,7 +51,7 @@ export default function TrustedPage() {
 
   return (
     <PageShell
-      title={t('menu.trusted')}
+      title={t('pages.trusted.title')}
       description={t('pages.trusted.description')}
     >
       <Alert

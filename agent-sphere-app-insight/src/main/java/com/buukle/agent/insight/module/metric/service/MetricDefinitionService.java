@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.mapper.MetricDefinitionMapper;
 import com.buukle.agent.insight.pack.PackManifest;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -17,6 +18,7 @@ public class MetricDefinitionService {
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String KIND_REGISTERED = "REGISTERED";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final MetricDefinitionMapper definitionMapper;
 
@@ -55,6 +57,10 @@ public class MetricDefinitionService {
             definition.setTimeBasis(declared.timeBasis());
             definition.setKind(StringUtils.hasText(declared.kind())
                     ? declared.kind() : KIND_REGISTERED);
+            definition.setDepartment(declared.department());
+            definition.setDefinition(declared.definition());
+            definition.setLimitations(declared.limitations());
+            definition.setTags(writeTags(declared.tags()));
             definition.setStatus(STATUS_ACTIVE);
             definition.setDeleteFlag(false);
             definition.setUpdatedAt(now);
@@ -92,5 +98,13 @@ public class MetricDefinitionService {
             throw new IllegalArgumentException("metric definition not found: " + metricCode);
         }
         return definition;
+    }
+
+    private static String writeTags(List<String> tags) {
+        try {
+            return JSON.writeValueAsString(tags == null ? List.of() : tags);
+        } catch (Exception e) {
+            return "[]";
+        }
     }
 }

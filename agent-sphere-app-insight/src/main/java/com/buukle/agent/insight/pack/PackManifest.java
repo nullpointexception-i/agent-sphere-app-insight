@@ -105,7 +105,14 @@ public record PackManifest(
             String formula,
             String grain,
             String timeBasis,
-            String kind) {
+            String kind,
+            String department,
+            String definition,
+            String limitations,
+            List<String> tags) {
+        public Metric {
+            tags = tags == null ? List.of() : List.copyOf(tags);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

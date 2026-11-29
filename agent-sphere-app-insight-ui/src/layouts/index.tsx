@@ -35,11 +35,17 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { findPage, PAGES } from '@/constants/pages';
 import { PeriodProvider, usePeriod } from '@/context/PeriodContext';
-import { type AnalysisItem, getAnalyses } from '@/services/insight';
+import {
+  type AnalysisItem,
+  getActions,
+  getAnalyses,
+  getPackManifest,
+} from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 const SIDER_WIDTH = 208;
 const CHAT_PATH = '/ask';
+const ACTION_CLOSED = 'CLOSED';
 
 const ICONS: Record<string, ReactNode> = {
   home: <HomeOutlined />,
@@ -71,9 +77,14 @@ function InsightLayoutInner() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [analyses, setAnalyses] = useState<AnalysisItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  const [actionCount, setActionCount] = useState(0);
+  const [packName, setPackName] = useState('');
   const current = findPage(location.pathname);
   const t = (id: string) => intl.formatMessage({ id });
   const appName = shell.appName?.trim() || t('menu.brand');
+  const token = shell.getToken();
+  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const years = useMemo(
     () => Array.from(new Set(periods.map((item) => item.slice(0, 4)))).sort(),
     [periods],
@@ -87,6 +98,32 @@ function InsightLayoutInner() {
         .sort(),
     [periods, currentYear],
   );
+
+  useEffect(() => {
+    if (current.group === 'more') {
+      setOpenKeys((keys) => (keys.includes('more') ? keys : ['more']));
+    } else {
+      setOpenKeys((keys) => keys.filter((key) => key !== 'more'));
+    }
+  }, [current.key, current.group]);
+
+  useEffect(() => {
+    if (!token) return;
+    getActions(token)
+      .then((items) =>
+        setActionCount(
+          items.filter((item) => item.status !== ACTION_CLOSED).length,
+        ),
+      )
+      .catch(() => setActionCount(0));
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    getPackManifest(token, packCode)
+      .then((manifest) => setPackName(manifest.name))
+      .catch(() => setPackName(''));
+  }, [token, packCode]);
 
   const menuItems = useMemo(() => {
     const toItem = (page: (typeof PAGES)[number]) => ({
@@ -142,7 +179,6 @@ function InsightLayoutInner() {
     },
   ];
 
-  const token = shell.getToken();
   useEffect(() => {
     if (!historyOpen || !token) {
       return;
@@ -191,13 +227,46 @@ function InsightLayoutInner() {
           }}
         >
           <div style={{ padding: '18px 16px 10px', flex: '0 0 auto' }}>
-            <Typography.Text strong>{appName}</Typography.Text>
+            <button
+              type="button"
+              onClick={() => navigate(CHAT_PATH)}
+              style={{
+                background: 'none',
+                border: 0,
+                padding: 0,
+                textAlign: 'left',
+                cursor: 'pointer',
+                width: '100%',
+              }}
+            >
+              <Typography.Text
+                strong
+                style={{ display: 'block', fontSize: 16 }}
+              >
+                {appName}
+              </Typography.Text>
+              <Typography.Text
+                type="secondary"
+                style={{ display: 'block', fontSize: 10, letterSpacing: 1 }}
+              >
+                {t('menu.brandSubtitle')}
+              </Typography.Text>
+              <Typography.Text
+                type="secondary"
+                style={{ display: 'block', fontSize: 11, marginTop: 8 }}
+              >
+                {packName
+                  ? `${packName} · ${t('menu.workspaceLabel')}`
+                  : t('menu.workspaceLabel')}
+              </Typography.Text>
+            </button>
           </div>
           <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
             <Menu
               mode="inline"
               selectedKeys={[current.key]}
-              defaultOpenKeys={['more']}
+              openKeys={openKeys}
+              onOpenChange={(keys) => setOpenKeys(keys)}
               items={menuItems}
               style={{ borderInlineEnd: 0 }}
               onClick={({ key }) => go(key)}
@@ -242,8 +311,8 @@ function InsightLayoutInner() {
               </Button>
             </>
           ) : null}
-          <Badge count={0} showZero={false}>
-            <Button size="small" onClick={() => navigate('/actions')}>
+          <Badge count={actionCount} showZero={false}>
+            <Button size="small" onClick={() => navigate('/worklist')}>
               {t('menu.actions')}
             </Button>
           </Badge>

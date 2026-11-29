@@ -153,6 +153,10 @@ metrics:
     grain: order_line
     timeBasis: signed_month
     kind: REGISTERED
+    department: "老板综合视角"
+    definition: "订单净收入汇总（不含税）"
+    limitations: "按签收月归集；不含税"
+    tags: [收入, 核心]
   - code: GM
     name: 毛利
     unit: CNY
@@ -161,6 +165,10 @@ metrics:
     grain: order_line
     timeBasis: signed_month
     kind: REGISTERED
+    department: "老板综合视角"
+    definition: "订单毛利汇总"
+    limitations: "不含税；按签收月归集"
+    tags: [毛利, 核心]
   - code: GMR
     name: 毛利率
     unit: RATIO
@@ -169,6 +177,10 @@ metrics:
     grain: summary
     timeBasis: signed_month
     kind: REGISTERED
+    department: "老板综合视角"
+    definition: "毛利÷净收入"
+    limitations: "分母为0返回空"
+    tags: [毛利率, 核心]
   - code: CONTRIB
     name: 订单贡献
     unit: CNY
@@ -177,6 +189,10 @@ metrics:
     grain: order_line
     timeBasis: signed_month
     kind: REGISTERED
+    department: "老板综合视角"
+    definition: "订单贡献汇总"
+    limitations: "已扣渠道与履约费用"
+    tags: [贡献, 核心]
   - code: OP
     name: 经营利润
     unit: CNY
@@ -185,6 +201,10 @@ metrics:
     grain: enterprise_month
     timeBasis: period
     kind: REGISTERED
+    department: "老板综合视角"
+    definition: "订单贡献合计－管理费－研发费"
+    limitations: "企业月口径；不默认分摊到产品"
+    tags: [利润, 核心]
   - code: OTD
     name: 按时签收率
     unit: RATIO
@@ -193,6 +213,10 @@ metrics:
     grain: delivery
     timeBasis: signed_month
     kind: REGISTERED
+    department: "销售部"
+    definition: "按时签收单数/已签收单数"
+    limitations: "取消单不入分母"
+    tags: [交付, 核心]
   - code: FPY
     name: 首次合格率
     unit: RATIO
@@ -201,6 +225,10 @@ metrics:
     grain: production_batch
     timeBasis: inspection_month
     kind: REGISTERED
+    department: "质量售后部"
+    definition: "首次合格数量/投检数量"
+    limitations: "返工后合格不可回填"
+    tags: [质量]
   - code: AR
     name: 期末应收
     unit: CNY
@@ -209,6 +237,10 @@ metrics:
     grain: receivable_snapshot
     timeBasis: snapshot_period
     kind: REGISTERED
+    department: "财务部"
+    definition: "期末应收余额"
+    limitations: "月末时点；不可跨月累加"
+    tags: [应收, 现金]
   - code: AR_OVER
     name: 逾期应收
     unit: CNY
@@ -217,6 +249,10 @@ metrics:
     grain: receivable_snapshot
     timeBasis: snapshot_period
     kind: REGISTERED
+    department: "财务部"
+    definition: "逾期应收余额"
+    limitations: "月末时点；按逾期天数过滤"
+    tags: [应收, 风险]
   - code: AP
     name: 期末应付
     unit: CNY
@@ -225,6 +261,10 @@ metrics:
     grain: payable_snapshot
     timeBasis: snapshot_period
     kind: REGISTERED
+    department: "财务部"
+    definition: "期末应付余额"
+    limitations: "月末时点；不可跨月累加"
+    tags: [应付, 现金]
   - code: INV
     name: 期末库存
     unit: CNY
@@ -233,6 +273,10 @@ metrics:
     grain: inventory_snapshot
     timeBasis: snapshot_period
     kind: REGISTERED
+    department: "仓储物流部"
+    definition: "期末库存余额"
+    limitations: "月末时点；不可跨月累加"
+    tags: [库存]
   - code: CASH
     name: 期末现金
     unit: CNY
@@ -241,6 +285,10 @@ metrics:
     grain: enterprise_month
     timeBasis: snapshot_period
     kind: REGISTERED
+    department: "财务部"
+    definition: "期末现金余额"
+    limitations: "月末时点；不可跨月累加"
+    tags: [现金]
   - code: PAYROLL
     name: 部门薪酬
     unit: CNY
@@ -249,6 +297,10 @@ metrics:
     grain: employee_month
     timeBasis: period
     kind: REGISTERED
+    department: "人力资源部"
+    definition: "部门薪酬合计"
+    limitations: "按发生月归集"
+    tags: [人力, 成本]
   - code: FERR
     name: 预测偏差
     unit: QTY
@@ -257,6 +309,10 @@ metrics:
     grain: customer_product_month
     timeBasis: target_period
     kind: REGISTERED
+    department: "计划物控部"
+    definition: "预测数量与实际数量差异"
+    limitations: "预测版本需可追溯"
+    tags: [预测]
   - code: REWORK
     name: 返工成本项
     unit: CNY
@@ -265,6 +321,10 @@ metrics:
     grain: work_order
     timeBasis: occurrence_month
     kind: REGISTERED
+    department: "质量售后部"
+    definition: "返工人工成本"
+    limitations: "已含在实际人工成本中"
+    tags: [质量, 成本]
   - code: COGS
     name: 销售成本
     unit: CNY
@@ -273,6 +333,10 @@ metrics:
     grain: order_line
     timeBasis: signed_month
     kind: DERIVED
+    department: "财务部"
+    definition: "销售成本汇总"
+    limitations: "按签收月归集"
+    tags: [成本]
   - code: CONTRIB_RATE
     name: 订单贡献率
     unit: RATIO
@@ -281,6 +345,10 @@ metrics:
     grain: summary
     timeBasis: signed_month
     kind: DERIVED
+    department: "老板综合视角"
+    definition: "订单贡献÷净收入"
+    limitations: "分母为0返回空"
+    tags: [贡献率]
   - code: OP_RATE
     name: 经营利润率
     unit: RATIO
@@ -289,6 +357,10 @@ metrics:
     grain: enterprise_month
     timeBasis: period
     kind: DERIVED
+    department: "老板综合视角"
+    definition: "经营利润÷净收入"
+    limitations: "分母为0返回空"
+    tags: [利润率]
   - code: DUE_LINE_OTIF
     name: 到期行按时足量率
     unit: RATIO
@@ -297,6 +369,10 @@ metrics:
     grain: delivery_line
     timeBasis: signed_month
     kind: DERIVED
+    department: "销售部"
+    definition: "到期订单行按时足量率"
+    limitations: "无分母返回空"
+    tags: [交付, 履约]
   - code: DUE_ORDER_OTIF
     name: 到期整单按时足量率
     unit: RATIO
@@ -305,6 +381,10 @@ metrics:
     grain: order
     timeBasis: signed_month
     kind: DERIVED
+    department: "销售部"
+    definition: "到期整单按时足量率"
+    limitations: "整单按最晚承诺日聚合"
+    tags: [交付, 履约]
 
 rules:
   - code: D01

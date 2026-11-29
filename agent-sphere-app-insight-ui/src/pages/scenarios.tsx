@@ -97,7 +97,7 @@ export default function ScenariosPage() {
 
   return (
     <PageShell
-      title={t('menu.scenarios')}
+      title={t('pages.scenarios.title')}
       description={t('pages.scenarios.description')}
     >
       {failed ? (

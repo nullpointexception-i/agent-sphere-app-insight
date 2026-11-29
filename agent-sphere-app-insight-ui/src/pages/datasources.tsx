@@ -540,7 +540,7 @@ export default function DataSourcesPage() {
 
   return (
     <PageShell
-      title={t('menu.datasources')}
+      title={t('pages.datasources.title')}
       description={t('pages.datasources.description')}
     >
       {overlayVisible ? (

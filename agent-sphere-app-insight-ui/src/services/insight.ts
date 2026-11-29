@@ -1291,7 +1291,24 @@ export interface PackMetricDefinition {
   grain: string;
   timeBasis: string;
   kind: string;
+  department?: string | null;
+  definition?: string | null;
+  limitations?: string | null;
+  tags?: string[];
   version: string;
+}
+
+export interface PackMetricSeriesPoint {
+  period: string;
+  value: number | null;
+  datasetVersionId?: number | null;
+}
+
+export interface PackMetricSeries {
+  code: string;
+  name: string;
+  unit: string;
+  points: PackMetricSeriesPoint[];
 }
 
 export interface PackMetricResult {
@@ -1338,14 +1355,35 @@ export function executePackMetricAuto(
   );
 }
 
+export function getPackMetricSeries(
+  token: string,
+  code: string,
+  packCode: string,
+  periods: string[],
+) {
+  return api<PackMetricSeries>(
+    `${insightApiBase()}/pack-metrics/${code}/series`,
+    {
+      method: 'POST',
+      data: { packCode, periods },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
 export function getPackMetricResults(
   token: string,
   packCode: string,
   metricCode?: string,
+  period?: string,
 ) {
+  const params: Record<string, string> = { packCode };
+  if (metricCode) params.metricCode = metricCode;
+  if (period) params.period = period;
   return api<PackMetricResult[]>(`${insightApiBase()}/pack-metrics/results`, {
     method: 'GET',
-    params: metricCode ? { packCode, metricCode } : { packCode },
+    params,
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });

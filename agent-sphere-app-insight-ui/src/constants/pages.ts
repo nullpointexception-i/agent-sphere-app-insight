@@ -4,7 +4,7 @@ export interface PageMeta {
   titleKey: string;
   descKey: string;
   guideKey: string;
-  group: 'main' | 'more' | 'top' | 'hidden';
+  group: 'main' | 'more' | 'context' | 'top' | 'hidden';
 }
 
 export const PAGES: PageMeta[] = [
@@ -14,7 +14,7 @@ export const PAGES: PageMeta[] = [
     titleKey: 'menu.home',
     descKey: 'pages.overview.description',
     guideKey: 'guide.ask.text',
-    group: 'main',
+    group: 'hidden',
   },
   {
     key: 'profit',
@@ -22,7 +22,7 @@ export const PAGES: PageMeta[] = [
     titleKey: 'menu.profit',
     descKey: 'pages.profit.description',
     guideKey: 'guide.ask.text',
-    group: 'main',
+    group: 'context',
   },
   {
     key: 'worklist',
@@ -30,7 +30,7 @@ export const PAGES: PageMeta[] = [
     titleKey: 'menu.worklist',
     descKey: 'pages.worklist.description',
     guideKey: 'guide.ask.text',
-    group: 'more',
+    group: 'context',
   },
   {
     key: 'opportunities',
@@ -38,15 +38,7 @@ export const PAGES: PageMeta[] = [
     titleKey: 'menu.opportunities',
     descKey: 'pages.opportunities.description',
     guideKey: 'guide.ask.text',
-    group: 'more',
-  },
-  {
-    key: 'deepseek',
-    path: '/deepseek',
-    titleKey: 'menu.deepseek',
-    descKey: 'pages.deepseek.description',
-    guideKey: 'guide.ask.text',
-    group: 'more',
+    group: 'context',
   },
   {
     key: 'ask',
@@ -137,6 +129,14 @@ export const PAGES: PageMeta[] = [
     group: 'more',
   },
   {
+    key: 'deepseek',
+    path: '/deepseek',
+    titleKey: 'menu.deepseek',
+    descKey: 'pages.deepseek.description',
+    guideKey: 'guide.ask.text',
+    group: 'more',
+  },
+  {
     key: 'actions',
     path: '/actions',
     titleKey: 'menu.actions',
@@ -158,7 +158,7 @@ export const PAGES: PageMeta[] = [
     titleKey: 'menu.proposals',
     descKey: 'pages.proposals.description',
     guideKey: 'guide.proposals.text',
-    group: 'hidden',
+    group: 'context',
   },
   {
     key: 'plans',
@@ -166,7 +166,7 @@ export const PAGES: PageMeta[] = [
     titleKey: 'menu.plans',
     descKey: 'pages.plans.description',
     guideKey: 'guide.plans.text',
-    group: 'hidden',
+    group: 'context',
   },
   {
     key: 'reviews',

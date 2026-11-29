@@ -164,7 +164,7 @@ export default function SkillsPage() {
 
   return (
     <PageShell
-      title={t('menu.skills')}
+      title={t('pages.skills.title')}
       description={t('pages.skills.description')}
     >
       {failed ? (

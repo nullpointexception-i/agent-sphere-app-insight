@@ -1,5 +1,5 @@
 import { Line } from '@ant-design/plots';
-import { useIntl, useNavigate } from '@umijs/max';
+import { useIntl } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
 import {
   Alert,
@@ -8,117 +8,109 @@ import {
   Col,
   Descriptions,
   Drawer,
+  Empty,
+  Input,
   Row,
+  Segmented,
   Select,
+  Space,
   Table,
+  Tabs,
   Tag,
+  Typography,
 } from 'antd';
-import { useEffect, useState } from 'react';
-import { MetricCard } from '@/components/MetricCard';
+import { useEffect, useMemo, useState } from 'react';
 import { PageCapabilityAlert } from '@/components/PageCapabilityAlert';
 import { PageShell } from '@/components/PageShell';
 import { usePeriod } from '@/context/PeriodContext';
 import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   executePackMetricAuto,
-  getMetricBreakdown,
-  getMetricDefinitions,
-  getMetricSeries,
-  getOverview,
   getPackMetricDefinitions,
-  type MetricBreakdown,
-  type MetricDefinition,
-  type MetricSeries,
-  type OverviewVO,
+  getPackMetricResults,
+  getPackMetricSeries,
   type PackMetricDefinition,
   type PackMetricResult,
+  type PackMetricSeries,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-interface MetricRow {
-  key: string;
-  code: string;
-  unit: string;
-  value: number | null;
+const FAVORITES_KEY = 'insight.metricFavorites';
+
+function shiftMonth(period: string, delta: number) {
+  const [year, month] = period.split('-').map(Number);
+  if (!year || !month) return period;
+  const date = new Date(year, month - 1 + delta, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-const METRIC_NAMES: Record<string, string> = {
-  REV: 'pages.metrics.name.revenue',
-  GM: 'pages.metrics.name.grossProfit',
-  CONTRIB: 'pages.metrics.name.contribution',
-  OTD: 'pages.metrics.name.onTimeRate',
-  AR: 'pages.metrics.name.receivable',
-};
+function formatValue(value: number | null | undefined, unit?: string) {
+  if (value == null) return '-';
+  if (unit === 'RATIO') return `${(value * 100).toFixed(2)}%`;
+  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+}
 
-const METRIC_UNITS: Record<string, string> = {
-  REV: 'CNY',
-  GM: 'CNY',
-  CONTRIB: 'CNY',
-  OTD: 'RATIO',
-  AR: 'CNY',
-};
+function formatDelta(value: number | null, unit?: string) {
+  if (value == null) return '-';
+  const sign = value > 0 ? '+' : '';
+  if (unit === 'RATIO') return `${sign}${(value * 100).toFixed(2)} pp`;
+  return `${sign}${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
+
+function indexResults(items: PackMetricResult[]) {
+  const map: Record<string, PackMetricResult> = {};
+  for (const item of items) {
+    if (!item.metricCode) continue;
+    const existing = map[item.metricCode];
+    if (!existing || item.id > existing.id) {
+      map[item.metricCode] = item;
+    }
+  }
+  return map;
+}
 
 export default function MetricsPage() {
   const intl = useIntl();
-  const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
-  const [overview, setOverview] = useState<OverviewVO | null>(null);
-  const [definitions, setDefinitions] = useState<MetricDefinition[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [seriesCode, setSeriesCode] = useState('REV');
-  const [series, setSeries] = useState<MetricSeries | null>(null);
-  const [breakdown, setBreakdown] = useState<MetricBreakdown | null>(null);
-  const [detail, setDetail] = useState<MetricDefinition | null>(null);
-  const [packDefinitions, setPackDefinitions] = useState<
-    PackMetricDefinition[]
-  >([]);
-  const [packResult, setPackResult] = useState<PackMetricResult | null>(null);
-  const [packBusy, setPackBusy] = useState<string | null>(null);
-  const [packFailed, setPackFailed] = useState(false);
-  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
-  const t = (id: string) => intl.formatMessage({ id });
-  const { period, datasetVersionId } = usePeriod();
+  const { period } = usePeriod();
   const capability = usePageCapability('metrics');
-
-  useEffect(() => {
-    if (!token) return;
-    const versionId = datasetVersionId;
-    let active = true;
-    getOverview(
-      token,
-      Number.isFinite(versionId) && versionId > 0 ? versionId : undefined,
-    )
-      .then((data) => {
-        if (active) {
-          setOverview(data);
-          setFailed(false);
-        }
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    getMetricDefinitions(token)
-      .then((data) => {
-        if (active) setDefinitions(data);
-      })
-      .catch(() => {
-        // Definitions are optional for the cards; the table keeps its labels.
-      });
-    return () => {
-      active = false;
-    };
-  }, [token, datasetVersionId]);
+  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
+  const [definitions, setDefinitions] = useState<PackMetricDefinition[]>([]);
+  const [current, setCurrent] = useState<Record<string, PackMetricResult>>({});
+  const [previous, setPrevious] = useState<Record<string, PackMetricResult>>(
+    {},
+  );
+  const [query, setQuery] = useState('');
+  const [department, setDepartment] = useState('');
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem(FAVORITES_KEY);
+      return stored ? (JSON.parse(stored) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [tab, setTab] = useState('performance');
+  const [selected, setSelected] = useState<PackMetricDefinition | null>(null);
+  const [series, setSeries] = useState<PackMetricSeries | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busyCode, setBusyCode] = useState<string | null>(null);
+  const t = (id: string) => intl.formatMessage({ id });
 
   useEffect(() => {
     if (!token) return;
     let active = true;
     getPackMetricDefinitions(token, packCode)
-      .then((data) => {
-        if (active) setPackDefinitions(data);
+      .then((items) => {
+        if (active) {
+          setDefinitions(items);
+          setFailed(false);
+        }
       })
       .catch(() => {
-        if (active) setPackDefinitions([]);
+        if (active) setFailed(true);
       });
     return () => {
       active = false;
@@ -126,91 +118,214 @@ export default function MetricsPage() {
   }, [token, packCode]);
 
   useEffect(() => {
-    if (!token || !datasetVersionId) return;
+    if (!token || !period) return;
     let active = true;
-    getMetricSeries(token, seriesCode, datasetVersionId)
-      .then((data) => {
-        if (active) setSeries(data);
+    Promise.all([
+      getPackMetricResults(token, packCode, undefined, period),
+      getPackMetricResults(token, packCode, undefined, shiftMonth(period, -1)),
+    ])
+      .then(([currentItems, previousItems]) => {
+        if (!active) return;
+        setCurrent(indexResults(currentItems));
+        setPrevious(indexResults(previousItems));
       })
       .catch(() => {
-        if (active) setSeries(null);
-      });
-    getMetricBreakdown(token, seriesCode, datasetVersionId)
-      .then((data) => {
-        if (active) setBreakdown(data);
-      })
-      .catch(() => {
-        if (active) setBreakdown(null);
+        if (active) {
+          setCurrent({});
+          setPrevious({});
+        }
       });
     return () => {
       active = false;
     };
-  }, [token, seriesCode, datasetVersionId]);
+  }, [token, packCode, period]);
 
-  const metricValue = (code: string) =>
-    overview?.metrics?.find((item) => item.code === code)?.value ?? null;
+  const departments = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          definitions
+            .map((item) => item.department)
+            .filter((item): item is string => Boolean(item)),
+        ),
+      ).sort(),
+    [definitions],
+  );
 
-  const runPackMetric = async (code: string) => {
+  const filtered = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return definitions.filter((item) => {
+      if (department && item.department !== department) return false;
+      if (favoriteOnly && !favorites.includes(item.code)) return false;
+      if (!keyword) return true;
+      return [item.name, item.code, item.definition, item.formula]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(keyword);
+    });
+  }, [definitions, department, favoriteOnly, favorites, query]);
+
+  const toggleFavorite = (code: string) => {
+    const next = favorites.includes(code)
+      ? favorites.filter((item) => item !== code)
+      : [...favorites, code];
+    setFavorites(next);
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(next));
+  };
+
+  const openDetail = (definition: PackMetricDefinition) => {
+    setSelected(definition);
+    setSeries(null);
     if (!token) return;
-    setPackBusy(code);
+    const periods = Array.from({ length: 12 }, (_, index) =>
+      shiftMonth(period, index - 11),
+    );
+    getPackMetricSeries(token, definition.code, packCode, periods)
+      .then(setSeries)
+      .catch(() => setSeries(null));
+  };
+
+  const runMetric = async (code: string) => {
+    if (!token) return;
+    setBusyCode(code);
     try {
-      setPackResult(await executePackMetricAuto(token, code, packCode, period));
-      setPackFailed(false);
+      const result = await executePackMetricAuto(token, code, packCode, period);
+      setCurrent((items) => ({ ...items, [code]: result }));
+      setFailed(false);
     } catch {
-      setPackFailed(true);
+      setFailed(true);
     } finally {
-      setPackBusy(null);
+      setBusyCode(null);
     }
   };
 
-  const rows: MetricRow[] = Object.keys(METRIC_NAMES).map((code) => ({
-    key: code,
-    code,
-    unit: METRIC_UNITS[code],
-    value: metricValue(code),
-  }));
-
-  const definitionFor = (code: string) =>
-    definitions.find((item) => item.code === code);
-
-  const columns: TableColumnsType<MetricRow> = [
-    { title: t('pages.metrics.code'), dataIndex: 'code', width: 110 },
+  const managementColumns: TableColumnsType<PackMetricDefinition> = [
+    { title: t('pages.metrics.code'), dataIndex: 'code', width: 130 },
+    { title: t('pages.metrics.name'), dataIndex: 'name' },
     {
-      title: t('pages.metrics.name'),
-      dataIndex: 'code',
-      render: (code: string) => t(METRIC_NAMES[code]),
+      title: t('pages.metrics.department'),
+      dataIndex: 'department',
+      width: 140,
+      render: (value: string | null | undefined) => value ?? '-',
     },
     { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
-    {
-      title: t('pages.metrics.value'),
-      dataIndex: 'value',
-      width: 170,
-      render: (value: number | null) =>
-        value === null ? '-' : value.toLocaleString(),
-    },
-    {
-      title: t('pages.metrics.definition'),
-      dataIndex: 'code',
-      render: (code: string) =>
-        t(`pages.metrics.definition.${code.toLowerCase()}`),
-    },
+    { title: t('pages.metrics.definition'), dataIndex: 'definition' },
     {
       title: '',
-      width: 110,
-      render: (_, row) => (
+      width: 90,
+      render: (_, record) => (
         <Button
-          type="link"
           size="small"
-          onClick={() => setDetail(definitionFor(row.code) ?? null)}
+          loading={busyCode === record.code}
+          onClick={() => void runMetric(record.code)}
         >
-          {t('pages.metrics.detail')}
+          {t('pages.metrics.packExecute')}
         </Button>
       ),
     },
   ];
 
-  const chartData = (series?.points ?? []).filter(
-    (point) => point.value !== null,
+  const performance = (
+    <>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Input.Search
+          allowClear
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('pages.metrics.search')}
+          style={{ width: 280 }}
+        />
+        <Select
+          value={department}
+          onChange={setDepartment}
+          options={[
+            { value: '', label: t('pages.metrics.allDepartments') },
+            ...departments.map((item) => ({ value: item, label: item })),
+          ]}
+          style={{ width: 180 }}
+        />
+        <Segmented
+          value={favoriteOnly ? 'favorite' : 'all'}
+          onChange={(value) => setFavoriteOnly(value === 'favorite')}
+          options={[
+            { label: t('pages.metrics.favorites'), value: 'favorite' },
+            { label: t('pages.metrics.allMetrics'), value: 'all' },
+          ]}
+        />
+      </Space>
+      {filtered.length ? (
+        <Row gutter={[16, 16]}>
+          {filtered.map((definition) => {
+            const value = current[definition.code]?.value ?? null;
+            const previousValue = previous[definition.code]?.value ?? null;
+            const delta =
+              value != null && previousValue != null
+                ? value - previousValue
+                : null;
+            return (
+              <Col xs={24} md={12} xl={8} key={definition.code}>
+                <Card
+                  size="small"
+                  hoverable
+                  onClick={() => openDetail(definition)}
+                  extra={
+                    <Button
+                      size="small"
+                      type="text"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleFavorite(definition.code);
+                      }}
+                    >
+                      {favorites.includes(definition.code) ? '★' : '☆'}
+                    </Button>
+                  }
+                  title={
+                    <Space>
+                      <Typography.Text strong>
+                        {definition.name}
+                      </Typography.Text>
+                      <Tag>{definition.code}</Tag>
+                    </Space>
+                  }
+                >
+                  <Typography.Title level={4} style={{ margin: 0 }}>
+                    {formatValue(value, definition.unit)}
+                  </Typography.Title>
+                  <Typography.Text type="secondary">
+                    {t('pages.metrics.mom')}:{' '}
+                    {formatDelta(delta, definition.unit)}
+                  </Typography.Text>
+                  <Typography.Paragraph
+                    type="secondary"
+                    ellipsis={{ rows: 2 }}
+                    style={{ marginTop: 8, marginBottom: 0 }}
+                  >
+                    {definition.definition ?? definition.formula}
+                  </Typography.Paragraph>
+                  <Typography.Link style={{ marginTop: 8, display: 'block' }}>
+                    {t('pages.metrics.detailOpen')} →
+                  </Typography.Link>
+                </Card>
+              </Col>
+            );
+          })}
+        </Row>
+      ) : (
+        <Empty description={t('pages.metrics.packEmpty')} />
+      )}
+    </>
+  );
+
+  const management = (
+    <Table
+      size="small"
+      rowKey="code"
+      pagination={false}
+      dataSource={definitions}
+      columns={managementColumns}
+    />
   );
 
   return (
@@ -227,197 +342,92 @@ export default function MetricsPage() {
           title={t('pages.metrics.loadFailed')}
         />
       ) : null}
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        {Object.keys(METRIC_NAMES).map((code) => (
-          <Col span={6} key={code}>
-            <MetricCard
-              title={t(METRIC_NAMES[code])}
-              value={metricValue(code)}
-              suffix={
-                METRIC_UNITS[code] === 'CNY' ? t('common.unit.yuan') : undefined
-              }
-              precision={2}
-            />
-          </Col>
-        ))}
-      </Row>
-      <Card size="small" title={t('pages.metrics.tableTitle')}>
-        <Table
-          size="small"
-          rowKey="key"
-          columns={columns}
-          dataSource={rows}
-          pagination={false}
-        />
-      </Card>
-      <Card
-        size="small"
-        style={{ marginTop: 16 }}
-        title={t('pages.metrics.seriesTitle')}
-        extra={
-          <Select
-            size="small"
-            value={seriesCode}
-            options={Object.keys(METRIC_NAMES).map((code) => ({
-              value: code,
-              label: code,
-            }))}
-            onChange={setSeriesCode}
-            style={{ width: 120 }}
-          />
-        }
-      >
-        {chartData.length ? (
-          <Line
-            data={chartData.map((point) => ({
-              version: point.datasetVersion,
-              value: point.value,
-            }))}
-            xField="version"
-            yField="value"
-            height={240}
-            point={{ size: 3 }}
-          />
-        ) : null}
-        <Table
-          size="small"
-          rowKey="datasetVersion"
-          pagination={false}
-          dataSource={series?.points ?? []}
-          locale={{ emptyText: t('pages.metrics.seriesEmpty') }}
-          columns={[
-            {
-              title: t('pages.trusted.asOf'),
-              dataIndex: 'asOf',
-              width: 140,
-            },
-            {
-              title: t('pages.trusted.datasetVersion'),
-              dataIndex: 'datasetVersion',
-            },
-            {
-              title: t('pages.metrics.value'),
-              dataIndex: 'value',
-              width: 180,
-              render: (value: number | null) =>
-                value === null ? '-' : value.toLocaleString(),
-            },
-          ]}
-        />
-      </Card>
-      <Card
-        size="small"
-        style={{ marginTop: 16 }}
-        title={t('pages.metrics.breakdownTitle')}
-        extra={
-          <Button size="small" onClick={() => navigate('/strategy')}>
-            {t('menu.strategy')}
-          </Button>
-        }
-      >
-        <Table
-          size="small"
-          rowKey="objectKey"
-          pagination={false}
-          dataSource={breakdown?.items ?? []}
-          locale={{ emptyText: t('pages.metrics.breakdownEmpty') }}
-          columns={[
-            { title: t('pages.metrics.dimension'), dataIndex: 'objectKey' },
-            {
-              title: t('pages.metrics.value'),
-              dataIndex: 'value',
-              width: 180,
-              render: (value: number | null) =>
-                value === null ? '-' : value.toLocaleString(),
-            },
-          ]}
-        />
-      </Card>
-
-      <Card
-        size="small"
-        style={{ marginTop: 16 }}
-        title={t('pages.metrics.packTitle')}
-      >
-        {packFailed ? (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 12 }}
-            title={t('pages.metrics.packFailed')}
-          />
-        ) : null}
-        <Table<PackMetricDefinition>
-          size="small"
-          rowKey="code"
-          pagination={false}
-          dataSource={packDefinitions}
-          locale={{ emptyText: t('pages.metrics.packEmpty') }}
-          columns={[
-            { title: t('pages.metrics.code'), dataIndex: 'code', width: 100 },
-            { title: t('pages.metrics.name'), dataIndex: 'name' },
-            { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
-            {
-              title: t('pages.metrics.packFormula'),
-              dataIndex: 'formula',
-              ellipsis: true,
-            },
-            {
-              title: '',
-              width: 100,
-              render: (_, record) => (
-                <Button
-                  size="small"
-                  loading={packBusy === record.code}
-                  onClick={() => void runPackMetric(record.code)}
-                >
-                  {t('pages.metrics.packExecute')}
-                </Button>
-              ),
-            },
-          ]}
-        />
-        {packResult ? (
-          <Alert
-            type="success"
-            showIcon
-            style={{ marginTop: 12 }}
-            title={`${packResult.metricCode}: ${packResult.value ?? '-'} ${
-              packResult.unit ?? ''
-            }`}
-            description={`${t('pages.metrics.packResult')} · dataset ${
-              packResult.datasetVersionId
-            }`}
-          />
-        ) : null}
-      </Card>
-
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        items={[
+          {
+            key: 'performance',
+            label: t('pages.metrics.tab.performance'),
+            children: performance,
+          },
+          {
+            key: 'management',
+            label: t('pages.metrics.tab.management'),
+            children: management,
+          },
+        ]}
+      />
       <Drawer
-        open={Boolean(detail)}
-        title={t('pages.metrics.detailTitle')}
-        size={420}
-        onClose={() => setDetail(null)}
+        open={Boolean(selected)}
+        size={620}
+        title={selected?.name}
+        onClose={() => setSelected(null)}
       >
-        <Descriptions column={1} size="small">
-          <Descriptions.Item label={t('pages.metrics.code')}>
-            {detail?.code}
-          </Descriptions.Item>
-          <Descriptions.Item label={t('pages.metrics.name')}>
-            {detail?.name}
-          </Descriptions.Item>
-          <Descriptions.Item label={t('pages.metrics.unit')}>
-            {detail?.unit}
-          </Descriptions.Item>
-          <Descriptions.Item label={t('pages.metrics.definition')}>
-            {detail?.definition ?? '-'}
-          </Descriptions.Item>
-          <Descriptions.Item label={t('pages.metrics.limitations')}>
-            {detail?.limitations ?? '-'}
-          </Descriptions.Item>
-          <Descriptions.Item label={t('common.version')}>
-            <Tag>{detail?.version ?? '-'}</Tag>
-          </Descriptions.Item>
-        </Descriptions>
+        {selected ? (
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+            <Descriptions column={2} size="small">
+              <Descriptions.Item label={t('pages.metrics.code')}>
+                {selected.code}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.metrics.unit')}>
+                {selected.unit}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.metrics.department')}>
+                {selected.department ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.version')}>
+                {selected.version}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.metrics.definition')} span={2}>
+                {selected.definition ?? selected.formula}
+              </Descriptions.Item>
+              <Descriptions.Item
+                label={t('pages.metrics.limitations')}
+                span={2}
+              >
+                {selected.limitations ?? '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Card size="small" title={t('pages.metrics.series')}>
+              {series?.points?.some((point) => point.value != null) ? (
+                <Line
+                  data={series.points
+                    .filter((point) => point.value != null)
+                    .map((point) => ({
+                      period: point.period,
+                      value: point.value,
+                    }))}
+                  xField="period"
+                  yField="value"
+                  height={220}
+                  point={{ size: 3 }}
+                />
+              ) : (
+                <Empty description={t('pages.metrics.noData')} />
+              )}
+              <Table
+                size="small"
+                rowKey="period"
+                pagination={false}
+                dataSource={series?.points ?? []}
+                columns={[
+                  {
+                    title: t('pages.metrics.code'),
+                    dataIndex: 'period',
+                    width: 120,
+                  },
+                  {
+                    title: t('pages.metrics.value'),
+                    dataIndex: 'value',
+                    render: (value: number | null) =>
+                      formatValue(value, selected.unit),
+                  },
+                ]}
+              />
+            </Card>
+          </Space>
+        ) : null}
       </Drawer>
     </PageShell>
   );

@@ -7,13 +7,16 @@ import com.buukle.agent.insight.module.dataset.service.DatasetService;
 import com.buukle.agent.insight.module.dataset.service.FieldMappingService;
 import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.entity.MetricResult;
+import com.buukle.agent.insight.module.metric.dto.PackMetricSeriesVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -79,6 +82,26 @@ public class MetricExecutionService {
             }
         }
         throw new IllegalArgumentException("no dataset version can compute metric: " + metricCode);
+    }
+
+    /** Computes one metric for each requested period; missing periods return a null value. */
+    @Transactional
+    public PackMetricSeriesVO series(Long tenantId, String packCode, String metricCode,
+                                     List<String> periods) {
+        MetricDefinition definition = definitionService.require(
+                tenantId, packCode, metricCode, null);
+        List<PackMetricSeriesVO.Point> points = new ArrayList<>();
+        for (String period : periods) {
+            try {
+                MetricResult result = executeAuto(tenantId, packCode, metricCode, period);
+                points.add(new PackMetricSeriesVO.Point(
+                        period, result.getValue(), result.getDatasetVersionId()));
+            } catch (IllegalArgumentException e) {
+                points.add(new PackMetricSeriesVO.Point(period, null, null));
+            }
+        }
+        return new PackMetricSeriesVO(definition.getMetricCode(), definition.getName(),
+                definition.getUnit(), points);
     }
 
     private MetricResult evaluate(Long tenantId, String packCode, MetricDefinition definition,

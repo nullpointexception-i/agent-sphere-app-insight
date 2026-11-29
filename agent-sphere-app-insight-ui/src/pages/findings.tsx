@@ -202,7 +202,7 @@ export default function FindingsPage() {
 
   return (
     <PageShell
-      title={t('menu.findings')}
+      title={t('pages.findings.title')}
       description={t('pages.findings.description')}
     >
       <PageCapabilityAlert capability={capability} />

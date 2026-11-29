@@ -60,9 +60,13 @@ export default function WorklistPage() {
         />
       ) : null}
       <Space style={{ marginBottom: 12 }} wrap>
-        <Button onClick={() => navigate('/actions')}>
-          {t('menu.actions')}
+        <Button onClick={() => navigate('/opportunities')}>
+          {t('menu.opportunities')}
         </Button>
+        <Button onClick={() => navigate('/proposals')}>
+          {t('menu.proposals')}
+        </Button>
+        <Button onClick={() => navigate('/plans')}>{t('menu.plans')}</Button>
         <Button onClick={() => navigate('/findings')}>
           {t('menu.findings')}
         </Button>

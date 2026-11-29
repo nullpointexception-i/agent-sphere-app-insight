@@ -1,8 +1,10 @@
 package com.buukle.agent.insight.module.metric.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.buukle.agent.insight.infra.persistence.JsonbTypeHandler;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -24,6 +26,13 @@ public class MetricDefinition {
     private String grain;
     private String timeBasis;
     private String kind;
+    private String department;
+    private String definition;
+    private String limitations;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String tags;
+
     private String version;
     private String status;
     private Boolean deleteFlag;
