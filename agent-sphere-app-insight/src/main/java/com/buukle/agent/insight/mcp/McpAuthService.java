@@ -3,21 +3,20 @@ package com.buukle.agent.insight.mcp;
 import com.buukle.agent.insight.security.AsIntrospectPort;
 import com.buukle.agent.insight.security.IntrospectUnavailableException;
 import com.buukle.agent.insight.security.dto.AsClaims;
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpHeaders;
+import io.modelcontextprotocol.common.McpTransportContext;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
- * Verifies the AgentSphere user token forwarded by AgentSphere when it calls this MCP server.
+ * Authenticates MCP callers by introspecting the AgentSphere user token they forward.
  *
  * <p>The token is the caller's own opaque AS token; introspection resolves tenant and user, so the
- * MCP server never needs a shared secret or identity headers that AgentSphere would have to forge.
+ * MCP server needs no shared secret and no identity headers that AgentSphere would have to forge.
+ * Used by both the transport security validator (initialize / tools/list / tools/call) and the tool
+ * methods (depth-in-depth identity resolution).
  */
 @Service
 public class McpAuthService {
-
-    private static final String BEARER_PREFIX = "Bearer ";
 
     private final AsIntrospectPort introspectPort;
 
@@ -25,12 +24,18 @@ public class McpAuthService {
         this.introspectPort = introspectPort;
     }
 
-    public McpIdentity authenticate(HttpServletRequest request) {
-        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (!StringUtils.hasText(authorization) || !authorization.startsWith(BEARER_PREFIX)) {
+    /** Resolves the caller from the per-request MCP transport context. */
+    public McpIdentity authenticate(McpTransportContext context) {
+        Object raw = context == null ? null : context.get(McpConstants.CTX_KEY_AUTHORIZATION);
+        return authenticateHeader(raw == null ? null : String.valueOf(raw));
+    }
+
+    /** Resolves the caller from a raw {@code Authorization} header value. */
+    public McpIdentity authenticateHeader(String authorization) {
+        if (!StringUtils.hasText(authorization) || !authorization.startsWith(McpConstants.BEARER_PREFIX)) {
             throw new McpAuthException("missing bearer token");
         }
-        String token = authorization.substring(BEARER_PREFIX.length()).trim();
+        String token = authorization.substring(McpConstants.BEARER_PREFIX.length()).trim();
         if (!StringUtils.hasText(token)) {
             throw new McpAuthException("missing bearer token");
         }

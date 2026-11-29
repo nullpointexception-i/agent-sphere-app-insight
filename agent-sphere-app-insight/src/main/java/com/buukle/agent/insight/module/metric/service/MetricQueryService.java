@@ -18,6 +18,7 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Set;
 
 /** Executes registered metrics over imported JSONB rows. */
 @Service
@@ -27,6 +28,7 @@ public class MetricQueryService {
     private static final String AGG_RATIO = "RATIO";
     private static final int RATIO_SCALE = 4;
     private static final int BREAKDOWN_LIMIT = 50;
+    private static final int QUERYABLE_VERSION_SCAN_LIMIT = 200;
 
     private final MetricMapper metricMapper;
     private final DatasetVersionMapper datasetVersionMapper;
@@ -39,6 +41,51 @@ public class MetricQueryService {
         this.datasetVersionMapper = datasetVersionMapper;
         this.fieldMappingMapper = fieldMappingMapper;
         this.datasetRowMapper = datasetRowMapper;
+    }
+
+    public DatasetVersion latestQueryable(Long tenantId) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        Set<String> fields = new java.util.HashSet<>();
+        for (Metric metric : metricMapper.selectList(Wrappers.<Metric>lambdaQuery()
+                .in(Metric::getTenantId, 0L, tenantId)
+                .eq(Metric::getStatus, "ACTIVE")
+                .eq(Metric::getDeleteFlag, false))) {
+            addField(fields, metric.getSource());
+            addField(fields, metric.getNumeratorField());
+            addField(fields, metric.getDenominatorField());
+        }
+        List<DatasetVersion> versions = datasetVersionMapper.selectList(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getDeleteFlag, false)
+                        .orderByDesc(DatasetVersion::getId)
+                        .last("LIMIT " + QUERYABLE_VERSION_SCAN_LIMIT));
+        if (versions.isEmpty()) {
+            return null;
+        }
+        if (fields.isEmpty()) {
+            return versions.get(0);
+        }
+        // The newest version is not necessarily the reportable fact table: tenants also import
+        // dimension/reference worksheets. Prefer the newest version that maps at least one metric field.
+        for (DatasetVersion version : versions) {
+            Long mapped = fieldMappingMapper.selectCount(Wrappers.<FieldMapping>lambdaQuery()
+                    .eq(FieldMapping::getDatasetVersionId, version.getId())
+                    .in(FieldMapping::getSemanticField, fields)
+                    .eq(FieldMapping::getDeleteFlag, false));
+            if (mapped != null && mapped > 0) {
+                return version;
+            }
+        }
+        return versions.get(0);
+    }
+
+    private static void addField(Set<String> fields, String field) {
+        if (StringUtils.hasText(field)) {
+            fields.add(field.trim());
+        }
     }
 
     public MetricResultVO query(String code, Long datasetVersionId, Long tenantId) {

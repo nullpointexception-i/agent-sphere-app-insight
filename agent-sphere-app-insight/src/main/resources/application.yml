@@ -5,6 +5,24 @@ server:
 spring:
   application:
     name: agent-sphere-app-insight
+  ai:
+    mcp:
+      server:
+        enabled: ${INSIGHT_MCP_ENABLED:true}
+        name: insight-mcp
+        version: 1.0.0
+        type: SYNC
+        protocol: STATELESS
+        annotation-scanner:
+          enabled: true
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+        streamable-http:
+          mcp-endpoint: /mcp
+          disallow-delete: true
   datasource:
     url: jdbc:postgresql://${INSIGHT_DB_HOST:localhost}:${INSIGHT_DB_PORT:5434}/${INSIGHT_DB_NAME:buukle_insight_20260101}
     username: ${INSIGHT_DB_USERNAME:insight}
@@ -35,10 +53,6 @@ insight:
     service-token: ${AS_SERVICE_TOKEN:dev-service-token}
     hmac-secret: ${AS_HMAC_SECRET:dev-hmac-secret}
     cache-ttl-seconds: 60
-  mcp:
-    service-token: ${INSIGHT_SERVICE_TOKEN:dev-insight-service-token}
-    hmac-secret: ${INSIGHT_HMAC_SECRET:dev-insight-hmac-secret}
-    require-signature: ${INSIGHT_MCP_REQUIRE_SIGNATURE:false}
   job:
     poll-interval-ms: ${INSIGHT_JOB_POLL_MS:3000}
 
