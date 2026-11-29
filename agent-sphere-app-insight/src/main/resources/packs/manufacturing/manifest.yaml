@@ -678,6 +678,33 @@ datasets:
     grain: employee
     periodField: 入职日期
 
+reportChapters:
+  - code: SUMMARY
+    title: 经营摘要
+    description: 本期核心结论与关键变化
+    renderer: summary
+    defaultSelected: true
+    sort: 10
+  - code: METRICS
+    title: 核心指标
+    description: 收入、毛利、贡献与履约
+    renderer: metrics
+    metricCodes: [REV, GM, GMR, CONTRIB, OTD, AR_OVER]
+    defaultSelected: true
+    sort: 20
+  - code: FINDINGS
+    title: 问题与证据
+    description: 规则命中、风险金额与来源
+    renderer: findings
+    defaultSelected: true
+    sort: 30
+  - code: ACTIONS
+    title: 行动与复盘
+    description: 决策、执行与效果
+    renderer: actions
+    defaultSelected: false
+    sort: 40
+
 pages:
   - key: home
     group: main

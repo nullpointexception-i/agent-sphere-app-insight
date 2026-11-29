@@ -1590,6 +1590,16 @@ export interface PackManifestDataset {
   grain: string;
 }
 
+export interface PackReportChapter {
+  code: string;
+  title: string;
+  description?: string | null;
+  renderer?: string | null;
+  metricCodes?: string[];
+  defaultSelected?: boolean | null;
+  sort?: number | null;
+}
+
 export interface PackManifestView {
   code: string;
   name: string;
@@ -1599,6 +1609,7 @@ export interface PackManifestView {
   objectTypes: PackManifestObjectType[];
   metrics: PackManifestMetric[];
   rules: PackManifestRule[];
+  reportChapters?: PackReportChapter[];
   pages: PackManifestPage[];
   datasets: PackManifestDataset[];
 }

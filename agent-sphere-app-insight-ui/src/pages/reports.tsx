@@ -23,9 +23,11 @@ import {
   createReport,
   createReportTemplate,
   downloadReportHtml,
+  getPackManifest,
   getReportHtml,
   getReports,
   getReportTemplates,
+  type PackReportChapter,
   publishReportTemplate,
   type ReportCompare,
   type ReportItem,
@@ -42,10 +44,12 @@ export default function ReportsPage() {
   const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
+  const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const { period, datasetVersionId } = usePeriod();
   const capability = usePageCapability('reports');
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [sections, setSections] = useState<string[]>(DEFAULT_SECTIONS);
+  const [chapters, setChapters] = useState<PackReportChapter[]>([]);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [templates, setTemplates] = useState<ReportTemplateItem[]>([]);
@@ -77,6 +81,22 @@ export default function ReportsPage() {
   useEffect(() => {
     load();
   }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    getPackManifest(token, packCode)
+      .then((manifest) => {
+        const list = [...(manifest.reportChapters ?? [])].sort(
+          (left, right) => (left.sort ?? 0) - (right.sort ?? 0),
+        );
+        setChapters(list);
+        const defaults = list
+          .filter((chapter) => chapter.defaultSelected !== false)
+          .map((chapter) => chapter.code);
+        if (defaults.length) setSections(defaults);
+      })
+      .catch(() => setChapters([]));
+  }, [token, packCode]);
 
   const create = async () => {
     if (!token) {
@@ -353,9 +373,15 @@ export default function ReportsPage() {
         <Checkbox.Group
           value={sections}
           onChange={(values) => setSections(values as string[])}
-          options={SECTIONS.map((section) => ({
-            value: section,
-            label: t(`pages.reports.section.${section}`),
+          options={(chapters.length
+            ? chapters
+            : SECTIONS.map((section) => ({
+                code: section,
+                title: t(`pages.reports.section.${section}`),
+              }))
+          ).map((chapter) => ({
+            value: chapter.code,
+            label: chapter.title,
           }))}
         />
       </Card>

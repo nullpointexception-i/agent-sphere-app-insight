@@ -23,6 +23,7 @@ public record PackManifest(
         List<Rule> rules,
         List<Scenario> scenarios,
         List<ReportTemplate> reportTemplates,
+        List<ReportChapter> reportChapters,
         List<Page> pages,
         List<DatasetBinding> datasets,
         List<SemanticField> semanticFields,
@@ -35,6 +36,7 @@ public record PackManifest(
         rules = immutable(rules);
         scenarios = immutable(scenarios);
         reportTemplates = immutable(reportTemplates);
+        reportChapters = immutable(reportChapters);
         pages = immutable(pages);
         datasets = immutable(datasets);
         semanticFields = immutable(semanticFields);
@@ -48,7 +50,8 @@ public record PackManifest(
                         List<ReportTemplate> reportTemplates, List<Page> pages,
                         List<DatasetBinding> datasets, List<SemanticField> semanticFields) {
         this(code, name, version, compatibleCore, status, objectTypes, relations, metrics,
-                rules, scenarios, reportTemplates, pages, datasets, semanticFields, List.of());
+                rules, scenarios, reportTemplates, List.of(), pages, datasets, semanticFields,
+                List.of());
     }
 
     /** Backward-compatible constructor for callers that do not declare semantic aliases. */
@@ -58,7 +61,7 @@ public record PackManifest(
                         List<ReportTemplate> reportTemplates, List<Page> pages,
                         List<DatasetBinding> datasets) {
         this(code, name, version, compatibleCore, status, objectTypes, relations, metrics,
-                rules, scenarios, reportTemplates, pages, datasets, List.of(), List.of());
+                rules, scenarios, reportTemplates, List.of(), pages, datasets, List.of(), List.of());
     }
 
     /** Backward-compatible constructor for callers that do not declare dataset bindings. */
@@ -67,7 +70,7 @@ public record PackManifest(
                         List<Metric> metrics, List<Rule> rules, List<Scenario> scenarios,
                         List<ReportTemplate> reportTemplates, List<Page> pages) {
         this(code, name, version, compatibleCore, status, objectTypes, relations, metrics,
-                rules, scenarios, reportTemplates, pages, List.of(), List.of(), List.of());
+                rules, scenarios, reportTemplates, List.of(), pages, List.of(), List.of(), List.of());
     }
 
     private static <T> List<T> immutable(List<T> value) {
@@ -143,6 +146,24 @@ public record PackManifest(
             List<String> sections) {
         public ReportTemplate {
             sections = sections == null ? List.of() : List.copyOf(sections);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReportChapter(
+            String code,
+            String title,
+            String description,
+            String renderer,
+            List<String> metricCodes,
+            Boolean defaultSelected,
+            Integer sort) {
+        public ReportChapter {
+            metricCodes = metricCodes == null ? List.of() : List.copyOf(metricCodes);
+        }
+
+        public boolean isDefaultSelected() {
+            return !Boolean.FALSE.equals(defaultSelected);
         }
     }
 
