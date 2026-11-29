@@ -21,7 +21,7 @@ spec:
             - containerPort: 8082
           env:
             - name: AS_BASE_URL
-              value: http://agent-sphere-api:8080
+              value: http://backend.agent-sphere.svc.cluster.local:8080
             - name: INSIGHT_JOB_POLL_MS
               value: "3000"
             - name: JAVA_TOOL_OPTIONS

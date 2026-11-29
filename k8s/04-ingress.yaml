@@ -4,10 +4,18 @@ metadata:
   name: insight
   namespace: insight
   annotations:
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    # Strip the public prefixes before forwarding to the services:
+    #   /apps/insight/...     -> /...            (insight-ui)
+    #   /industry/insight/... -> /api/v1/insight/... (insight-api)
+    traefik.ingress.kubernetes.io/router.middlewares: insight-insight-ui-strip@kubernetescrd,insight-insight-api-strip@kubernetescrd
 spec:
+  ingressClassName: traefik
+  tls:
+    # Reuse the existing as.buukle.top certificate managed by the AS ingress.
+    - hosts:
+        - as.buukle.top
   rules:
-    - host: as.example.com
+    - host: as.buukle.top
       http:
         paths:
           - path: /apps/insight
