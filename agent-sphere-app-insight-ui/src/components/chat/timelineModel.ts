@@ -26,17 +26,34 @@ export function formatDuration(ms?: number | null): string {
   return rest ? `${minutes}m${rest}s` : `${minutes}m`;
 }
 
-export function prettyJson(value?: string | null): string {
-  if (!value) return '';
+export function prettyJson(value?: unknown): string {
+  if (value == null || value === '') return '';
+  if (typeof value === 'string') {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2);
+    } catch {
+      return value;
+    }
+  }
   try {
-    return JSON.stringify(JSON.parse(value), null, 2);
+    return JSON.stringify(value, null, 2);
   } catch {
-    return value;
+    return String(value);
   }
 }
 
-export function toolResultText(value?: string | null): string {
-  if (!value) return '';
+export function toolResultText(value?: unknown): string {
+  if (value == null || value === '') return '';
+  if (typeof value !== 'string') {
+    if (Array.isArray((value as any)?.content)) {
+      const text = (value as any).content
+        .map((item: any) => (typeof item?.text === 'string' ? item.text : ''))
+        .filter(Boolean)
+        .join('\n');
+      return text || prettyJson(value);
+    }
+    return prettyJson(value);
+  }
   try {
     const parsed = JSON.parse(value);
     if (Array.isArray(parsed?.content)) {
@@ -61,6 +78,11 @@ export function finishSummary(row: ChatTimelineRow): string {
   if (name !== 'builtin_12' && display !== 'Finish') return '';
   for (const raw of [content.args, content.artifact, content.argumentsJson]) {
     if (!raw) continue;
+    if (typeof raw === 'object') {
+      const summary = (raw as any)?.summary;
+      if (typeof summary === 'string' && summary.trim()) return summary.trim();
+      continue;
+    }
     try {
       const parsed = JSON.parse(String(raw));
       if (typeof parsed?.summary === 'string' && parsed.summary.trim()) {
@@ -117,7 +139,17 @@ function mergeContent(
   incoming: Record<string, any> | null | undefined,
 ) {
   const content = { ...(existing ?? {}), ...(incoming ?? {}) };
-  for (const field of ['reply', 'thinking', 'text']) {
+  const preserved = [
+    'reply',
+    'thinking',
+    'text',
+    'description',
+    'response',
+    'options',
+    'type',
+    'clarificationId',
+  ];
+  for (const field of preserved) {
     if (!content[field] && existing?.[field]) {
       content[field] = existing[field];
     }
@@ -137,12 +169,29 @@ export function mergeTimelineRows(
       .map((row) => String(row.content?.text ?? '').trim())
       .filter(Boolean),
   );
+  const incomingClarifications = new Set(
+    incoming
+      .filter((row) => row.kind === 'clarification')
+      .map((row) => String(row.content?.clarificationId ?? '').trim())
+      .filter(Boolean),
+  );
   const map = new Map<number, ChatTimelineRow>();
   for (const row of previous) {
     if (
       row.seq < 0 &&
       row.kind === 'user' &&
       incomingUserText.has(String(row.content?.text ?? '').trim())
+    ) {
+      continue;
+    }
+    // Streamed clarification events have no timeline seq; once the authoritative
+    // row arrives, drop the optimistic duplicate with the same clarificationId.
+    if (
+      row.seq < 0 &&
+      row.kind === 'clarification' &&
+      incomingClarifications.has(
+        String(row.content?.clarificationId ?? '').trim(),
+      )
     ) {
       continue;
     }
@@ -160,8 +209,40 @@ export function mergeTimelineRows(
   return [...map.values()].sort((a, b) => a.seq - b.seq);
 }
 
-/** Appends streamed tokens to an assistant row, creating it when necessary. */
-export function appendAssistantDelta(
+/**
+ * Updates a clarification in place when streamed events arrive without a seq.
+ * Keeps the authoritative seq and never downgrades an answered row back to pending.
+ */
+export function mergeClarificationRow(
+  previous: ChatTimelineRow[],
+  incoming: ChatTimelineRow,
+): ChatTimelineRow[] {
+  const clarificationId = String(
+    incoming.content?.clarificationId ?? '',
+  ).trim();
+  if (!clarificationId) return mergeTimelineRows(previous, [incoming]);
+  const index = previous.findIndex(
+    (row) =>
+      row.kind === 'clarification' &&
+      String(row.content?.clarificationId ?? '').trim() === clarificationId,
+  );
+  if (index < 0) return mergeTimelineRows(previous, [incoming]);
+  const existing = previous[index];
+  const answered =
+    displayState(existing).toUpperCase() === 'ANSWERED' &&
+    String(incoming.state ?? '').toUpperCase() === 'PENDING';
+  const next = previous.slice();
+  next[index] = {
+    ...existing,
+    ...incoming,
+    seq: existing.seq,
+    state: answered ? existing.state : (incoming.state ?? existing.state),
+    content: mergeContent(existing.content, incoming.content),
+  };
+  return next;
+}
+
+/** Appends streamed tokens to an assistant row, creating it when necessary. */ export function appendAssistantDelta(
   previous: ChatTimelineRow[],
   input: {
     seq?: number;

@@ -24,6 +24,7 @@ import { ChatTimeline } from '@/components/chat/ChatTimeline';
 import {
   appendAssistantDelta,
   finishSummary,
+  mergeClarificationRow,
   mergeTimelineRows,
 } from '@/components/chat/timelineModel';
 import {
@@ -31,6 +32,7 @@ import {
   type ChatSessionSummary,
   type ChatTimelinePage,
   type ChatTimelineRow,
+  clarifyRun,
   connectChatStream,
   createChatSession,
   getChatRuntimeState,
@@ -128,6 +130,11 @@ export default function ChatPage() {
     localStorage.getItem(DATASET_VERSION_KEY) ?? 0,
   );
   const hasConversation = timeline.length > 0;
+  const hasPendingClarification = timeline.some(
+    (row) =>
+      row.kind === 'clarification' &&
+      String(row.content?.state ?? row.state ?? '').toUpperCase() === 'PENDING',
+  );
   const sessionKey = `${SESSION_KEY_PREFIX}${sceneId}.${user.id ?? 0}`;
 
   const handleScroll = () => {
@@ -270,6 +277,26 @@ export default function ChatPage() {
     }
   };
 
+  /** Answers one clarification card; the parked run resumes on the same SSE stream. */
+  const respondClarification = async ({
+    runId,
+    clarificationId,
+    response,
+  }: {
+    runId?: number | null;
+    clarificationId: string;
+    response: string;
+  }) => {
+    const sid = sessionRef.current;
+    if (!token || !sid || !runId) {
+      throw new Error('clarification is not ready');
+    }
+    await clarifyRun(token, sid, runId, response, clarificationId);
+    setBusy(true);
+    void refreshRuntimeState(sid);
+    void refreshTail(sid);
+  };
+
   const saveRunAnalysis = async (sid: number, runId: number) => {
     if (!runId || savedRunsRef.current.has(runId)) return;
     const rows = timelineRef.current.filter(
@@ -374,7 +401,7 @@ export default function ChatPage() {
       return;
     }
     if (event.type === 'clarification') {
-      mergeRows([event.row]);
+      setTimelineRows((previous) => mergeClarificationRow(previous, event.row));
       setBusy(false);
       return;
     }
@@ -639,7 +666,7 @@ export default function ChatPage() {
       setError(t('pages.chat.noToken'));
       return;
     }
-    if (!question || busy) return;
+    if (!question || busy || hasPendingClarification) return;
     if (!Number.isFinite(scene) || scene <= 0) {
       setError(t('pages.chat.noScene'));
       return;
@@ -692,9 +719,21 @@ export default function ChatPage() {
         padding: '8px 10px 6px 12px',
       }}
     >
+      {hasPendingClarification ? (
+        <div
+          style={{
+            padding: '2px 2px 6px',
+            color: '#b45309',
+            fontSize: 12,
+          }}
+        >
+          {t('pages.chat.clarification.pendingHint')}
+        </div>
+      ) : null}
       <Input.TextArea
         variant="borderless"
         value={draft}
+        disabled={hasPendingClarification}
         onChange={(event) => setDraft(event.target.value)}
         placeholder={t('pages.chat.heroPlaceholder')}
         autoSize={{ minRows: 1, maxRows: 4 }}
@@ -762,7 +801,7 @@ export default function ChatPage() {
             size="small"
             icon={<ArrowUpOutlined />}
             loading={busy}
-            disabled={!draft.trim() && !busy}
+            disabled={hasPendingClarification || (!draft.trim() && !busy)}
             onClick={() => void send()}
             style={{ width: 30, height: 30, marginLeft: 4 }}
           />
@@ -858,6 +897,7 @@ export default function ChatPage() {
                   hasMore={hasMore}
                   loadingOlder={loadingOlder}
                   onLoadOlder={() => void loadOlder()}
+                  onRespondClarification={respondClarification}
                 />
               </div>
             ) : null}

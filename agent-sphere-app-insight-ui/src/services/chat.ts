@@ -117,6 +117,25 @@ export function getChatRuntimeState(token: string, sessionId: number) {
   );
 }
 
+/** Answers one clarification card and resumes the parked run. */
+export function clarifyRun(
+  token: string,
+  sessionId: number,
+  runId: number,
+  response: string,
+  clarificationId?: string,
+) {
+  return request<unknown>(
+    `${asApiBase()}/runtime/${sessionId}/run/${runId}/clarify`,
+    {
+      method: 'POST',
+      data: { response, clarificationId },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
 export interface ChatStreamCallbacks {
   onOpen?: () => void;
   onMessage?: (payload: unknown) => void;

@@ -8,7 +8,16 @@
   ToolOutlined,
 } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
-import { Button, Divider, Space, Tag, Typography } from 'antd';
+import {
+  Button,
+  Checkbox,
+  Divider,
+  Input,
+  Radio,
+  Space,
+  Tag,
+  Typography,
+} from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Markdown } from '@/components/Markdown';
 import type { ChatTimelineRow } from '@/services/chat';
@@ -28,6 +37,11 @@ interface Props {
   hasMore: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
+  onRespondClarification?: (input: {
+    runId?: number | null;
+    clarificationId: string;
+    response: string;
+  }) => Promise<void>;
 }
 
 const TOOL_SUCCESS = 'SUCCEEDED';
@@ -35,6 +49,8 @@ const TOOL_FAILED = 'FAILED';
 const RUN_COMPLETED = 'COMPLETED';
 const RUN_FAILED = 'FAILED';
 const RUN_CANCELLED = 'CANCELLED';
+const RUN_WAITING = 'WAITING';
+const RUN_AWAITING_USER = 'AWAITING_USER';
 
 export function ChatTimeline({
   rows,
@@ -42,6 +58,7 @@ export function ChatTimeline({
   hasMore,
   loadingOlder,
   onLoadOlder,
+  onRespondClarification,
 }: Props) {
   const intl = useIntl();
   const t = (id: string, values?: Record<string, string | number>) =>
@@ -67,7 +84,12 @@ export function ChatTimeline({
         </div>
       ) : null}
       {visibleRows.map((row) => (
-        <TimelineRow key={row.seq} row={row} preparingTool={preparingTool} />
+        <TimelineRow
+          key={row.seq}
+          row={row}
+          preparingTool={preparingTool}
+          onRespondClarification={onRespondClarification}
+        />
       ))}
     </div>
   );
@@ -76,9 +98,11 @@ export function ChatTimeline({
 function TimelineRow({
   row,
   preparingTool,
+  onRespondClarification,
 }: {
   row: ChatTimelineRow;
   preparingTool: { name?: string } | null;
+  onRespondClarification?: Props['onRespondClarification'];
 }) {
   const intl = useIntl();
   const t = (id: string, values?: Record<string, string | number>) =>
@@ -101,15 +125,29 @@ function TimelineRow({
   if (row.kind === 'run_status') {
     const state = displayState(row);
     const failed = state === RUN_FAILED || state === 'TOOL_FAILED';
+    const paused =
+      state === RUN_CANCELLED ||
+      state === RUN_WAITING ||
+      state === RUN_AWAITING_USER;
     const duration = formatDuration(row.content?.durationMs);
-    const text = row.content?.text || row.title || state;
+    const defaultText =
+      state === RUN_AWAITING_USER
+        ? t('pages.chat.run.awaitingUser')
+        : state === RUN_WAITING
+          ? t('pages.chat.run.waiting')
+          : state === RUN_CANCELLED
+            ? t('pages.chat.run.cancelled')
+            : state === RUN_FAILED
+              ? t('pages.chat.run.failed')
+              : state;
+    const text = row.content?.text || row.title || defaultText;
     return (
       <Divider plain className={styles.insightRunDivider}>
         {state === 'RUNNING' ? (
           <LoadingOutlined spin />
         ) : failed ? (
           <CloseCircleOutlined style={{ color: '#ff4d4f' }} />
-        ) : state === RUN_CANCELLED ? (
+        ) : paused ? (
           <ClockCircleOutlined />
         ) : (
           <CheckCircleOutlined style={{ color: '#52c41a' }} />
@@ -121,16 +159,7 @@ function TimelineRow({
     );
   }
   if (row.kind === 'clarification') {
-    return (
-      <div className={styles.insightRow}>
-        <div className={styles.insightClarification}>
-          <Typography.Text strong>
-            {t('pages.chat.timeline.clarification')}
-          </Typography.Text>
-          <div>{row.content?.text ?? row.title}</div>
-        </div>
-      </div>
-    );
+    return <ClarificationRow row={row} onRespond={onRespondClarification} />;
   }
   if (row.kind === 'compaction') {
     const state = displayState(row);
@@ -228,6 +257,172 @@ function AssistantRow({
           {content.text || t('pages.chat.timeline.failed')}
         </Typography.Text>
       ) : null}
+    </div>
+  );
+}
+
+function parseOptions(raw: unknown): Array<{ label: string; value: string }> {
+  if (!raw) return [];
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .map((item: any) => {
+      if (typeof item === 'string') return { label: item, value: item };
+      const value = String(item?.value ?? item?.label ?? '');
+      return { label: String(item?.label ?? value), value };
+    })
+    .filter((item) => item.value);
+}
+
+function ClarificationRow({
+  row,
+  onRespond,
+}: {
+  row: ChatTimelineRow;
+  onRespond?: Props['onRespondClarification'];
+}) {
+  const intl = useIntl();
+  const t = (id: string, values?: Record<string, string | number>) =>
+    intl.formatMessage({ id }, values);
+  const content = row.content ?? {};
+  const clarificationId = String(content.clarificationId ?? '').trim();
+  const runId = Number(row.runId);
+  const title =
+    String(content.title ?? row.title ?? '').trim() ||
+    t('pages.chat.timeline.clarification');
+  const description = String(content.description ?? content.text ?? '').trim();
+  const type = String(content.type ?? 'input');
+  const multiple = Boolean(content.multiple);
+  const options = parseOptions(content.options);
+  const state = displayState(row).toUpperCase();
+  const pending = state === 'PENDING';
+  const initialResponse = String(content.response ?? '').trim();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [text, setText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [answered, setAnswered] = useState(initialResponse || null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialResponse) setAnswered(initialResponse);
+  }, [initialResponse]);
+
+  const submit = async () => {
+    const parts: string[] = [];
+    if (type === 'choice' || type === 'confirm') {
+      if (selected.length) parts.push(selected.join(', '));
+    }
+    const freeText = text.trim();
+    if (freeText) parts.push(freeText);
+    const composed = parts.join('; ');
+    if (!composed) {
+      setError(t('pages.chat.clarification.required'));
+      return;
+    }
+    if (
+      !onRespond ||
+      !clarificationId ||
+      !Number.isFinite(runId) ||
+      runId <= 0
+    ) {
+      setError(t('pages.chat.clarification.failed'));
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onRespond({ runId, clarificationId, response: composed });
+      setAnswered(composed);
+    } catch {
+      setError(t('pages.chat.clarification.failed'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className={styles.insightRow}>
+      <div className={styles.insightClarificationCard}>
+        <div className={styles.insightClarificationHead}>
+          <Typography.Text strong>{title}</Typography.Text>
+          {answered || !pending ? (
+            <Tag color="green">{t('pages.chat.clarification.answered')}</Tag>
+          ) : (
+            <Tag color="gold">{t('pages.chat.clarification.pending')}</Tag>
+          )}
+        </div>
+        {description ? (
+          <div className={styles.insightClarificationDesc}>{description}</div>
+        ) : null}
+        {answered ? (
+          <div className={styles.insightClarificationAnswer}>
+            {t('pages.chat.clarification.response')}：{answered}
+          </div>
+        ) : pending ? (
+          <>
+            {type === 'confirm' ? (
+              <Radio.Group
+                value={selected[0]}
+                onChange={(event) => setSelected([event.target.value])}
+              >
+                <Space direction="vertical" size={4}>
+                  <Radio value="confirmed">
+                    {t('pages.chat.clarification.confirm')}
+                  </Radio>
+                  <Radio value="cancelled">
+                    {t('pages.chat.clarification.cancelOption')}
+                  </Radio>
+                </Space>
+              </Radio.Group>
+            ) : null}
+            {type === 'choice' && options.length ? (
+              multiple ? (
+                <Checkbox.Group
+                  value={selected}
+                  options={options}
+                  onChange={(values) => setSelected(values.map(String))}
+                />
+              ) : (
+                <Radio.Group
+                  value={selected[0]}
+                  options={options}
+                  onChange={(event) => setSelected([event.target.value])}
+                />
+              )
+            ) : null}
+            <Input.TextArea
+              value={text}
+              autoSize={{ minRows: 2, maxRows: 4 }}
+              placeholder={
+                type === 'input'
+                  ? t('pages.chat.clarification.placeholder')
+                  : t('pages.chat.clarification.optional')
+              }
+              onChange={(event) => setText(event.target.value)}
+            />
+            {error ? (
+              <div className={styles.insightClarificationError}>{error}</div>
+            ) : null}
+            <div className={styles.insightClarificationActions}>
+              <Button
+                type="primary"
+                size="small"
+                loading={submitting}
+                onClick={() => void submit()}
+              >
+                {t('pages.chat.clarification.submit')}
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

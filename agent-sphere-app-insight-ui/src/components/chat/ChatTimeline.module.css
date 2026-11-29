@@ -142,12 +142,49 @@
   font-size: 12px;
 }
 
-.insightClarification {
-  padding: 10px 12px;
+.insightClarificationCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
   border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.insightClarificationHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.insightClarificationDesc {
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.insightClarificationAnswer {
+  padding: 8px 10px;
+  border: 1px dashed #cbd5e1;
   border-radius: 8px;
-  background: #f5f9ff;
+  background: #fff;
   color: #334155;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.insightClarificationActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.insightClarificationError {
+  color: #cf1322;
+  font-size: 12px;
 }
 
 .insightLoadOlder {
