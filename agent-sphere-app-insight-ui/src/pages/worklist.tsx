@@ -1,5 +1,5 @@
 import { useIntl, useNavigate } from '@umijs/max';
-import { Alert, Button, Card, Space, Table, Tabs, Tag } from 'antd';
+import { Alert, Button, Card, Segmented, Space, Table, Tabs, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import { usePeriod } from '@/context/PeriodContext';
@@ -21,6 +21,17 @@ export default function WorklistPage() {
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
+  const [stage, setStage] = useState('all');
+  const stageOf = (status: string) => {
+    if (status === 'CLOSED') return 'closed';
+    if (status === 'PENDING_REVIEW') return 'review';
+    if (status === 'IN_PROGRESS' || status === 'REOPENED') return 'progress';
+    return 'decide';
+  };
+  const visibleActions =
+    stage === 'all'
+      ? actions
+      : actions.filter((item) => stageOf(item.status) === stage);
 
   useEffect(() => {
     if (!token) return;
@@ -74,18 +85,30 @@ export default function WorklistPage() {
           {t('menu.reviews')}
         </Button>
       </Space>
+      <Segmented
+        style={{ marginBottom: 12 }}
+        value={stage}
+        onChange={(value) => setStage(String(value))}
+        options={[
+          { value: 'all', label: t('pages.worklist.stage.all') },
+          { value: 'decide', label: t('pages.worklist.stage.decide') },
+          { value: 'progress', label: t('pages.worklist.stage.progress') },
+          { value: 'review', label: t('pages.worklist.stage.review') },
+          { value: 'closed', label: t('pages.worklist.stage.closed') },
+        ]}
+      />
       <Tabs
         items={[
           {
             key: 'actions',
-            label: `${t('menu.actions')} (${actions.length})`,
+            label: `${t('menu.actions')} (${visibleActions.length})`,
             children: (
               <Card size="small">
                 <Table
                   size="small"
                   rowKey="id"
                   pagination={false}
-                  dataSource={actions}
+                  dataSource={visibleActions}
                   locale={{ emptyText: t('pages.worklist.empty') }}
                   columns={[
                     { title: t('pages.actions.title'), dataIndex: 'title' },

@@ -19,6 +19,11 @@ export default {
   'pages.worklist.description':
     'Review findings, actions, execution and effects in one place.',
   'pages.worklist.empty': 'No records',
+  'pages.worklist.stage.all': 'All',
+  'pages.worklist.stage.decide': 'To decide',
+  'pages.worklist.stage.progress': 'In progress',
+  'pages.worklist.stage.review': 'Needs attention',
+  'pages.worklist.stage.closed': 'Reviewed',
   'pages.worklist.failed': 'Unable to load worklist',
   'pages.opportunities.description':
     'Identify operating opportunities and risks from findings and evidence.',
