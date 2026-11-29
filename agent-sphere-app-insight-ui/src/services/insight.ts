@@ -481,6 +481,71 @@ export function importWorkbook(
   });
 }
 
+export interface ImportSheetResult {
+  id: number;
+  sheetName: string;
+  datasetId?: number | null;
+  datasetVersionId?: number | null;
+  version?: string | null;
+  rowCount: number;
+  status: string;
+  message?: string | null;
+}
+
+export interface ImportFileItem {
+  id: number;
+  fileName: string;
+  sizeBytes: number;
+  status: string;
+  message?: string | null;
+  sheetsTotal: number;
+  sheetsSucceeded: number;
+  sheetsFailed: number;
+  jobId?: number | null;
+  results: ImportSheetResult[];
+}
+
+export interface ImportBatch {
+  id: number;
+  status: string;
+  totalFiles: number;
+  succeededFiles: number;
+  failedFiles: number;
+  importAllSheets: boolean;
+  period?: string | null;
+  message?: string | null;
+  createdAt?: string | null;
+  finishedAt?: string | null;
+  files: ImportFileItem[];
+}
+
+export function uploadWorkbookBatch(
+  token: string,
+  files: File[],
+  options?: { period?: string; importAllSheets?: boolean },
+) {
+  const data = new FormData();
+  files.forEach((file) => {
+    data.append('files', file);
+  });
+  if (options?.period) data.append('period', options.period);
+  data.append('importAllSheets', String(options?.importAllSheets ?? true));
+  return api<ImportBatch>(`${insightApiBase()}/datasets/import/batch`, {
+    method: 'POST',
+    data,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getImportBatch(token: string, id: number) {
+  return api<ImportBatch>(`${insightApiBase()}/datasets/import/batches/${id}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function getMetric(
   token: string,
   code: string,

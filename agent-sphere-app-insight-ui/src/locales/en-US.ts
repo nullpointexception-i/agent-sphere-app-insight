@@ -86,6 +86,34 @@ export default {
   'pages.datasources.upload': 'Upload an Excel file',
   'pages.datasources.uploadHint':
     'Parses headers and the first 20 rows so column types can be confirmed.',
+  'pages.datasources.batch.upload': 'Batch upload Excel',
+  'pages.datasources.batch.uploadHint':
+    'Select multiple .xlsx / .xls files; import runs asynchronously and can include every worksheet.',
+  'pages.datasources.batch.selected': '{count} file(s) selected',
+  'pages.datasources.batch.clear': 'Clear',
+  'pages.datasources.batch.allSheets': 'Import all worksheets',
+  'pages.datasources.batch.periodPlaceholder': 'Period, e.g. 2026-11',
+  'pages.datasources.batch.start': 'Start batch import',
+  'pages.datasources.batch.hint':
+    'Imports run in the background; you can leave this page and progress keeps refreshing.',
+  'pages.datasources.batch.failedTitle': 'Batch import failed',
+  'pages.datasources.batch.startFailed':
+    'Unable to create the import batch. Try again later.',
+  'pages.datasources.batch.title': 'Import batch #{id}',
+  'pages.datasources.batch.summary':
+    '{succeeded} succeeded · {failed} failed · {total} total',
+  'pages.datasources.batch.fileName': 'File',
+  'pages.datasources.batch.sheets': 'Sheets (ok/total)',
+  'pages.datasources.batch.sheet': 'Worksheet',
+  'pages.datasources.batch.error': 'Error',
+  'pages.datasources.batch.noSheets': 'No worksheet results yet',
+  'pages.datasources.batch.useVersion': 'Use as current dataset',
+  'pages.datasources.batch.singleImport': 'Import first file only (legacy)',
+  'pages.datasources.batch.status.PENDING': 'Queued',
+  'pages.datasources.batch.status.RUNNING': 'Importing',
+  'pages.datasources.batch.status.SUCCEEDED': 'Succeeded',
+  'pages.datasources.batch.status.PARTIAL': 'Partially succeeded',
+  'pages.datasources.batch.status.FAILED': 'Failed',
   'pages.datasources.failedTitle': 'Preview failed',
   'pages.datasources.failed':
     'Unable to parse this file. Check the format and try again.',

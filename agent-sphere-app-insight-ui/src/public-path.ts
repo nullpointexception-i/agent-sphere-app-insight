@@ -4,6 +4,7 @@
  * derives the directory from the running script so the bundle is not tied to
  * the build-time mount path.
  */
+// biome-ignore lint/style/useConst: webpack replaces this magic variable at build time
 declare let __webpack_public_path__: string;
 
 declare global {

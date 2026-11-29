@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.time.LocalDate;
@@ -78,12 +79,31 @@ public class ExcelImportService {
     public ImportResultVO importWorkbook(MultipartFile file, String datasetName, String sheetName,
                                          String period, Long tenantId, Long userId, String username) {
         validate(file, tenantId);
-        String fileName = file.getOriginalFilename() == null ? "workbook.xlsx" : file.getOriginalFilename();
-        String name = StringUtils.hasText(datasetName) ? datasetName.trim() : stripExtension(fileName);
+        try {
+            return importWorkbook(file.getBytes(), file.getOriginalFilename(), datasetName, sheetName,
+                    period, tenantId, userId, username);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to read workbook: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Imports one worksheet from raw bytes. The batch job calls this method per
+     * sheet so a single bad sheet cannot roll back the rest of the workbook.
+     */
+    @Transactional
+    public ImportResultVO importWorkbook(byte[] content, String fileName, String datasetName,
+                                         String sheetName, String period, Long tenantId,
+                                         Long userId, String username) {
+        validateContent(content, fileName, tenantId);
+        String name = StringUtils.hasText(datasetName)
+                ? datasetName.trim() : stripExtension(fileName);
         String effectivePeriod = StringUtils.hasText(period) && PERIOD.matcher(period.trim()).matches()
                 ? period.trim() : null;
 
-        ParsedSheet parsed = parse(file, sheetName);
+        ParsedSheet parsed = parse(content, sheetName);
         if (parsed.rows().isEmpty()) {
             throw new IllegalArgumentException("sheet has no data rows");
         }
@@ -109,7 +129,8 @@ public class ExcelImportService {
         dataset.setCreatedByName(username);
         datasetMapper.insert(dataset);
 
-        String version = "v" + sha256(file).substring(0, 12);
+        String hash = sha256(content);
+        String version = "v" + hash.substring(0, 12);
         LocalDate asOf = effectivePeriod == null ? null
                 : YearMonth.parse(effectivePeriod).atDay(1);
         DatasetVersion datasetVersion = new DatasetVersion();
@@ -119,7 +140,7 @@ public class ExcelImportService {
         datasetVersion.setStatus(STATUS_RELEASED);
         datasetVersion.setAsOf(asOf);
         datasetVersion.setRowCount((long) parsed.rows().size());
-        datasetVersion.setFileHash(sha256(file));
+        datasetVersion.setFileHash(hash);
         datasetVersion.setCreatedBy(userId);
         datasetVersion.setCreatedByName(username);
         datasetVersionMapper.insert(datasetVersion);
@@ -129,6 +150,56 @@ public class ExcelImportService {
 
         return new ImportResultVO(dataset.getId(), datasetVersion.getId(), version,
                 parsed.rows().size(), parsed.columns());
+    }
+
+    /** Lists visible, non-empty sheet names in workbook order. */
+    public List<String> listDataSheets(byte[] content, boolean allSheets) {
+        if (content == null || content.length == 0) {
+            throw new IllegalArgumentException("file is required");
+        }
+        try (InputStream input = new ByteArrayInputStream(content);
+             Workbook workbook = WorkbookFactory.create(input)) {
+            List<String> names = new ArrayList<>();
+            for (int index = 0; index < workbook.getNumberOfSheets(); index++) {
+                if (workbook.isSheetHidden(index) || workbook.isSheetVeryHidden(index)) {
+                    continue;
+                }
+                Sheet sheet = workbook.getSheetAt(index);
+                if (!hasDataRows(sheet)) {
+                    continue;
+                }
+                names.add(sheet.getSheetName());
+                if (!allSheets) {
+                    break;
+                }
+            }
+            if (names.isEmpty()) {
+                throw new IllegalArgumentException("workbook has no data sheets");
+            }
+            return names;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to read workbook: " + e.getMessage());
+        }
+    }
+
+    private static boolean hasDataRows(Sheet sheet) {
+        DataFormatter formatter = new DataFormatter(Locale.ROOT);
+        FormulaEvaluator evaluator = sheet.getWorkbook().getCreationHelper().createFormulaEvaluator();
+        int headerRow = findHeaderRow(sheet, formatter);
+        for (int index = headerRow + 1; index <= sheet.getLastRowNum(); index++) {
+            Row row = sheet.getRow(index);
+            if (row == null) {
+                continue;
+            }
+            for (int column = 0; column < Math.min(row.getLastCellNum(), MAX_COLUMNS); column++) {
+                if (!valueOf(row.getCell(column), formatter, evaluator).isBlank()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void validate(MultipartFile file, Long tenantId) {
@@ -141,7 +212,23 @@ public class ExcelImportService {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
         }
-        String name = file.getOriginalFilename();
+        validateFileName(file.getOriginalFilename());
+    }
+
+    private static void validateContent(byte[] content, String fileName, Long tenantId) {
+        if (content == null || content.length == 0) {
+            throw new IllegalArgumentException("file is required");
+        }
+        if (content.length > MAX_FILE_BYTES) {
+            throw new IllegalArgumentException("file exceeds 20 MB");
+        }
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        validateFileName(fileName);
+    }
+
+    private static void validateFileName(String name) {
         if (name == null) {
             throw new IllegalArgumentException("file name is required");
         }
@@ -151,8 +238,8 @@ public class ExcelImportService {
         }
     }
 
-    private ParsedSheet parse(MultipartFile file, String sheetName) {
-        try (InputStream input = file.getInputStream();
+    private ParsedSheet parse(byte[] content, String sheetName) {
+        try (InputStream input = new ByteArrayInputStream(content);
              Workbook workbook = WorkbookFactory.create(input)) {
             Sheet sheet = selectSheet(workbook, sheetName);
             FormulaEvaluator evaluator = workbook.getCreationHelper().createFormulaEvaluator();
@@ -286,10 +373,10 @@ public class ExcelImportService {
         batch.clear();
     }
 
-    private static String sha256(MultipartFile file) {
+    private static String sha256(byte[] content) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(file.getBytes()));
+            return HexFormat.of().formatHex(digest.digest(content));
         } catch (Exception e) {
             throw new IllegalArgumentException("unable to hash file");
         }

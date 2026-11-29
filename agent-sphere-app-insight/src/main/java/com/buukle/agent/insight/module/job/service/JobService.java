@@ -177,7 +177,9 @@ public class JobService {
         try {
             return objectMapper.writeValueAsString(new JobPayload(
                     request.datasetVersionId(), request.period(),
-                    request.scope(), request.datasourceId()));
+                    request.scope(), request.datasourceId(),
+                    request.batchId(), request.importFileId(),
+                    request.importAllSheets()));
         } catch (Exception e) {
             throw new IllegalArgumentException("unable to serialize job payload");
         }

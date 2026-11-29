@@ -1,4 +1,4 @@
-﻿import {
+import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
@@ -44,9 +44,7 @@ interface Props {
   }) => Promise<void>;
 }
 
-const TOOL_SUCCESS = 'SUCCEEDED';
 const TOOL_FAILED = 'FAILED';
-const RUN_COMPLETED = 'COMPLETED';
 const RUN_FAILED = 'FAILED';
 const RUN_CANCELLED = 'CANCELLED';
 const RUN_WAITING = 'WAITING';

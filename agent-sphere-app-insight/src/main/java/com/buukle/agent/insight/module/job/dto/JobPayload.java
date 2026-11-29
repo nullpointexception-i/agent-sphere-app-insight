@@ -5,5 +5,8 @@ public record JobPayload(
         Long datasetVersionId,
         String period,
         String scope,
-        Long datasourceId) {
+        Long datasourceId,
+        Long batchId,
+        Long importFileId,
+        Boolean importAllSheets) {
 }

@@ -9,5 +9,8 @@ public record JobCreateDTO(
         String period,
         String scope,
         Long datasourceId,
-        String idempotencyKey) {
+        String idempotencyKey,
+        Long batchId,
+        Long importFileId,
+        Boolean importAllSheets) {
 }

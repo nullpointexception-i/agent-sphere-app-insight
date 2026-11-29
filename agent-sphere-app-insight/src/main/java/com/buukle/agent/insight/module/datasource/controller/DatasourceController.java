@@ -61,7 +61,7 @@ public class DatasourceController {
                     claims.tenantId(), claims.userId(), claims.username());
             JobVO job = jobService.create(new JobCreateDTO(
                             JobTypes.JDBC_SYNC, null, request.period(), null,
-                            datasourceId, null),
+                            datasourceId, null, null, null, null),
                     claims.tenantId(), claims.userId(), claims.username());
             auditService.record(claims.tenantId(), claims.userId(), claims.username(),
                     AuditActions.JDBC_REGISTER, "DATASOURCE",
@@ -81,7 +81,7 @@ public class DatasourceController {
         try {
             datasourceService.requireOwned(id, claims.tenantId());
             JobVO job = jobService.create(new JobCreateDTO(
-                            JobTypes.JDBC_SYNC, null, null, null, id, null),
+                            JobTypes.JDBC_SYNC, null, null, null, id, null, null, null, null),
                     claims.tenantId(), claims.userId(), claims.username());
             auditService.record(claims.tenantId(), claims.userId(), claims.username(),
                     AuditActions.JDBC_SYNC, "DATASOURCE", String.valueOf(id),
