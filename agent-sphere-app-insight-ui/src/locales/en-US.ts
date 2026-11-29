@@ -448,6 +448,9 @@ export default {
   'pages.metrics.benchmarkType.industry': 'Industry reference',
   'pages.metrics.benchmarkType.history': 'Historical median',
   'pages.metrics.export': 'Export CSV',
+  'pages.metrics.newDefinition': 'New metric',
+  'pages.metrics.formula': 'Formula',
+  'pages.metrics.publish': 'Publish',
   'pages.knowledge.description':
     'Find reviewed experience, analysis methods, and improvement cases.',
   'pages.knowledge.search': 'Search knowledge',

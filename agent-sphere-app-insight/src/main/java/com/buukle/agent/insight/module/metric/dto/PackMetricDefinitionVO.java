@@ -4,6 +4,7 @@ import java.util.List;
 
 /** Pack metric definition exposed to the UI. */
 public record PackMetricDefinitionVO(
+        Long id,
         String code,
         String name,
         String unit,
@@ -16,5 +17,6 @@ public record PackMetricDefinitionVO(
         String definition,
         String limitations,
         List<String> tags,
-        String version) {
+        String version,
+        String status) {
 }

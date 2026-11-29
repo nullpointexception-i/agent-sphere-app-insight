@@ -1,6 +1,7 @@
 package com.buukle.agent.insight.module.metric.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.module.metric.dto.MetricDefinitionCreateDTO;
 import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.mapper.MetricDefinitionMapper;
 import com.buukle.agent.insight.pack.PackManifest;
@@ -98,6 +99,90 @@ public class MetricDefinitionService {
             throw new IllegalArgumentException("metric definition not found: " + metricCode);
         }
         return definition;
+    }
+
+    @Transactional
+    public MetricDefinition create(Long tenantId, String packCode,
+                                   MetricDefinitionCreateDTO request,
+                                   Long userId, String username) {
+        if (request == null || !StringUtils.hasText(request.code())
+                || !StringUtils.hasText(request.name())
+                || !StringUtils.hasText(request.formula())) {
+            throw new IllegalArgumentException("code, name and formula are required");
+        }
+        String code = request.code().trim().toUpperCase();
+        MetricDefinition existing = definitionMapper.selectOne(
+                Wrappers.<MetricDefinition>lambdaQuery()
+                        .eq(MetricDefinition::getTenantId, tenantId)
+                        .eq(MetricDefinition::getPackCode, packCode)
+                        .eq(MetricDefinition::getMetricCode, code)
+                        .eq(MetricDefinition::getDeleteFlag, false)
+                        .last("LIMIT 1"));
+        if (existing != null) {
+            throw new IllegalArgumentException("metric code already exists: " + code);
+        }
+        MetricDefinition definition = new MetricDefinition();
+        definition.setTenantId(tenantId);
+        definition.setPackCode(packCode);
+        definition.setMetricCode(code);
+        definition.setVersion("1.0.0");
+        definition.setStatus("DRAFT");
+        definition.setKind(KIND_REGISTERED);
+        definition.setDeleteFlag(false);
+        definition.setCreatedBy(userId);
+        definition.setCreatedByName(username);
+        definition.setCreatedAt(LocalDateTime.now());
+        apply(definition, request);
+        definitionMapper.insert(definition);
+        return definition;
+    }
+
+    @Transactional
+    public MetricDefinition update(Long tenantId, String packCode, Long id,
+                                   MetricDefinitionCreateDTO request) {
+        MetricDefinition definition = definitionMapper.selectOne(
+                Wrappers.<MetricDefinition>lambdaQuery()
+                        .eq(MetricDefinition::getId, id)
+                        .eq(MetricDefinition::getTenantId, tenantId)
+                        .eq(MetricDefinition::getPackCode, packCode)
+                        .eq(MetricDefinition::getDeleteFlag, false));
+        if (definition == null) {
+            throw new IllegalArgumentException("metric definition not found");
+        }
+        apply(definition, request);
+        definition.setUpdatedAt(LocalDateTime.now());
+        definitionMapper.updateById(definition);
+        return definition;
+    }
+
+    @Transactional
+    public MetricDefinition publish(Long tenantId, String packCode, Long id) {
+        MetricDefinition definition = definitionMapper.selectOne(
+                Wrappers.<MetricDefinition>lambdaQuery()
+                        .eq(MetricDefinition::getId, id)
+                        .eq(MetricDefinition::getTenantId, tenantId)
+                        .eq(MetricDefinition::getPackCode, packCode)
+                        .eq(MetricDefinition::getDeleteFlag, false));
+        if (definition == null) {
+            throw new IllegalArgumentException("metric definition not found");
+        }
+        definition.setStatus(STATUS_ACTIVE);
+        definition.setUpdatedAt(LocalDateTime.now());
+        definitionMapper.updateById(definition);
+        return definition;
+    }
+
+    private static void apply(MetricDefinition definition, MetricDefinitionCreateDTO request) {
+        definition.setName(request.name().trim());
+        definition.setUnit(request.unit());
+        definition.setAggregation(request.aggregation());
+        definition.setFormula(request.formula().trim());
+        definition.setGrain(request.grain());
+        definition.setTimeBasis(request.timeBasis());
+        definition.setDepartment(request.department());
+        definition.setDefinition(request.definition());
+        definition.setLimitations(request.limitations());
+        definition.setTags(writeTags(request.tags()));
     }
 
     private static String writeTags(List<String> tags) {

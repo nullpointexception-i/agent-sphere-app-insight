@@ -30,6 +30,7 @@ import {
   addMetricFavorite,
   approveMetricGoal,
   createMetricBenchmark,
+  createMetricDefinition,
   createMetricGoal,
   executePackMetricAuto,
   getMetricBenchmarks,
@@ -43,6 +44,7 @@ import {
   type PackMetricDefinition,
   type PackMetricResult,
   type PackMetricSeries,
+  publishMetricDefinition,
   removeMetricFavorite,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -113,6 +115,14 @@ export default function MetricsPage() {
   const [benchmarkValue, setBenchmarkValue] = useState<number | null>(null);
   const [benchmarkSource, setBenchmarkSource] = useState('');
   const [benchmarkSaving, setBenchmarkSaving] = useState(false);
+  const [definitionOpen, setDefinitionOpen] = useState(false);
+  const [draftCode, setDraftCode] = useState('');
+  const [draftName, setDraftName] = useState('');
+  const [draftUnit, setDraftUnit] = useState('CNY');
+  const [draftFormula, setDraftFormula] = useState('');
+  const [draftDepartment, setDraftDepartment] = useState('');
+  const [draftDefinition, setDraftDefinition] = useState('');
+  const [definitionSaving, setDefinitionSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   useEffect(() => {
@@ -296,6 +306,49 @@ export default function MetricsPage() {
     }
   };
 
+  const saveDefinition = async () => {
+    if (
+      !token ||
+      !draftCode.trim() ||
+      !draftName.trim() ||
+      !draftFormula.trim()
+    ) {
+      return;
+    }
+    setDefinitionSaving(true);
+    try {
+      await createMetricDefinition(token, packCode, {
+        code: draftCode.trim(),
+        name: draftName.trim(),
+        unit: draftUnit || undefined,
+        formula: draftFormula.trim(),
+        department: draftDepartment || undefined,
+        definition: draftDefinition || undefined,
+      });
+      setDefinitionOpen(false);
+      setDraftCode('');
+      setDraftName('');
+      setDraftFormula('');
+      setDraftDepartment('');
+      setDraftDefinition('');
+      setDefinitions(await getPackMetricDefinitions(token, packCode));
+    } catch {
+      setFailed(true);
+    } finally {
+      setDefinitionSaving(false);
+    }
+  };
+
+  const publishDefinition = async (id: number) => {
+    if (!token) return;
+    try {
+      await publishMetricDefinition(token, packCode, id);
+      setDefinitions(await getPackMetricDefinitions(token, packCode));
+    } catch {
+      setFailed(true);
+    }
+  };
+
   const managementColumns: TableColumnsType<PackMetricDefinition> = [
     { title: t('pages.metrics.code'), dataIndex: 'code', width: 130 },
     { title: t('pages.metrics.name'), dataIndex: 'name' },
@@ -308,16 +361,34 @@ export default function MetricsPage() {
     { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
     { title: t('pages.metrics.definition'), dataIndex: 'definition' },
     {
+      title: t('common.status'),
+      dataIndex: 'status',
+      width: 110,
+      render: (value: string | null | undefined) => <Tag>{value ?? '-'}</Tag>,
+    },
+    {
       title: '',
-      width: 90,
+      width: 150,
       render: (_, record) => (
-        <Button
-          size="small"
-          loading={busyCode === record.code}
-          onClick={() => void runMetric(record.code)}
-        >
-          {t('pages.metrics.packExecute')}
-        </Button>
+        <Space size={0}>
+          <Button
+            size="small"
+            type="link"
+            loading={busyCode === record.code}
+            onClick={() => void runMetric(record.code)}
+          >
+            {t('pages.metrics.packExecute')}
+          </Button>
+          {record.status === 'DRAFT' && record.id ? (
+            <Button
+              size="small"
+              type="link"
+              onClick={() => void publishDefinition(record.id as number)}
+            >
+              {t('pages.metrics.publish')}
+            </Button>
+          ) : null}
+        </Space>
       ),
     },
   ];
@@ -500,13 +571,20 @@ export default function MetricsPage() {
   );
 
   const management = (
-    <Table
-      size="small"
-      rowKey="code"
-      pagination={false}
-      dataSource={definitions}
-      columns={managementColumns}
-    />
+    <>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" onClick={() => setDefinitionOpen(true)}>
+          {t('pages.metrics.newDefinition')}
+        </Button>
+      </Space>
+      <Table
+        size="small"
+        rowKey="code"
+        pagination={false}
+        dataSource={definitions}
+        columns={managementColumns}
+      />
+    </>
   );
 
   return (
@@ -619,6 +697,47 @@ export default function MetricsPage() {
             value={benchmarkSource}
             onChange={(event) => setBenchmarkSource(event.target.value)}
             placeholder={t('pages.metrics.benchmarkSource')}
+          />
+        </Space>
+      </Modal>
+      <Modal
+        open={definitionOpen}
+        title={t('pages.metrics.newDefinition')}
+        okText={t('common.save')}
+        confirmLoading={definitionSaving}
+        onOk={() => void saveDefinition()}
+        onCancel={() => setDefinitionOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Input
+            value={draftCode}
+            onChange={(event) => setDraftCode(event.target.value)}
+            placeholder={t('pages.metrics.code')}
+          />
+          <Input
+            value={draftName}
+            onChange={(event) => setDraftName(event.target.value)}
+            placeholder={t('pages.metrics.name')}
+          />
+          <Input
+            value={draftUnit}
+            onChange={(event) => setDraftUnit(event.target.value)}
+            placeholder={t('pages.metrics.unit')}
+          />
+          <Input
+            value={draftFormula}
+            onChange={(event) => setDraftFormula(event.target.value)}
+            placeholder={t('pages.metrics.formula')}
+          />
+          <Input
+            value={draftDepartment}
+            onChange={(event) => setDraftDepartment(event.target.value)}
+            placeholder={t('pages.metrics.department')}
+          />
+          <Input
+            value={draftDefinition}
+            onChange={(event) => setDraftDefinition(event.target.value)}
+            placeholder={t('pages.metrics.definition')}
           />
         </Space>
       </Modal>

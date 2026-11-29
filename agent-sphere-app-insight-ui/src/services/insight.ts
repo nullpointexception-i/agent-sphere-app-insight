@@ -1283,6 +1283,7 @@ export function registerJdbc(token: string, body: JdbcRegisterBody) {
 }
 
 export interface PackMetricDefinition {
+  id?: number | null;
   code: string;
   name: string;
   unit: string;
@@ -1296,6 +1297,7 @@ export interface PackMetricDefinition {
   limitations?: string | null;
   tags?: string[];
   version: string;
+  status?: string | null;
 }
 
 export interface PackMetricSeriesPoint {
@@ -1447,6 +1449,45 @@ export function createMetricBenchmark(
   return api<MetricBenchmark>(`${insightApiBase()}/metric-benchmarks`, {
     method: 'POST',
     data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function createMetricDefinition(
+  token: string,
+  packCode: string,
+  body: {
+    code: string;
+    name: string;
+    unit?: string;
+    aggregation?: string;
+    formula: string;
+    grain?: string;
+    timeBasis?: string;
+    department?: string;
+    definition?: string;
+    limitations?: string;
+    tags?: string[];
+  },
+) {
+  return api<number>(`${insightApiBase()}/metric-definitions`, {
+    method: 'POST',
+    params: { packCode },
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function publishMetricDefinition(
+  token: string,
+  packCode: string,
+  id: number,
+) {
+  return api<boolean>(`${insightApiBase()}/metric-definitions/${id}/publish`, {
+    method: 'PATCH',
+    params: { packCode },
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });

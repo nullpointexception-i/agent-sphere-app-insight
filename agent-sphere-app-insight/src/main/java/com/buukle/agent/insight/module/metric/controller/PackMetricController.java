@@ -128,11 +128,12 @@ public class PackMetricController {
     }
 
     private static PackMetricDefinitionVO definition(MetricDefinition definition) {
-        return new PackMetricDefinitionVO(definition.getMetricCode(), definition.getName(),
-                definition.getUnit(), definition.getAggregation(), definition.getFormula(),
-                definition.getGrain(), definition.getTimeBasis(), definition.getKind(),
-                definition.getDepartment(), definition.getDefinition(), definition.getLimitations(),
-                tags(definition.getTags()), definition.getVersion());
+        return new PackMetricDefinitionVO(definition.getId(), definition.getMetricCode(),
+                definition.getName(), definition.getUnit(), definition.getAggregation(),
+                definition.getFormula(), definition.getGrain(), definition.getTimeBasis(),
+                definition.getKind(), definition.getDepartment(), definition.getDefinition(),
+                definition.getLimitations(), tags(definition.getTags()),
+                definition.getVersion(), definition.getStatus());
     }
 
     private static List<String> tags(String value) {
