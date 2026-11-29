@@ -425,6 +425,7 @@ export default {
   'pages.metrics.newDefinition': '新建指标',
   'pages.metrics.formula': '公式',
   'pages.metrics.publish': '发布',
+  'pages.metrics.edit': '编辑',
   'pages.metrics.dimension.product': '产品',
   'pages.metrics.dimension.customer': '客户',
   'pages.metrics.dimension.line': '产线',

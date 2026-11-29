@@ -456,6 +456,7 @@ export default {
   'pages.metrics.newDefinition': 'New metric',
   'pages.metrics.formula': 'Formula',
   'pages.metrics.publish': 'Publish',
+  'pages.metrics.edit': 'Edit',
   'pages.metrics.dimension.product': 'Product',
   'pages.metrics.dimension.customer': 'Customer',
   'pages.metrics.dimension.line': 'Production line',

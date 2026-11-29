@@ -48,6 +48,7 @@ import {
   type PackMetricSeries,
   publishMetricDefinition,
   removeMetricFavorite,
+  updateMetricDefinition,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -127,6 +128,7 @@ export default function MetricsPage() {
   const [draftDepartment, setDraftDepartment] = useState('');
   const [draftDefinition, setDraftDefinition] = useState('');
   const [definitionSaving, setDefinitionSaving] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
 
   useEffect(() => {
@@ -336,15 +338,21 @@ export default function MetricsPage() {
     }
     setDefinitionSaving(true);
     try {
-      await createMetricDefinition(token, packCode, {
+      const payload = {
         code: draftCode.trim(),
         name: draftName.trim(),
         unit: draftUnit || undefined,
         formula: draftFormula.trim(),
         department: draftDepartment || undefined,
         definition: draftDefinition || undefined,
-      });
+      };
+      if (editingId) {
+        await updateMetricDefinition(token, packCode, editingId, payload);
+      } else {
+        await createMetricDefinition(token, packCode, payload);
+      }
       setDefinitionOpen(false);
+      setEditingId(null);
       setDraftCode('');
       setDraftName('');
       setDraftFormula('');
@@ -390,6 +398,22 @@ export default function MetricsPage() {
       width: 150,
       render: (_, record) => (
         <Space size={0}>
+          <Button
+            size="small"
+            type="link"
+            onClick={() => {
+              setEditingId(record.id ?? null);
+              setDraftCode(record.code);
+              setDraftName(record.name);
+              setDraftUnit(record.unit ?? 'CNY');
+              setDraftFormula(record.formula ?? '');
+              setDraftDepartment(record.department ?? '');
+              setDraftDefinition(record.definition ?? '');
+              setDefinitionOpen(true);
+            }}
+          >
+            {t('pages.metrics.edit')}
+          </Button>
           <Button
             size="small"
             type="link"
@@ -592,7 +616,18 @@ export default function MetricsPage() {
   const management = (
     <>
       <Space style={{ marginBottom: 12 }}>
-        <Button type="primary" onClick={() => setDefinitionOpen(true)}>
+        <Button
+          type="primary"
+          onClick={() => {
+            setEditingId(null);
+            setDraftCode('');
+            setDraftName('');
+            setDraftFormula('');
+            setDraftDepartment('');
+            setDraftDefinition('');
+            setDefinitionOpen(true);
+          }}
+        >
           {t('pages.metrics.newDefinition')}
         </Button>
       </Space>
@@ -721,7 +756,9 @@ export default function MetricsPage() {
       </Modal>
       <Modal
         open={definitionOpen}
-        title={t('pages.metrics.newDefinition')}
+        title={
+          editingId ? t('pages.metrics.edit') : t('pages.metrics.newDefinition')
+        }
         okText={t('common.save')}
         confirmLoading={definitionSaving}
         onOk={() => void saveDefinition()}

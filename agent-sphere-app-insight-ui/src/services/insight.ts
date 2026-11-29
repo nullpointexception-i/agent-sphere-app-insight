@@ -1499,6 +1499,33 @@ export function createMetricDefinition(
   });
 }
 
+export function updateMetricDefinition(
+  token: string,
+  packCode: string,
+  id: number,
+  body: {
+    code: string;
+    name: string;
+    unit?: string;
+    aggregation?: string;
+    formula: string;
+    grain?: string;
+    timeBasis?: string;
+    department?: string;
+    definition?: string;
+    limitations?: string;
+    tags?: string[];
+  },
+) {
+  return api<boolean>(`${insightApiBase()}/metric-definitions/${id}`, {
+    method: 'PUT',
+    params: { packCode },
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function publishMetricDefinition(
   token: string,
   packCode: string,
