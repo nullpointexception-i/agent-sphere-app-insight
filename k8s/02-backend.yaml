@@ -16,7 +16,7 @@ spec:
       terminationGracePeriodSeconds: 40
       containers:
         - name: insight-api
-          image: crpi-beo82etap5e8va9b.cn-wulanchabu.personal.cr.aliyuncs.com/nullpointexception-i/insight-api:sha-b564e7e
+          image: crpi-beo82etap5e8va9b.cn-wulanchabu.personal.cr.aliyuncs.com/nullpointexception-i/insight-api:sha-a1a6837
           ports:
             - containerPort: 8082
           env:

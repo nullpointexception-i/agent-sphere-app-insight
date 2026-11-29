@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: insight-ui
-          image: crpi-beo82etap5e8va9b.cn-wulanchabu.personal.cr.aliyuncs.com/nullpointexception-i/insight-ui:sha-b564e7e
+          image: crpi-beo82etap5e8va9b.cn-wulanchabu.personal.cr.aliyuncs.com/nullpointexception-i/insight-ui:sha-a1a6837
           ports:
             - containerPort: 80
           readinessProbe:
