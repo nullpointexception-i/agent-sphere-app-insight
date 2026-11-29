@@ -1,5 +1,17 @@
 import { useIntl, useNavigate } from '@umijs/max';
-import { Alert, Button, Card, Segmented, Space, Table, Tabs, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Drawer,
+  Segmented,
+  Space,
+  Table,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import { usePeriod } from '@/context/PeriodContext';
@@ -26,6 +38,7 @@ export default function WorklistPage() {
   const [proposals, setProposals] = useState<ProposalItem[]>([]);
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<ActionItem | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
   const [stage, setStage] = useState('all');
   const stageOf = (status: string) => {
@@ -164,6 +177,19 @@ export default function WorklistPage() {
                         <Tag>{value ?? 'UNVERIFIED'}</Tag>
                       ),
                     },
+                    {
+                      title: '',
+                      width: 80,
+                      render: (_, row) => (
+                        <Button
+                          type="link"
+                          size="small"
+                          onClick={() => setSelected(row)}
+                        >
+                          {t('pages.reports.view')}
+                        </Button>
+                      ),
+                    },
                   ]}
                 />
               </Card>
@@ -279,6 +305,54 @@ export default function WorklistPage() {
           },
         ]}
       />
+      <Drawer
+        open={Boolean(selected)}
+        size={520}
+        title={selected?.title}
+        onClose={() => setSelected(null)}
+      >
+        {selected ? (
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label={t('pages.actions.owner')}>
+                {selected.owner ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.actions.dueDate')}>
+                {selected.dueDate ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.actions.status')}>
+                {selected.status}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.actions.decision')}>
+                {selected.decisionStatus ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.actions.execution')}>
+                {selected.executionStatus ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.actions.effect')}>
+                {selected.effectStatus ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.actions.measure')}>
+                {selected.measure ?? '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Space wrap>
+              <Button onClick={() => navigate('/findings')}>
+                {t('menu.findings')}
+              </Button>
+              <Button onClick={() => navigate('/proposals')}>
+                {t('menu.proposals')}
+              </Button>
+              <Button onClick={() => navigate('/plans')}>
+                {t('menu.plans')}
+              </Button>
+            </Space>
+            <Typography.Paragraph type="secondary">
+              {selected.verification ?? selected.evidenceNote ?? ''}
+            </Typography.Paragraph>
+          </Space>
+        ) : null}
+      </Drawer>
     </PageShell>
   );
 }
