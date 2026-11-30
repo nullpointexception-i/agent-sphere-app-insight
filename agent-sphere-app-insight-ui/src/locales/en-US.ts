@@ -115,6 +115,12 @@ export default {
   'pages.findings.dueDate': 'Due date',
   'pages.findings.createdAt': 'Detected at',
   'pages.findings.suggestion': 'Suggested action',
+  'pages.findings.compare': 'Compare versions',
+  'pages.findings.compareBase': 'Base version',
+  'pages.findings.compareTarget': 'Target version',
+  'pages.findings.compareRun': 'Compare',
+  'pages.findings.compareDelta': 'Delta',
+  'pages.findings.compareEmpty': 'Pick two versions to compare',
   'pages.findings.suggestion.D01':
     'Review cost allocation and discounts; adjust pricing or stop taking the order.',
   'pages.findings.suggestion.D02':

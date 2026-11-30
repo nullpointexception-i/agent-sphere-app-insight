@@ -111,6 +111,12 @@ export default {
   'pages.findings.dueDate': '完成时限',
   'pages.findings.createdAt': '发现时间',
   'pages.findings.suggestion': '改善建议',
+  'pages.findings.compare': '版本对比',
+  'pages.findings.compareBase': '基准版本',
+  'pages.findings.compareTarget': '对比版本',
+  'pages.findings.compareRun': '开始对比',
+  'pages.findings.compareDelta': '变化',
+  'pages.findings.compareEmpty': '选择两个版本后开始对比',
   'pages.findings.suggestion.D01':
     '复核成本分摊与折扣，必要时调整报价或停止接单。',
   'pages.findings.suggestion.D02':

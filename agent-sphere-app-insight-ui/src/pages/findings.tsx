@@ -19,8 +19,10 @@ import { usePeriod } from '@/context/PeriodContext';
 import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   assignFinding,
+  type DatasetVersionItem,
   type EvidenceItem,
   type FindingItem,
+  getDatasetVersions,
   getEvidence,
   getFindings,
   getPlans,
@@ -93,6 +95,14 @@ export default function FindingsPage() {
   const [assignOwnerDepartment, setAssignOwnerDepartment] = useState('');
   const [assignDueDate, setAssignDueDate] = useState('');
   const [assignSaving, setAssignSaving] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [versions, setVersions] = useState<DatasetVersionItem[]>([]);
+  const [baseVersionId, setBaseVersionId] = useState<number | undefined>();
+  const [targetVersionId, setTargetVersionId] = useState<number | undefined>();
+  const [compareRows, setCompareRows] = useState<
+    Array<{ rule: string; base: number; target: number; delta: number }>
+  >([]);
+  const [compareBusy, setCompareBusy] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   const applyItems = (items: FindingItem[]) => {
@@ -330,6 +340,47 @@ export default function FindingsPage() {
     },
   ];
 
+  const openCompare = () => {
+    setCompareOpen(true);
+    if (!token) return;
+    getDatasetVersions(token)
+      .then((data) => setVersions(data.slice(0, 20)))
+      .catch(() => setVersions([]));
+  };
+
+  const runCompare = async () => {
+    if (!token || !baseVersionId || !targetVersionId) return;
+    setCompareBusy(true);
+    try {
+      const [baseItems, targetItems] = await Promise.all([
+        getFindings(token, baseVersionId),
+        getFindings(token, targetVersionId),
+      ]);
+      const counts = (items: FindingItem[]) =>
+        items.reduce<Record<string, number>>((acc, item) => {
+          acc[item.ruleId] = (acc[item.ruleId] ?? 0) + 1;
+          return acc;
+        }, {});
+      const baseCounts = counts(baseItems);
+      const targetCounts = counts(targetItems);
+      const rules = Array.from(
+        new Set([...Object.keys(baseCounts), ...Object.keys(targetCounts)]),
+      ).sort();
+      setCompareRows(
+        rules.map((rule) => ({
+          rule,
+          base: baseCounts[rule] ?? 0,
+          target: targetCounts[rule] ?? 0,
+          delta: (targetCounts[rule] ?? 0) - (baseCounts[rule] ?? 0),
+        })),
+      );
+    } catch {
+      setFailed(true);
+    } finally {
+      setCompareBusy(false);
+    }
+  };
+
   const ruleGroups = Object.values(
     rows.reduce<
       Record<string, { rule: string; count: number; amount: number }>
@@ -411,6 +462,7 @@ export default function FindingsPage() {
           style={{ width: 150 }}
         />
         <Button onClick={() => navigate('/trace')}>{t('menu.trace')}</Button>
+        <Button onClick={openCompare}>{t('pages.findings.compare')}</Button>
       </Space>
       {ruleGroups.length ? (
         <Card
@@ -545,6 +597,77 @@ export default function FindingsPage() {
           ]}
         />
       </Modal>
+      <Modal
+        open={compareOpen}
+        title={t('pages.findings.compare')}
+        width={640}
+        footer={null}
+        onCancel={() => setCompareOpen(false)}
+      >
+        <Space style={{ marginBottom: 12 }} wrap>
+          <Select
+            placeholder={t('pages.findings.compareBase')}
+            value={baseVersionId}
+            onChange={setBaseVersionId}
+            options={versions.map((item) => ({
+              value: item.id,
+              label: `${item.version} · ${item.asOf ?? '-'}`,
+            }))}
+            style={{ width: 220 }}
+          />
+          <Select
+            placeholder={t('pages.findings.compareTarget')}
+            value={targetVersionId}
+            onChange={setTargetVersionId}
+            options={versions.map((item) => ({
+              value: item.id,
+              label: `${item.version} · ${item.asOf ?? '-'}`,
+            }))}
+            style={{ width: 220 }}
+          />
+          <Button
+            type="primary"
+            loading={compareBusy}
+            disabled={!baseVersionId || !targetVersionId}
+            onClick={() => void runCompare()}
+          >
+            {t('pages.findings.compareRun')}
+          </Button>
+        </Space>
+        <Table
+          size="small"
+          rowKey="rule"
+          pagination={false}
+          dataSource={compareRows}
+          locale={{ emptyText: t('pages.findings.compareEmpty') }}
+          columns={[
+            { title: t('pages.overview.table.rule'), dataIndex: 'rule' },
+            {
+              title: t('pages.findings.compareBase'),
+              dataIndex: 'base',
+              width: 110,
+            },
+            {
+              title: t('pages.findings.compareTarget'),
+              dataIndex: 'target',
+              width: 110,
+            },
+            {
+              title: t('pages.findings.compareDelta'),
+              dataIndex: 'delta',
+              width: 110,
+              render: (value: number) => (
+                <Tag
+                  color={value > 0 ? 'red' : value < 0 ? 'green' : 'default'}
+                >
+                  {value > 0 ? `+${value}` : value}
+                </Tag>
+              ),
+            },
+          ]}
+        />
+      </Modal>
+
       <Modal
         open={Boolean(assignTarget)}
         title={t('pages.findings.assign')}
