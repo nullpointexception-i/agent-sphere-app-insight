@@ -30,6 +30,8 @@ public class ReadinessService {
     private static final String STATUS_PARTIAL = "PARTIAL";
     private static final String STATUS_MISSING = "MISSING";
     private static final int MIN_HISTORY = 3;
+    private static final int MIN_QUALITY_CHECKS = 1;
+    private static final int MIN_CLOSED_ACTIONS = 1;
     private static final int TOTAL_DIMENSIONS = 4;
 
     private final DatasetVersionMapper datasetVersionMapper;
@@ -116,6 +118,16 @@ public class ReadinessService {
                 .filter(dimension -> STATUS_READY.equals(dimension.status()))
                 .count();
         int score = (int) Math.round(ready * 100.0 / TOTAL_DIMENSIONS);
-        return new ReadinessVO(datasetVersionId, version.getVersion(), score, dimensions, gaps);
+        List<ReadinessVO.Capability> capabilities = new ArrayList<>();
+        capabilities.add(new ReadinessVO.Capability(
+                "HISTORY", history.size(), MIN_HISTORY, historyStatus));
+        capabilities.add(new ReadinessVO.Capability(
+                "COVERAGE", (int) covered, REQUIRED_FIELDS.size(), coverageStatus));
+        capabilities.add(new ReadinessVO.Capability(
+                "QUALITY", checks.size(), MIN_QUALITY_CHECKS, qualityStatus));
+        capabilities.add(new ReadinessVO.Capability(
+                "VALIDATION", (int) closed, MIN_CLOSED_ACTIONS, validationStatus));
+        return new ReadinessVO(datasetVersionId, version.getVersion(), score,
+                dimensions, capabilities, gaps);
     }
 }

@@ -102,6 +102,50 @@ export default function ReadinessPage() {
               ]}
             />
           </Card>
+          <Card size="small" title={t('pages.readiness.capability')}>
+            <Table
+              size="small"
+              rowKey="code"
+              pagination={false}
+              dataSource={data?.capabilities ?? []}
+              columns={[
+                {
+                  title: t('pages.readiness.capability'),
+                  dataIndex: 'code',
+                  render: (value: string) =>
+                    t(`pages.readiness.dimension.${value}`),
+                },
+                {
+                  title: t('pages.readiness.have'),
+                  dataIndex: 'have',
+                  width: 100,
+                },
+                {
+                  title: t('pages.readiness.need'),
+                  dataIndex: 'need',
+                  width: 100,
+                },
+                {
+                  title: t('pages.readiness.gate'),
+                  dataIndex: 'gate',
+                  width: 120,
+                  render: (value: string) => (
+                    <Tag
+                      color={
+                        value === 'READY'
+                          ? 'green'
+                          : value === 'PARTIAL'
+                            ? 'gold'
+                            : 'red'
+                      }
+                    >
+                      {value}
+                    </Tag>
+                  ),
+                },
+              ]}
+            />
+          </Card>
           <Card size="small" title={t('pages.readiness.gaps')}>
             {data?.gaps?.length ? (
               <Space size={4} wrap>

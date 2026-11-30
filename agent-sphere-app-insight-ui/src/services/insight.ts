@@ -394,11 +394,19 @@ export interface ReadinessDimension {
   detail: string;
 }
 
+export interface ReadinessCapability {
+  code: string;
+  have: number;
+  need: number;
+  gate: string;
+}
+
 export interface Readiness {
   datasetVersionId: number;
   datasetVersion: string;
   score: number;
   dimensions: ReadinessDimension[];
+  capabilities?: ReadinessCapability[];
   gaps: string[];
 }
 
