@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.report;
 import com.buukle.agent.insight.module.action.service.ActionService;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
 import com.buukle.agent.insight.module.finding.service.FindingService;
+import com.buukle.agent.insight.module.knowledge.service.KnowledgeService;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
 import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
 import com.buukle.agent.insight.module.report.entity.Report;
@@ -29,7 +30,7 @@ class ReportServiceTest {
             mock(DatasetVersionMapper.class), mock(MetricQueryService.class),
             mock(FindingService.class), mock(ActionService.class),
             mock(ReportTemplateService.class), mock(PackBindingService.class),
-            mock(PackRegistry.class), new ObjectMapper());
+            mock(PackRegistry.class), mock(KnowledgeService.class), new ObjectMapper());
 
     @Test
     void comparesMetricSnapshots() {

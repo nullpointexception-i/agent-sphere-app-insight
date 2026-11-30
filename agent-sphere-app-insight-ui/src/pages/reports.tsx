@@ -23,10 +23,12 @@ import {
   createReport,
   createReportTemplate,
   downloadReportHtml,
+  getKnowledge,
   getPackManifest,
   getReportHtml,
   getReports,
   getReportTemplates,
+  type KnowledgeItem,
   type PackReportChapter,
   publishReportTemplate,
   type ReportCompare,
@@ -68,6 +70,8 @@ export default function ReportsPage() {
   const [baseId, setBaseId] = useState<number | undefined>();
   const [targetId, setTargetId] = useState<number | undefined>();
   const [compare, setCompare] = useState<ReportCompare | null>(null);
+  const [knowledgeItems, setKnowledgeItems] = useState<KnowledgeItem[]>([]);
+  const [knowledgeIds, setKnowledgeIds] = useState<number[]>([]);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = () => {
@@ -82,6 +86,13 @@ export default function ReportsPage() {
 
   useEffect(() => {
     load();
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    getKnowledge(token, undefined, undefined, 'PUBLISHED')
+      .then(setKnowledgeItems)
+      .catch(() => setKnowledgeItems([]));
   }, [token]);
 
   useEffect(() => {
@@ -119,6 +130,7 @@ export default function ReportsPage() {
         scope,
         templateId,
         sections,
+        knowledgeIds,
       });
       if (created?.id) {
         setPreviewHtml(await getReportHtml(token, created.id));
@@ -377,6 +389,20 @@ export default function ReportsPage() {
           ]}
           onChange={setStatusFilter}
           style={{ width: 140 }}
+        />
+        <Select
+          mode="multiple"
+          allowClear
+          value={knowledgeIds}
+          placeholder={t('pages.reports.knowledgeRefs')}
+          options={knowledgeItems.map((item) => ({
+            value: item.id,
+            label: item.title,
+          }))}
+          onChange={setKnowledgeIds}
+          optionFilterProp="label"
+          maxTagCount="responsive"
+          style={{ minWidth: 220, maxWidth: 360 }}
         />
         <Button type="primary" loading={creating} onClick={create}>
           {t('pages.reports.create')}

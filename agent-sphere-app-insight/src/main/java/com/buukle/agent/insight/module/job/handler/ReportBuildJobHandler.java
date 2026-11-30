@@ -33,7 +33,7 @@ public class ReportBuildJobHandler implements JobHandler {
             throw new IllegalArgumentException("period is required");
         }
         reportService.create(new ReportCreateDTO(payload.period(),
-                        payload.datasetVersionId(), payload.scope(), null, null),
+                        payload.datasetVersionId(), payload.scope(), null, null, null),
                 job.getTenantId(), job.getCreatedBy(), job.getCreatedByName());
     }
 }

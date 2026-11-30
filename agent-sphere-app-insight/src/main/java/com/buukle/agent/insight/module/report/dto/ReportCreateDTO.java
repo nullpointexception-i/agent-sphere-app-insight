@@ -10,5 +10,6 @@ public record ReportCreateDTO(
         Long datasetVersionId,
         String scope,
         Long templateId,
-        List<String> sections) {
+        List<String> sections,
+        List<Long> knowledgeIds) {
 }

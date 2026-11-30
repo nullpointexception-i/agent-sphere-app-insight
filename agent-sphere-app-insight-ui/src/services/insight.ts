@@ -915,6 +915,7 @@ export function createReport(
     scope?: string;
     templateId?: number;
     sections?: string[];
+    knowledgeIds?: number[];
   },
 ) {
   return api<ReportItem>(`${insightApiBase()}/reports`, {

@@ -7,6 +7,8 @@ import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
 import com.buukle.agent.insight.module.finding.dto.FindingVO;
 import com.buukle.agent.insight.module.finding.service.FindingService;
+import com.buukle.agent.insight.module.knowledge.dto.KnowledgeVO;
+import com.buukle.agent.insight.module.knowledge.service.KnowledgeService;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
 import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
@@ -62,13 +64,14 @@ public class ReportService {
     private final ReportTemplateService templateService;
     private final PackBindingService packBindingService;
     private final PackRegistry packRegistry;
+    private final KnowledgeService knowledgeService;
     private final ObjectMapper objectMapper;
 
     public ReportService(ReportMapper reportMapper, DatasetVersionMapper datasetVersionMapper,
                          MetricQueryService metricQueryService, FindingService findingService,
                          ActionService actionService, ReportTemplateService templateService,
                          PackBindingService packBindingService, PackRegistry packRegistry,
-                         ObjectMapper objectMapper) {
+                         KnowledgeService knowledgeService, ObjectMapper objectMapper) {
         this.reportMapper = reportMapper;
         this.datasetVersionMapper = datasetVersionMapper;
         this.metricQueryService = metricQueryService;
@@ -77,6 +80,7 @@ public class ReportService {
         this.templateService = templateService;
         this.packBindingService = packBindingService;
         this.packRegistry = packRegistry;
+        this.knowledgeService = knowledgeService;
         this.objectMapper = objectMapper;
     }
 
@@ -113,9 +117,11 @@ public class ReportService {
         List<FindingVO> findings = findingService.findings(
                 request.datasetVersionId(), tenantId);
         List<ActionVO> actions = actions(request.datasetVersionId(), tenantId);
+        List<KnowledgeVO> knowledge = knowledgeService.byIds(
+                request.knowledgeIds(), tenantId);
 
         String body = writeBody(period, scope, versionLabel, template, sections, metrics, findings,
-                actions);
+                actions, knowledge);
         Report report = new Report();
         report.setTenantId(tenantId);
         report.setDatasetVersionId(request.datasetVersionId());
@@ -128,11 +134,14 @@ public class ReportService {
         report.setSectionCodes(writeSections(sections));
         report.setJsonBody(body);
         report.setHtmlBody(renderHtml(period, scope, versionLabel, template, sections,
-                metrics, findings, actions, chapters(tenantId)));
+                metrics, findings, actions, chapters(tenantId), knowledge));
         report.setCreatedBy(userId);
         report.setCreatedByName(username);
         report.setCreatedAt(LocalDateTime.now());
         reportMapper.insert(report);
+        for (KnowledgeVO item : knowledge) {
+            knowledgeService.recordUsage(item.id(), tenantId, userId, username, "REPORT");
+        }
         return toVO(report, versionLabel, sections);
     }
 
@@ -318,13 +327,14 @@ public class ReportService {
     private String writeBody(String period, String scope, String versionLabel,
                              ReportTemplate template,
                              List<String> sections, List<ReportMetric> metrics,
-                             List<FindingVO> findings, List<ActionVO> actions) {
+                             List<FindingVO> findings, List<ActionVO> actions,
+                             List<KnowledgeVO> knowledge) {
         try {
             return objectMapper.writeValueAsString(new ReportBody(period, scope, versionLabel,
                     new TemplateInfo(template == null ? null : template.getId(),
                             template == null ? null : template.getName(),
                             template == null ? null : template.getVersion()),
-                    sections, metrics, findings, actions));
+                    sections, metrics, findings, actions, knowledge));
         } catch (Exception e) {
             throw new IllegalArgumentException("unable to build report body");
         }
@@ -403,7 +413,8 @@ public class ReportService {
                                      ReportTemplate template,
                                      List<String> sections, List<ReportMetric> metrics,
                                      List<FindingVO> findings, List<ActionVO> actions,
-                                     List<PackManifest.ReportChapter> chapters) {
+                                     List<PackManifest.ReportChapter> chapters,
+                                     List<KnowledgeVO> knowledge) {
         StringBuilder html = new StringBuilder();
         html.append("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
                 .append("<title>Operations report</title>")
@@ -458,6 +469,17 @@ public class ReportService {
             html.append("</tbody></table>");
         }
         renderCustomChapters(html, sections, chapters, metrics);
+        if (knowledge != null && !knowledge.isEmpty()) {
+            html.append("<h2>Reference knowledge</h2><ul>");
+            for (KnowledgeVO item : knowledge) {
+                html.append("<li><strong>").append(escape(item.title())).append("</strong>");
+                if (item.summary() != null && !item.summary().isBlank()) {
+                    html.append(" — ").append(escape(item.summary()));
+                }
+                html.append("</li>");
+            }
+            html.append("</ul>");
+        }
         html.append("<p style=\"color:#888;font-size:12px\">")
                 .append("Generated from imported data. Verify metric definitions and evidence before use.")
                 .append("</p></body></html>");
@@ -515,6 +537,7 @@ public class ReportService {
     private record ReportBody(String period, String scope, String datasetVersion,
                               TemplateInfo template,
                               List<String> sections, List<ReportMetric> metrics,
-                              List<FindingVO> findings, List<ActionVO> actions) {
+                              List<FindingVO> findings, List<ActionVO> actions,
+                              List<KnowledgeVO> knowledge) {
     }
 }

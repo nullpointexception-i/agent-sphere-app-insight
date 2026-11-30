@@ -143,6 +143,19 @@ public class KnowledgeService {
         return true;
     }
 
+    public List<KnowledgeVO> byIds(java.util.Collection<Long> ids, Long tenantId) {
+        if (ids == null || ids.isEmpty() || tenantId == null) {
+            return List.of();
+        }
+        return knowledgeMapper.selectList(Wrappers.<KnowledgeItem>lambdaQuery()
+                        .eq(KnowledgeItem::getTenantId, tenantId)
+                        .eq(KnowledgeItem::getDeleteFlag, false)
+                        .in(KnowledgeItem::getId, ids))
+                .stream()
+                .map(KnowledgeService::toVO)
+                .toList();
+    }
+
     public List<KnowledgeUsageVO> usage(Long id, Long tenantId) {
         require(id, tenantId);
         return usageMapper.selectList(Wrappers.<KnowledgeUsage>lambdaQuery()

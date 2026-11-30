@@ -612,6 +612,7 @@ export default {
   'pages.reports.templateSections': 'Sections',
   'pages.reports.selectAll': 'Select all',
   'pages.reports.clear': 'Clear',
+  'pages.reports.knowledgeRefs': 'Reference knowledge',
   'pages.reports.templateCreate': 'New template',
   'pages.reports.templatePublish': 'Publish template',
   'pages.reports.templateVersion': 'Template version',
