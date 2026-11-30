@@ -3,6 +3,7 @@ import type { TableColumnsType } from 'antd';
 import {
   Alert,
   Button,
+  Input,
   Modal,
   Select,
   Space,
@@ -16,6 +17,7 @@ import { PageShell } from '@/components/PageShell';
 import { usePeriod } from '@/context/PeriodContext';
 import { usePageCapability } from '@/hooks/usePageCapability';
 import {
+  assignFinding,
   type EvidenceItem,
   type FindingItem,
   getEvidence,
@@ -34,6 +36,9 @@ interface FindingRow {
   object: string;
   amount: number;
   status: string;
+  ownerDepartment?: string | null;
+  ownerName?: string | null;
+  dueDate?: string | null;
 }
 
 interface EvidenceState {
@@ -64,6 +69,11 @@ export default function FindingsPage() {
   const [ruleFilter, setRuleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [relatedPlans, setRelatedPlans] = useState<PlanItem[]>([]);
+  const [assignTarget, setAssignTarget] = useState<FindingRow | null>(null);
+  const [assignOwnerName, setAssignOwnerName] = useState('');
+  const [assignOwnerDepartment, setAssignOwnerDepartment] = useState('');
+  const [assignDueDate, setAssignDueDate] = useState('');
+  const [assignSaving, setAssignSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   const applyItems = (items: FindingItem[]) => {
@@ -75,6 +85,9 @@ export default function FindingsPage() {
         object: item.objectKey,
         amount: item.amount,
         status: item.status,
+        ownerDepartment: item.ownerDepartment,
+        ownerName: item.ownerName,
+        dueDate: item.dueDate,
       })),
     );
   };
@@ -117,6 +130,37 @@ export default function FindingsPage() {
       setFailed(true);
     } finally {
       setScanning(false);
+    }
+  };
+
+  const openAssign = (row: FindingRow) => {
+    setAssignTarget(row);
+    setAssignOwnerName(row.ownerName ?? '');
+    setAssignOwnerDepartment(row.ownerDepartment ?? '');
+    setAssignDueDate(row.dueDate ?? '');
+  };
+
+  const saveAssign = async () => {
+    if (!token || !assignTarget?.id) return;
+    setAssignSaving(true);
+    try {
+      await assignFinding(token, assignTarget.id, {
+        ownerName: assignOwnerName || undefined,
+        ownerDepartment: assignOwnerDepartment || undefined,
+        dueDate: assignDueDate || undefined,
+      });
+      setAssignTarget(null);
+      const items = await getFindings(
+        token,
+        datasetVersionId,
+        ruleFilter || undefined,
+        statusFilter || undefined,
+      );
+      applyItems(items);
+    } catch {
+      setFailed(true);
+    } finally {
+      setAssignSaving(false);
     }
   };
 
@@ -208,17 +252,45 @@ export default function FindingsPage() {
       ),
     },
     {
+      title: t('pages.findings.ownerDepartment'),
+      dataIndex: 'ownerDepartment',
+      width: 130,
+      render: (value: string | null) => value ?? '-',
+    },
+    {
+      title: t('pages.findings.ownerName'),
+      dataIndex: 'ownerName',
+      width: 120,
+      render: (value: string | null) => value ?? '-',
+    },
+    {
+      title: t('pages.findings.dueDate'),
+      dataIndex: 'dueDate',
+      width: 120,
+      render: (value: string | null) => value ?? '-',
+    },
+    {
       title: '',
-      width: 100,
+      width: 180,
       render: (_, row) => (
-        <Button
-          type="link"
-          size="small"
-          disabled={!row.id}
-          onClick={() => void openEvidence(row)}
-        >
-          {t('pages.findings.evidence')}
-        </Button>
+        <Space size={0}>
+          <Button
+            type="link"
+            size="small"
+            disabled={!row.id}
+            onClick={() => openAssign(row)}
+          >
+            {t('pages.findings.assign')}
+          </Button>
+          <Button
+            type="link"
+            size="small"
+            disabled={!row.id}
+            onClick={() => void openEvidence(row)}
+          >
+            {t('pages.findings.evidence')}
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -372,6 +444,32 @@ export default function FindingsPage() {
             { title: t('pages.plans.period'), dataIndex: 'period', width: 100 },
           ]}
         />
+      </Modal>
+      <Modal
+        open={Boolean(assignTarget)}
+        title={t('pages.findings.assign')}
+        okText={t('common.save')}
+        confirmLoading={assignSaving}
+        onOk={() => void saveAssign()}
+        onCancel={() => setAssignTarget(null)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Input
+            value={assignOwnerDepartment}
+            onChange={(event) => setAssignOwnerDepartment(event.target.value)}
+            placeholder={t('pages.findings.ownerDepartment')}
+          />
+          <Input
+            value={assignOwnerName}
+            onChange={(event) => setAssignOwnerName(event.target.value)}
+            placeholder={t('pages.findings.ownerName')}
+          />
+          <Input
+            value={assignDueDate}
+            onChange={(event) => setAssignDueDate(event.target.value)}
+            placeholder="YYYY-MM-DD"
+          />
+        </Space>
       </Modal>
     </PageShell>
   );

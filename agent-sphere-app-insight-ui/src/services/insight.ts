@@ -73,6 +73,9 @@ export interface FindingItem {
   objectKey: string;
   amount: number;
   status: string;
+  ownerDepartment?: string | null;
+  ownerName?: string | null;
+  dueDate?: string | null;
 }
 
 export interface EvidenceItem {
@@ -829,6 +832,26 @@ export function updateFindingStatus(
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
+}
+
+export function assignFinding(
+  token: string,
+  findingId: number,
+  body: {
+    ownerName?: string;
+    ownerDepartment?: string;
+    dueDate?: string;
+  },
+) {
+  return api<FindingItem>(
+    `${insightApiBase()}/findings/${findingId}/assignment`,
+    {
+      method: 'POST',
+      data: body,
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
 }
 
 export function getReports(token: string, period?: string) {

@@ -32,7 +32,8 @@ class RuleRunServiceTest {
                 .thenReturn(List.of(definition("D01")));
         when(findingService.scan(2L, 1L, 9L, "tester"))
                 .thenReturn(List.of(new com.buukle.agent.insight.module.finding.dto.FindingVO(
-                        1L, "D01", "SO-1", java.math.BigDecimal.TEN, "PENDING")));
+                        1L, "D01", "SO-1", java.math.BigDecimal.TEN, "PENDING",
+                        null, null, null)));
 
         RuleRunVO run = service.run(1L, "manufacturing", 2L, "2026-10", 9L, "tester");
 

@@ -8,6 +8,7 @@ import com.buukle.agent.insight.infra.persistence.JsonbTypeHandler;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** Persisted rule hit for one dataset version. */
@@ -31,6 +32,8 @@ public class Finding {
     private String followUp;
     private String ruleVersion;
     private String ownerDepartment;
+    private String ownerName;
+    private LocalDate dueDate;
     private String overlapGroup;
     private String evidenceLevel;
 

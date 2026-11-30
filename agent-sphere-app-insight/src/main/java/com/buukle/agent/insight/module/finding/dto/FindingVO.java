@@ -1,6 +1,7 @@
 package com.buukle.agent.insight.module.finding.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * Rule hit computed from imported rows.
@@ -12,5 +13,8 @@ public record FindingVO(
         String ruleId,
         String objectKey,
         BigDecimal amount,
-        String status) {
+        String status,
+        String ownerDepartment,
+        String ownerName,
+        LocalDate dueDate) {
 }

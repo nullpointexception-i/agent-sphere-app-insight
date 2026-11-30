@@ -4,6 +4,7 @@ import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.finding.dto.EvidenceVO;
+import com.buukle.agent.insight.module.finding.dto.FindingAssignmentDTO;
 import com.buukle.agent.insight.module.finding.dto.FindingStatusDTO;
 import com.buukle.agent.insight.module.finding.dto.FindingVO;
 import com.buukle.agent.insight.module.finding.service.FindingService;
@@ -84,6 +85,24 @@ public class FindingController {
             auditService.record(claims.tenantId(), claims.userId(), claims.username(),
                     AuditActions.FINDING_STATUS, "FINDING", String.valueOf(id),
                     java.util.Map.of("status", finding.status()));
+            return ResponseEntity.ok(ApiResponse.ok(finding));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/assignment")
+    public ResponseEntity<ApiResponse<FindingVO>> assign(
+            @PathVariable Long id,
+            @RequestBody FindingAssignmentDTO request,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            FindingVO finding = findingService.assign(id, request, claims.tenantId());
+            auditService.record(claims.tenantId(), claims.userId(), claims.username(),
+                    AuditActions.FINDING_STATUS, "FINDING", String.valueOf(id),
+                    java.util.Map.of("ownerDepartment",
+                            String.valueOf(finding.ownerDepartment())));
             return ResponseEntity.ok(ApiResponse.ok(finding));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()

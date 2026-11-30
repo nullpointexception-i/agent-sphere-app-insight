@@ -8,6 +8,7 @@ import com.buukle.agent.insight.module.dataset.mapper.DatasetRowMapper;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
 import com.buukle.agent.insight.module.dataset.mapper.FieldMappingMapper;
 import com.buukle.agent.insight.module.finding.dto.EvidenceVO;
+import com.buukle.agent.insight.module.finding.dto.FindingAssignmentDTO;
 import com.buukle.agent.insight.module.finding.dto.FindingVO;
 import com.buukle.agent.insight.module.finding.entity.Evidence;
 import com.buukle.agent.insight.module.finding.entity.Finding;
@@ -100,7 +101,7 @@ public class FindingService {
                 .filter(item -> !StringUtils.hasText(ruleId) || ruleId.equals(item.getRuleId()))
                 .filter(item -> !StringUtils.hasText(status) || STATUS_PENDING.equals(status))
                 .map(item -> new FindingVO(null, item.getRuleId(), item.getObjectKey(),
-                        item.getAmount().abs(), STATUS_PENDING))
+                        item.getAmount().abs(), STATUS_PENDING, null, null, null))
                 .toList();
     }
 
@@ -147,7 +148,7 @@ public class FindingService {
             evidenceMapper.insert(evidence);
 
             result.add(new FindingVO(finding.getId(), item.getRuleId(), item.getObjectKey(),
-                    risk, STATUS_PENDING));
+                    risk, STATUS_PENDING, null, null, null));
         }
         return result;
     }
@@ -169,6 +170,25 @@ public class FindingService {
             throw new IllegalArgumentException("finding not found");
         }
         finding.setStatus(normalized);
+        finding.setUpdatedAt(LocalDateTime.now());
+        findingMapper.updateById(finding);
+        return toVO(finding);
+    }
+
+    public FindingVO assign(Long id, FindingAssignmentDTO request, Long tenantId) {
+        if (id == null || tenantId == null) {
+            throw new IllegalArgumentException("findingId and tenant are required");
+        }
+        Finding finding = findingMapper.selectOne(Wrappers.<Finding>lambdaQuery()
+                .eq(Finding::getId, id)
+                .eq(Finding::getTenantId, tenantId)
+                .eq(Finding::getDeleteFlag, false));
+        if (finding == null) {
+            throw new IllegalArgumentException("finding not found");
+        }
+        finding.setOwnerName(request == null ? null : request.ownerName());
+        finding.setOwnerDepartment(request == null ? null : request.ownerDepartment());
+        finding.setDueDate(request == null ? null : request.dueDate());
         finding.setUpdatedAt(LocalDateTime.now());
         findingMapper.updateById(finding);
         return toVO(finding);
@@ -379,6 +399,7 @@ public class FindingService {
         BigDecimal amount = finding.getAmountAtRisk() == null
                 ? BigDecimal.ZERO : finding.getAmountAtRisk();
         return new FindingVO(finding.getId(), finding.getRuleId(), finding.getObjectKey(),
-                amount, finding.getStatus());
+                amount, finding.getStatus(), finding.getOwnerDepartment(),
+                finding.getOwnerName(), finding.getDueDate());
     }
 }
