@@ -29,7 +29,7 @@ export default function PlansPage() {
   const intl = useIntl();
   const shell = useShell();
   const token = shell.getToken();
-  const { datasetVersionId } = usePeriod();
+  const { period: currentPeriod, datasetVersionId } = usePeriod();
   const [items, setItems] = useState<PlanItem[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [findingId, setFindingId] = useState<number | undefined>();
@@ -47,6 +47,11 @@ export default function PlansPage() {
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const [versionPlan, setVersionPlan] = useState<PlanItem | null>(null);
   const [versions, setVersions] = useState<PlanVersionItem[]>([]);
+  const [rollOpen, setRollOpen] = useState(false);
+  const [rollTitle, setRollTitle] = useState('');
+  const [rollTarget, setRollTarget] = useState('');
+  const [rollMeasure, setRollMeasure] = useState('');
+  const [rolling, setRolling] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = () => {
@@ -125,6 +130,34 @@ export default function PlansPage() {
     }
   };
 
+  const generateRolling = async () => {
+    if (!token || !rollTitle.trim()) return;
+    setRolling(true);
+    try {
+      const base = currentPeriod || new Date().toISOString().slice(0, 7);
+      const [year, month] = base.split('-').map(Number);
+      for (let index = 0; index < 3; index += 1) {
+        const date = new Date(year, month - 1 + index, 1);
+        const next = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        await createPlan(token, {
+          title: rollTitle.trim(),
+          period: next,
+          target: rollTarget || undefined,
+          measure: rollMeasure || undefined,
+        });
+      }
+      setRollOpen(false);
+      setRollTitle('');
+      setRollTarget('');
+      setRollMeasure('');
+      load();
+    } catch {
+      setFailed(true);
+    } finally {
+      setRolling(false);
+    }
+  };
+
   const openVersions = (record: PlanItem) => {
     setVersionPlan(record);
     setVersions([]);
@@ -150,6 +183,9 @@ export default function PlansPage() {
       <Space style={{ marginBottom: 12 }}>
         <Button type="primary" onClick={() => setOpen(true)}>
           {t('pages.actions.create')}
+        </Button>
+        <Button onClick={() => setRollOpen(true)}>
+          {t('pages.plans.rolling')}
         </Button>
       </Space>
       <Card size="small">
@@ -308,6 +344,32 @@ export default function PlansPage() {
             { title: t('common.createdAt'), dataIndex: 'createdAt' },
           ]}
         />
+      </Modal>
+      <Modal
+        open={rollOpen}
+        title={t('pages.plans.rolling')}
+        okText={t('common.save')}
+        confirmLoading={rolling}
+        onOk={() => void generateRolling()}
+        onCancel={() => setRollOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Input
+            value={rollTitle}
+            onChange={(event) => setRollTitle(event.target.value)}
+            placeholder={t('pages.actions.title')}
+          />
+          <Input
+            value={rollTarget}
+            onChange={(event) => setRollTarget(event.target.value)}
+            placeholder={t('pages.plans.target')}
+          />
+          <Input
+            value={rollMeasure}
+            onChange={(event) => setRollMeasure(event.target.value)}
+            placeholder={t('pages.actions.measure')}
+          />
+        </Space>
       </Modal>
     </PageShell>
   );

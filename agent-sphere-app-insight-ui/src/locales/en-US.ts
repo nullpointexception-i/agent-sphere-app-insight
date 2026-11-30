@@ -887,6 +887,7 @@ export default {
   'pages.plans.finding': 'Source finding',
   'pages.plans.feedback': 'Record actual',
   'pages.plans.versions': 'Version history',
+  'pages.plans.rolling': 'Generate rolling plans',
   'pages.plans.versionEmpty': 'No previous versions',
   'pages.plans.feedbackNote': 'Feedback note',
   'pages.reviews.description':
