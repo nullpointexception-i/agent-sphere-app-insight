@@ -699,6 +699,7 @@ export default {
   'pages.model.objectQuery': 'Object query',
   'pages.model.objectKey': 'Business key',
   'pages.model.query': 'Query object',
+  'pages.model.coverage': 'Coverage',
   'pages.model.packTitle': 'Pack model',
   'pages.model.contracts': 'Data contracts',
   'pages.model.contractCode': 'Contract code',

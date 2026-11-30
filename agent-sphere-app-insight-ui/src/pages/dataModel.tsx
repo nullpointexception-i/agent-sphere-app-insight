@@ -232,6 +232,23 @@ export default function ModelPage() {
             </Descriptions>
           </Card>
 
+          <Card size="small" title={t('pages.model.coverage')}>
+            <Descriptions size="small" column={4}>
+              <Descriptions.Item label={t('pages.model.entities')}>
+                {summary.entities.length}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.model.fieldsTitle')}>
+                {summary.fields.length}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.model.metrics')}>
+                {summary.metrics.length}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.model.relations')}>
+                {summary.relations.length}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+
           <Card size="small" title={t('pages.model.entities')}>
             <Table
               size="small"
