@@ -784,6 +784,8 @@ export default {
   'pages.reviews.closed': '已关闭事项',
   'pages.reviews.empty': '还没有待复核事项',
   'pages.trace.description': '沿主数据与业务单据关系定位明细。',
+  'pages.trace.versionTimeline': '版本时间线',
+  'pages.trace.asOf': '数据截止',
   'pages.deliveries.description': '核查订单履约、延期和欠交。',
   'pages.budgets.description': '编制、报审和跟踪经营预算。',
   'pages.cashflow.description': '查看应收账龄和资金回笼风险。',

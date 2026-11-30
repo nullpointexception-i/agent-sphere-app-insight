@@ -11,7 +11,12 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { searchTrace, type TraceRow } from '@/services/insight';
+import {
+  type DatasetVersionItem,
+  getDatasetVersions,
+  searchTrace,
+  type TraceRow,
+} from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function TracePage() {
@@ -20,6 +25,7 @@ export default function TracePage() {
   const token = shell.getToken();
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<TraceRow[]>([]);
+  const [versions, setVersions] = useState<DatasetVersionItem[]>([]);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
   const raw = localStorage.getItem('insight.datasetVersionId');
@@ -38,6 +44,13 @@ export default function TracePage() {
   useEffect(() => {
     load('');
   }, [token, datasetVersionId]);
+
+  useEffect(() => {
+    if (!token) return;
+    getDatasetVersions(token)
+      .then((data) => setVersions(data.slice(0, 10)))
+      .catch(() => setVersions([]));
+  }, [token]);
 
   const renderData = (value: string) => {
     try {
@@ -85,6 +98,53 @@ export default function TracePage() {
               {t('pages.trace.search')}
             </Button>
           </Space>
+          {versions.length ? (
+            <Card
+              size="small"
+              title={t('pages.trace.versionTimeline')}
+              style={{ marginBottom: 12 }}
+            >
+              <Table
+                size="small"
+                rowKey="id"
+                pagination={false}
+                dataSource={versions}
+                columns={[
+                  {
+                    title: t('pages.datasources.version'),
+                    dataIndex: 'version',
+                  },
+                  {
+                    title: t('pages.trace.asOf'),
+                    dataIndex: 'asOf',
+                    width: 130,
+                    render: (value: string | null) => value ?? '-',
+                  },
+                  {
+                    title: t('pages.datasources.rowCount'),
+                    dataIndex: 'rowCount',
+                    width: 100,
+                    render: (value: number | null) => value ?? '-',
+                  },
+                  {
+                    title: t('common.status'),
+                    dataIndex: 'status',
+                    width: 120,
+                    render: (value: string) => (
+                      <Tag color={value === 'PUBLISHED' ? 'green' : 'gold'}>
+                        {value}
+                      </Tag>
+                    ),
+                  },
+                  {
+                    title: t('common.createdAt'),
+                    dataIndex: 'createdAt',
+                    width: 180,
+                  },
+                ]}
+              />
+            </Card>
+          ) : null}
           <Card size="small">
             <Table
               size="small"

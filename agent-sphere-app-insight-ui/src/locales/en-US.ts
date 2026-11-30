@@ -835,6 +835,8 @@ export default {
   'pages.reviews.empty': 'No actions pending review',
   'pages.trace.description':
     'Trace details across master data and business documents.',
+  'pages.trace.versionTimeline': 'Version timeline',
+  'pages.trace.asOf': 'Data as of',
   'pages.deliveries.description':
     'Check order fulfilment, delays, and shortages.',
   'pages.budgets.description': 'Prepare, submit, and track operating budgets.',
