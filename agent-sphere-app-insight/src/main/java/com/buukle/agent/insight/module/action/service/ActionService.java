@@ -6,7 +6,9 @@ import com.buukle.agent.insight.module.action.dto.ActionNotesDTO;
 import com.buukle.agent.insight.module.action.dto.ActionLifecycleDTO;
 import com.buukle.agent.insight.module.action.dto.ActionVO;
 import com.buukle.agent.insight.module.action.entity.ActionItem;
+import com.buukle.agent.insight.module.action.entity.Plan;
 import com.buukle.agent.insight.module.action.mapper.ActionMapper;
+import com.buukle.agent.insight.module.action.mapper.PlanMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -43,9 +45,11 @@ public class ActionService {
     private static final int MAX_NOTE_TITLE = 255;
 
     private final ActionMapper actionMapper;
+    private final PlanMapper planMapper;
 
-    public ActionService(ActionMapper actionMapper) {
+    public ActionService(ActionMapper actionMapper, PlanMapper planMapper) {
         this.actionMapper = actionMapper;
+        this.planMapper = planMapper;
     }
 
     @Transactional
@@ -56,7 +60,7 @@ public class ActionService {
         ActionItem item = new ActionItem();
         item.setTenantId(tenantId);
         item.setFindingId(request.findingId());
-        item.setPlanId(request.planId());
+        item.setPlanId(resolvePlanId(request, tenantId));
         item.setDatasetVersionId(request.datasetVersionId());
         item.setTitle(request.title().trim());
         item.setOwner(request.owner());
@@ -74,6 +78,23 @@ public class ActionService {
         item.setCreatedAt(LocalDateTime.now());
         actionMapper.insert(item);
         return toVO(item);
+    }
+
+    /** Uses the requested plan, otherwise the latest plan already linked to the finding. */
+    private Long resolvePlanId(ActionCreateDTO request, Long tenantId) {
+        if (request.planId() != null) {
+            return request.planId();
+        }
+        if (request.findingId() == null) {
+            return null;
+        }
+        Plan plan = planMapper.selectOne(Wrappers.<Plan>lambdaQuery()
+                .eq(Plan::getTenantId, tenantId)
+                .eq(Plan::getFindingId, request.findingId())
+                .eq(Plan::getDeleteFlag, false)
+                .orderByDesc(Plan::getId)
+                .last("LIMIT 1"));
+        return plan == null ? null : plan.getId();
     }
 
     /** Creates one action draft per non-empty line of meeting notes. */

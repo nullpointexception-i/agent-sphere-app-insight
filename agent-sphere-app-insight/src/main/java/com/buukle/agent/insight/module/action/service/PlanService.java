@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.action.dto.PlanCreateDTO;
 import com.buukle.agent.insight.module.action.dto.PlanFeedbackDTO;
 import com.buukle.agent.insight.module.action.dto.PlanVO;
+import com.buukle.agent.insight.module.action.entity.ActionItem;
 import com.buukle.agent.insight.module.action.entity.Plan;
+import com.buukle.agent.insight.module.action.mapper.ActionMapper;
 import com.buukle.agent.insight.module.action.mapper.PlanMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +24,11 @@ public class PlanService {
     private static final int LIST_LIMIT = 100;
 
     private final PlanMapper mapper;
+    private final ActionMapper actionMapper;
 
-    public PlanService(PlanMapper mapper) {
+    public PlanService(PlanMapper mapper, ActionMapper actionMapper) {
         this.mapper = mapper;
+        this.actionMapper = actionMapper;
     }
 
     @Transactional
@@ -46,6 +50,13 @@ public class PlanService {
         plan.setCreatedByName(username);
         plan.setCreatedAt(LocalDateTime.now());
         mapper.insert(plan);
+        if (plan.getFindingId() != null) {
+            actionMapper.update(null, Wrappers.<ActionItem>lambdaUpdate()
+                    .eq(ActionItem::getTenantId, tenantId)
+                    .eq(ActionItem::getFindingId, plan.getFindingId())
+                    .isNull(ActionItem::getPlanId)
+                    .set(ActionItem::getPlanId, plan.getId()));
+        }
         return toVO(plan);
     }
 
