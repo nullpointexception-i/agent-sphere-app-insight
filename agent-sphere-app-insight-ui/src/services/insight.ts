@@ -939,6 +939,43 @@ export function getPageCapability(
   );
 }
 
+export interface InsightObjectType {
+  id: number;
+  typeCode: string;
+  name: string;
+  grain?: string | null;
+  status?: string | null;
+}
+
+export interface ObjectTrace {
+  ref?: Record<string, unknown> | null;
+  outgoing?: Array<Record<string, unknown>>;
+  incoming?: Array<Record<string, unknown>>;
+}
+
+export function getObjectTypes(token: string, packCode: string) {
+  return api<InsightObjectType[]>(`${insightApiBase()}/objects/types`, {
+    method: 'GET',
+    params: { packCode },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function getObjectTrace(
+  token: string,
+  packCode: string,
+  type: string,
+  key: string,
+) {
+  return api<ObjectTrace>(`${insightApiBase()}/objects/trace`, {
+    method: 'GET',
+    params: { packCode, type, key },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function getDatasetPeriods(token: string) {
   return api<DatasetPeriods>(`${insightApiBase()}/datasets/periods`, {
     method: 'GET',

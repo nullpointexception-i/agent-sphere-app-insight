@@ -1,13 +1,28 @@
 import { useIntl } from '@umijs/max';
-import { Alert, Card, Descriptions, Space, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Input,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
   type DataContractItem,
   getDataContracts,
   getModelSummary,
+  getObjectTrace,
+  getObjectTypes,
   getPackManifest,
+  type InsightObjectType,
   type ModelSummary,
+  type ObjectTrace,
   type PackManifestView,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -19,6 +34,11 @@ export default function ModelPage() {
   const [summary, setSummary] = useState<ModelSummary | null>(null);
   const [manifest, setManifest] = useState<PackManifestView | null>(null);
   const [contracts, setContracts] = useState<DataContractItem[]>([]);
+  const [objectTypes, setObjectTypes] = useState<InsightObjectType[]>([]);
+  const [objectType, setObjectType] = useState('');
+  const [objectKey, setObjectKey] = useState('');
+  const [objectTrace, setObjectTrace] = useState<ObjectTrace | null>(null);
+  const [objectFailed, setObjectFailed] = useState(false);
   const [failed, setFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
@@ -69,6 +89,37 @@ export default function ModelPage() {
       active = false;
     };
   }, [token, packCode]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getObjectTypes(token, packCode)
+      .then((items) => {
+        if (active) {
+          setObjectTypes(items);
+          setObjectType(items[0]?.typeCode ?? '');
+        }
+      })
+      .catch(() => {
+        if (active) setObjectTypes([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, packCode]);
+
+  const queryObject = async () => {
+    if (!token || !objectType || !objectKey.trim()) return;
+    setObjectFailed(false);
+    try {
+      setObjectTrace(
+        await getObjectTrace(token, packCode, objectType, objectKey.trim()),
+      );
+    } catch {
+      setObjectTrace(null);
+      setObjectFailed(true);
+    }
+  };
 
   return (
     <PageShell
@@ -285,6 +336,42 @@ export default function ModelPage() {
           </Card>
         </Space>
       )}
+      <Card
+        size="small"
+        title={t('pages.model.objectQuery')}
+        style={{ marginTop: 16 }}
+      >
+        <Space wrap style={{ marginBottom: 12 }}>
+          <Select
+            value={objectType || undefined}
+            onChange={setObjectType}
+            options={objectTypes.map((item) => ({
+              value: item.typeCode,
+              label: `${item.name} (${item.typeCode})`,
+            }))}
+            style={{ width: 220 }}
+          />
+          <Input
+            value={objectKey}
+            onChange={(event) => setObjectKey(event.target.value)}
+            placeholder={t('pages.model.objectKey')}
+            style={{ width: 220 }}
+          />
+          <Button type="primary" onClick={() => void queryObject()}>
+            {t('pages.model.query')}
+          </Button>
+        </Space>
+        {objectFailed ? (
+          <Alert type="warning" showIcon title={t('pages.model.failed')} />
+        ) : null}
+        {objectTrace ? (
+          <Typography.Paragraph
+            style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}
+          >
+            {JSON.stringify(objectTrace, null, 2)}
+          </Typography.Paragraph>
+        ) : null}
+      </Card>
     </PageShell>
   );
 }
