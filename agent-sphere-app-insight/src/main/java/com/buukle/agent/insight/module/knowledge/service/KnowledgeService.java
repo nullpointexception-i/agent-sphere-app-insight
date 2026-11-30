@@ -3,7 +3,9 @@ package com.buukle.agent.insight.module.knowledge.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeCreateDTO;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeVO;
+import com.buukle.agent.insight.module.knowledge.entity.KnowledgeFavorite;
 import com.buukle.agent.insight.module.knowledge.entity.KnowledgeItem;
+import com.buukle.agent.insight.module.knowledge.mapper.KnowledgeFavoriteMapper;
 import com.buukle.agent.insight.module.knowledge.mapper.KnowledgeMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -12,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Manages knowledge items and their review status. */
 @Service
@@ -25,9 +28,12 @@ public class KnowledgeService {
     private static final int LIST_LIMIT = 100;
 
     private final KnowledgeMapper knowledgeMapper;
+    private final KnowledgeFavoriteMapper favoriteMapper;
 
-    public KnowledgeService(KnowledgeMapper knowledgeMapper) {
+    public KnowledgeService(KnowledgeMapper knowledgeMapper,
+                            KnowledgeFavoriteMapper favoriteMapper) {
         this.knowledgeMapper = knowledgeMapper;
+        this.favoriteMapper = favoriteMapper;
     }
 
     public List<KnowledgeVO> list(Long tenantId, String keyword, String category, String status) {
@@ -90,6 +96,42 @@ public class KnowledgeService {
         item.setUpdatedAt(LocalDateTime.now());
         knowledgeMapper.updateById(item);
         return toVO(item);
+    }
+
+    public Set<Long> favorites(Long tenantId, Long userId) {
+        if (tenantId == null || userId == null) {
+            return Set.of();
+        }
+        return favoriteMapper.selectList(Wrappers.<KnowledgeFavorite>lambdaQuery()
+                        .eq(KnowledgeFavorite::getTenantId, tenantId)
+                        .eq(KnowledgeFavorite::getUserId, userId))
+                .stream()
+                .map(KnowledgeFavorite::getKnowledgeId)
+                .collect(Collectors.toSet());
+    }
+
+    public boolean toggleFavorite(Long id, Long tenantId, Long userId) {
+        require(id, tenantId);
+        if (userId == null) {
+            throw new IllegalArgumentException("user is required");
+        }
+        KnowledgeFavorite existing = favoriteMapper.selectOne(
+                Wrappers.<KnowledgeFavorite>lambdaQuery()
+                        .eq(KnowledgeFavorite::getTenantId, tenantId)
+                        .eq(KnowledgeFavorite::getUserId, userId)
+                        .eq(KnowledgeFavorite::getKnowledgeId, id)
+                        .last("LIMIT 1"));
+        if (existing != null) {
+            favoriteMapper.deleteById(existing.getId());
+            return false;
+        }
+        KnowledgeFavorite favorite = new KnowledgeFavorite();
+        favorite.setTenantId(tenantId);
+        favorite.setKnowledgeId(id);
+        favorite.setUserId(userId);
+        favorite.setCreatedAt(LocalDateTime.now());
+        favoriteMapper.insert(favorite);
+        return true;
     }
 
     private KnowledgeItem require(Long id, Long tenantId) {

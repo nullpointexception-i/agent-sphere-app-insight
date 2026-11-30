@@ -10,6 +10,7 @@ import {
   Modal,
   Select,
   Space,
+  Switch,
   Table,
   Tag,
   Typography,
@@ -19,8 +20,10 @@ import { PageShell } from '@/components/PageShell';
 import {
   createKnowledge,
   getKnowledge,
+  getKnowledgeFavorites,
   type KnowledgeItem,
   publishKnowledge,
+  toggleKnowledgeFavorite,
   updateKnowledgeStatus,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -39,6 +42,8 @@ export default function KnowledgePage() {
   const [form, setForm] = useState({ title: '', summary: '', content: '' });
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<KnowledgeItem | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = (search = keyword, cat = category, sta = status) => {
@@ -54,6 +59,27 @@ export default function KnowledgePage() {
   useEffect(() => {
     load('');
   }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    getKnowledgeFavorites(token)
+      .then(setFavoriteIds)
+      .catch(() => setFavoriteIds([]));
+  }, [token]);
+
+  const toggleFavorite = async (id: number) => {
+    if (!token) return;
+    try {
+      const favorited = await toggleKnowledgeFavorite(token, id);
+      setFavoriteIds((current) =>
+        favorited
+          ? [...current.filter((item) => item !== id), id]
+          : current.filter((item) => item !== id),
+      );
+    } catch {
+      setFailed(true);
+    }
+  };
 
   const save = async () => {
     if (!token || !form.title.trim()) return;
@@ -118,9 +144,18 @@ export default function KnowledgePage() {
     },
     {
       title: '',
-      width: 230,
+      width: 300,
       render: (_, row) => (
         <Space size={0}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => void toggleFavorite(row.id)}
+          >
+            {favoriteIds.includes(row.id)
+              ? t('pages.knowledge.unfavorite')
+              : t('pages.knowledge.favorite')}
+          </Button>
           <Button type="link" size="small" onClick={() => setSelected(row)}>
             {t('pages.reports.view')}
           </Button>
@@ -200,13 +235,23 @@ export default function KnowledgePage() {
         <Button type="primary" onClick={() => setOpen(true)}>
           {t('pages.knowledge.create')}
         </Button>
+        <Space size={6}>
+          <Switch checked={favoritesOnly} onChange={setFavoritesOnly} />
+          <Typography.Text>
+            {t('pages.knowledge.favoritesOnly')}
+          </Typography.Text>
+        </Space>
       </Space>
       <Card size="small">
         <Table
           size="small"
           rowKey="id"
           columns={columns}
-          dataSource={items}
+          dataSource={
+            favoritesOnly
+              ? items.filter((item) => favoriteIds.includes(item.id))
+              : items
+          }
           pagination={false}
           locale={{ emptyText: t('pages.knowledge.empty') }}
         />

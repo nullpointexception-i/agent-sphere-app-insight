@@ -764,6 +764,22 @@ export function createKnowledge(
   });
 }
 
+export function getKnowledgeFavorites(token: string) {
+  return api<number[]>(`${insightApiBase()}/knowledge/favorites`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function toggleKnowledgeFavorite(token: string, id: number) {
+  return api<boolean>(`${insightApiBase()}/knowledge/${id}/favorite`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function publishKnowledge(token: string, id: number) {
   return api<KnowledgeItem>(`${insightApiBase()}/knowledge/${id}/publish`, {
     method: 'POST',

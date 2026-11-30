@@ -41,6 +41,26 @@ public class KnowledgeController {
         return ApiResponse.ok(knowledgeService.list(claims.tenantId(), keyword, category, status));
     }
 
+    @GetMapping("/favorites")
+    public ApiResponse<List<Long>> favorites(
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        return ApiResponse.ok(knowledgeService.favorites(
+                claims.tenantId(), claims.userId()).stream().toList());
+    }
+
+    @PostMapping("/{id}/favorite")
+    public ResponseEntity<ApiResponse<Boolean>> toggleFavorite(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(knowledgeService.toggleFavorite(
+                    id, claims.tenantId(), claims.userId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<KnowledgeVO>> create(
             @Valid @RequestBody KnowledgeCreateDTO request,
