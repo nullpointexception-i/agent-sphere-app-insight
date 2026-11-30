@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.knowledge.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeCreateDTO;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeStatusDTO;
+import com.buukle.agent.insight.module.knowledge.dto.KnowledgeUsageVO;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeVO;
 import com.buukle.agent.insight.module.knowledge.service.KnowledgeService;
 import com.buukle.agent.insight.security.dto.AsClaims;
@@ -55,6 +56,28 @@ public class KnowledgeController {
         try {
             return ResponseEntity.ok(ApiResponse.ok(knowledgeService.toggleFavorite(
                     id, claims.tenantId(), claims.userId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/usage")
+    public ApiResponse<List<KnowledgeUsageVO>> usage(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        return ApiResponse.ok(knowledgeService.usage(id, claims.tenantId()));
+    }
+
+    @PostMapping("/{id}/usage")
+    public ResponseEntity<ApiResponse<Boolean>> recordUsage(
+            @PathVariable Long id,
+            @RequestParam(required = false) String scene,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            knowledgeService.recordUsage(id, claims.tenantId(), claims.userId(),
+                    claims.username(), scene);
+            return ResponseEntity.ok(ApiResponse.ok(true));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

@@ -780,6 +780,33 @@ export function toggleKnowledgeFavorite(token: string, id: number) {
   });
 }
 
+export interface KnowledgeUsageItem {
+  id: number;
+  scene: string;
+  userName?: string | null;
+  createdAt?: string | null;
+}
+
+export function getKnowledgeUsage(token: string, id: number) {
+  return api<KnowledgeUsageItem[]>(
+    `${insightApiBase()}/knowledge/${id}/usage`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export function recordKnowledgeUsage(token: string, id: number, scene: string) {
+  return api<boolean>(`${insightApiBase()}/knowledge/${id}/usage`, {
+    method: 'POST',
+    params: { scene },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function publishKnowledge(token: string, id: number) {
   return api<KnowledgeItem>(`${insightApiBase()}/knowledge/${id}/publish`, {
     method: 'POST',

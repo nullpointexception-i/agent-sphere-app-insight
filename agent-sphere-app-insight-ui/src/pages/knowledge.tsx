@@ -21,8 +21,11 @@ import {
   createKnowledge,
   getKnowledge,
   getKnowledgeFavorites,
+  getKnowledgeUsage,
   type KnowledgeItem,
+  type KnowledgeUsageItem,
   publishKnowledge,
+  recordKnowledgeUsage,
   toggleKnowledgeFavorite,
   updateKnowledgeStatus,
 } from '@/services/insight';
@@ -44,6 +47,7 @@ export default function KnowledgePage() {
   const [selected, setSelected] = useState<KnowledgeItem | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [usage, setUsage] = useState<KnowledgeUsageItem[]>([]);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = (search = keyword, cat = category, sta = status) => {
@@ -117,11 +121,23 @@ export default function KnowledgePage() {
   };
 
   const ask = (row: KnowledgeItem) => {
+    if (token) {
+      recordKnowledgeUsage(token, row.id, 'ASK').catch(() => undefined);
+    }
     const question = [row.title, row.summary, row.content]
       .filter(Boolean)
       .join('：');
     localStorage.setItem('insight.pendingQuestion', question);
     navigate('/ask');
+  };
+
+  const openDetail = (row: KnowledgeItem) => {
+    setSelected(row);
+    setUsage([]);
+    if (!token) return;
+    getKnowledgeUsage(token, row.id)
+      .then(setUsage)
+      .catch(() => setUsage([]));
   };
 
   const columns: TableColumnsType<KnowledgeItem> = [
@@ -156,7 +172,7 @@ export default function KnowledgePage() {
               ? t('pages.knowledge.unfavorite')
               : t('pages.knowledge.favorite')}
           </Button>
-          <Button type="link" size="small" onClick={() => setSelected(row)}>
+          <Button type="link" size="small" onClick={() => openDetail(row)}>
             {t('pages.reports.view')}
           </Button>
           <Button type="link" size="small" onClick={() => ask(row)}>
@@ -321,6 +337,30 @@ export default function KnowledgePage() {
                 <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>
                   {selected.content ?? '-'}
                 </Typography.Paragraph>
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.knowledge.usage')}>
+                <Table
+                  size="small"
+                  rowKey="id"
+                  pagination={false}
+                  dataSource={usage}
+                  locale={{ emptyText: t('pages.knowledge.usageEmpty') }}
+                  columns={[
+                    {
+                      title: t('pages.knowledge.usageScene'),
+                      dataIndex: 'scene',
+                    },
+                    {
+                      title: t('pages.knowledge.usageUser'),
+                      dataIndex: 'userName',
+                      render: (value: string | null) => value ?? '-',
+                    },
+                    {
+                      title: t('pages.knowledge.usageAt'),
+                      dataIndex: 'createdAt',
+                    },
+                  ]}
+                />
               </Descriptions.Item>
             </Descriptions>
           </Space>

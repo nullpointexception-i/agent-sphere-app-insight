@@ -2,11 +2,14 @@ package com.buukle.agent.insight.module.knowledge.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeCreateDTO;
+import com.buukle.agent.insight.module.knowledge.dto.KnowledgeUsageVO;
 import com.buukle.agent.insight.module.knowledge.dto.KnowledgeVO;
 import com.buukle.agent.insight.module.knowledge.entity.KnowledgeFavorite;
 import com.buukle.agent.insight.module.knowledge.entity.KnowledgeItem;
+import com.buukle.agent.insight.module.knowledge.entity.KnowledgeUsage;
 import com.buukle.agent.insight.module.knowledge.mapper.KnowledgeFavoriteMapper;
 import com.buukle.agent.insight.module.knowledge.mapper.KnowledgeMapper;
+import com.buukle.agent.insight.module.knowledge.mapper.KnowledgeUsageMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -26,14 +29,19 @@ public class KnowledgeService {
     private static final Set<String> STATUSES =
             Set.of(STATUS_DRAFT, STATUS_PUBLISHED, STATUS_ARCHIVED);
     private static final int LIST_LIMIT = 100;
+    private static final int USAGE_LIMIT = 20;
+    private static final String SCENE_ASK = "ASK";
 
     private final KnowledgeMapper knowledgeMapper;
     private final KnowledgeFavoriteMapper favoriteMapper;
+    private final KnowledgeUsageMapper usageMapper;
 
     public KnowledgeService(KnowledgeMapper knowledgeMapper,
-                            KnowledgeFavoriteMapper favoriteMapper) {
+                            KnowledgeFavoriteMapper favoriteMapper,
+                            KnowledgeUsageMapper usageMapper) {
         this.knowledgeMapper = knowledgeMapper;
         this.favoriteMapper = favoriteMapper;
+        this.usageMapper = usageMapper;
     }
 
     public List<KnowledgeVO> list(Long tenantId, String keyword, String category, String status) {
@@ -132,6 +140,32 @@ public class KnowledgeService {
         favorite.setCreatedAt(LocalDateTime.now());
         favoriteMapper.insert(favorite);
         return true;
+    }
+
+    public List<KnowledgeUsageVO> usage(Long id, Long tenantId) {
+        require(id, tenantId);
+        return usageMapper.selectList(Wrappers.<KnowledgeUsage>lambdaQuery()
+                        .eq(KnowledgeUsage::getTenantId, tenantId)
+                        .eq(KnowledgeUsage::getKnowledgeId, id)
+                        .orderByDesc(KnowledgeUsage::getId)
+                        .last("LIMIT " + USAGE_LIMIT))
+                .stream()
+                .map(item -> new KnowledgeUsageVO(item.getId(), item.getScene(),
+                        item.getUserName(), item.getCreatedAt()))
+                .toList();
+    }
+
+    public void recordUsage(Long id, Long tenantId, Long userId, String userName, String scene) {
+        require(id, tenantId);
+        KnowledgeUsage usage = new KnowledgeUsage();
+        usage.setTenantId(tenantId);
+        usage.setKnowledgeId(id);
+        usage.setUserId(userId);
+        usage.setUserName(userName);
+        usage.setScene(StringUtils.hasText(scene) ? scene.trim().toUpperCase(Locale.ROOT)
+                : SCENE_ASK);
+        usage.setCreatedAt(LocalDateTime.now());
+        usageMapper.insert(usage);
     }
 
     private KnowledgeItem require(Long id, Long tenantId) {
