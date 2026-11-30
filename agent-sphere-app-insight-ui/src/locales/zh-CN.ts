@@ -725,6 +725,8 @@ export default {
   'pages.deliveries.delivered': '交付量',
   'pages.deliveries.onTime': '按时量',
   'pages.deliveries.rate': '按时率',
+  'pages.deliveries.objects': '对象数',
+  'pages.deliveries.search': '搜索对象编码',
   'pages.deliveries.empty': '没有交付记录',
   'pages.deliveries.failed': '交付分析加载失败',
   'pages.cashflow.object': '订单行',
