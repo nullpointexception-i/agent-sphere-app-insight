@@ -556,6 +556,7 @@ export default {
   'pages.skills.evidence': '证据要求',
   'pages.skills.publish': '发布',
   'pages.skills.run': '运行',
+  'pages.skills.export': '导出技能定义',
   'pages.skills.runTitle': '运行结果',
   'pages.skills.step': '步骤',
   'pages.skills.stepStatus': '状态',

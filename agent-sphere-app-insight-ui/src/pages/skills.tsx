@@ -114,6 +114,29 @@ export default function SkillsPage() {
     }
   };
 
+  const exportSkills = () => {
+    if (!items.length) return;
+    const payload = items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      status: item.status,
+      version: item.version,
+      scope: item.applicableScope,
+      evidence: item.evidenceRequirements,
+      steps: item.steps ?? [],
+    }));
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'analysis-skills.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const applyToAsk = (row: MethodItem) => {
     const question = `${row.name}：${(row.steps ?? []).join('；')}`;
     localStorage.setItem('insight.pendingQuestion', question);
@@ -186,6 +209,9 @@ export default function SkillsPage() {
         />
         <Button type="primary" onClick={() => setOpen(true)}>
           {t('pages.skills.create')}
+        </Button>
+        <Button onClick={exportSkills} disabled={!items.length}>
+          {t('pages.skills.export')}
         </Button>
       </Space>
       <Card size="small">
