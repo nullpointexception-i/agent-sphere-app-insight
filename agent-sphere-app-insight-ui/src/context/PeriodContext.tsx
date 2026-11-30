@@ -10,6 +10,7 @@ import {
   type DatasetPeriodItem,
   type DatasetPeriods,
   getDatasetPeriods,
+  getDefaultDatasetVersion,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -45,6 +46,7 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
     items: [],
   });
   const [period, setPeriodState] = useState(fallbackPeriod);
+  const [defaultVersionId, setDefaultVersionId] = useState(0);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -65,6 +67,15 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
             ? stored
             : result.latest || result.periods[0] || stored || fallbackPeriod();
         setPeriodState(next);
+        if (result.periods.length === 0) {
+          getDefaultDatasetVersion(token)
+            .then((version) => {
+              if (!active || !version) return;
+              setDefaultVersionId(version.id);
+              localStorage.setItem(DATASET_VERSION_KEY, String(version.id));
+            })
+            .catch(() => undefined);
+        }
       })
       .catch(() => {
         if (active) setData({ periods: [], latest: null, items: [] });
@@ -92,12 +103,12 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
       period,
       periods: data.periods,
       items: data.items,
-      datasetVersionId: item?.datasetVersionId ?? 0,
+      datasetVersionId: item?.datasetVersionId ?? defaultVersionId,
       loading,
       setPeriod: setPeriodState,
       refresh: () => setReloadKey((key) => key + 1),
     };
-  }, [period, data, loading]);
+  }, [period, data, loading, defaultVersionId]);
 
   return (
     <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>

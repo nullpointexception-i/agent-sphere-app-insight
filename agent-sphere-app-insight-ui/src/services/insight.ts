@@ -1074,6 +1074,17 @@ export function getObjectTrace(
   });
 }
 
+export function getDefaultDatasetVersion(token: string) {
+  return api<DatasetVersionItem | null>(
+    `${insightApiBase()}/datasets/default`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
 export function getDatasetPeriods(token: string) {
   return api<DatasetPeriods>(`${insightApiBase()}/datasets/periods`, {
     method: 'GET',

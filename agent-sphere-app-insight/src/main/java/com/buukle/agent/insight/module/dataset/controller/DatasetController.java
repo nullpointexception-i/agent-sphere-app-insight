@@ -9,6 +9,7 @@ import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionItemVO;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionsDTO;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionsResultVO;
+import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
 import com.buukle.agent.insight.module.dataset.service.DatasetService;
 import com.buukle.agent.insight.security.dto.AsClaims;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +53,14 @@ public class DatasetController {
     public ResponseEntity<ApiResponse<DatasetPeriodsVO>> periods(
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         return ResponseEntity.ok(ApiResponse.ok(datasetService.periods(claims.tenantId())));
+    }
+
+    @GetMapping("/default")
+    public ResponseEntity<ApiResponse<DatasetVersionVO>> defaultVersion(
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        DatasetVersion version = datasetService.defaultVersion(claims.tenantId());
+        return ResponseEntity.ok(ApiResponse.ok(version == null ? null
+                : datasetService.version(version.getId(), claims.tenantId())));
     }
 
     @GetMapping("/versions")

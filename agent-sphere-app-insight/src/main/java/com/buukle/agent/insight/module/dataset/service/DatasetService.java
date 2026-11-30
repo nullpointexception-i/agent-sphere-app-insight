@@ -219,6 +219,18 @@ public class DatasetService {
                 version.getCreatedByName(), version.getCreatedAt());
     }
 
+    /** Latest published version, falling back to the newest version of any status. */
+    public DatasetVersion defaultVersion(Long tenantId) {
+        DatasetVersion published = datasetVersionMapper.selectOne(
+                Wrappers.<DatasetVersion>lambdaQuery()
+                        .eq(DatasetVersion::getTenantId, tenantId)
+                        .eq(DatasetVersion::getStatus, STATUS_PUBLISHED)
+                        .eq(DatasetVersion::getDeleteFlag, false)
+                        .orderByDesc(DatasetVersion::getId)
+                        .last("LIMIT 1"));
+        return published == null ? latest(tenantId) : published;
+    }
+
     public DatasetVersion latest(Long tenantId) {
         return datasetVersionMapper.selectOne(Wrappers.<DatasetVersion>lambdaQuery()
                 .eq(DatasetVersion::getTenantId, tenantId)
