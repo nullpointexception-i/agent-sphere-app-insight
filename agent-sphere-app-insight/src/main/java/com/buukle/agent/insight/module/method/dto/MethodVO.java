@@ -19,5 +19,7 @@ public record MethodVO(
         String status,
         Integer version,
         String ownerName,
+        String reviewedBy,
+        LocalDateTime reviewedAt,
         LocalDateTime createdAt) {
 }

@@ -83,7 +83,7 @@ public class MethodController {
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             return ResponseEntity.ok(ApiResponse.ok(
-                    methodService.publish(id, claims.tenantId())));
+                    methodService.publish(id, claims.tenantId(), claims.username())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
         }

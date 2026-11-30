@@ -32,6 +32,8 @@ public class AnalysisMethod {
     private String humanReview;
     private String status;
     private Integer version;
+    private String reviewedBy;
+    private LocalDateTime reviewedAt;
     private Boolean deleteFlag;
     private Long createdBy;
     private String createdByName;

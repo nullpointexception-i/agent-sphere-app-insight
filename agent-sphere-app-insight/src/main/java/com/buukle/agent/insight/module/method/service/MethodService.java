@@ -187,9 +187,11 @@ public class MethodService {
     }
 
     @Transactional
-    public MethodVO publish(Long id, Long tenantId) {
+    public MethodVO publish(Long id, Long tenantId, String reviewer) {
         AnalysisMethod method = require(id, tenantId);
         method.setStatus(STATUS_PUBLISHED);
+        method.setReviewedBy(reviewer);
+        method.setReviewedAt(LocalDateTime.now());
         method.setUpdatedAt(LocalDateTime.now());
         methodMapper.updateById(method);
         return toVO(method);
@@ -320,6 +322,7 @@ public class MethodService {
                 method.getDescription(), steps(method), method.getApplicableScope(),
                 method.getEvidenceRequirements(), method.getProblem(), method.getDataScope(),
                 method.getOutput(), method.getHumanReview(), method.getStatus(),
-                method.getVersion(), method.getCreatedByName(), method.getCreatedAt());
+                method.getVersion(), method.getCreatedByName(), method.getReviewedBy(),
+                method.getReviewedAt(), method.getCreatedAt());
     }
 }

@@ -654,6 +654,8 @@ export default {
   'pages.skills.dataScope': 'Required data',
   'pages.skills.output': 'Output',
   'pages.skills.humanReview': 'Human review',
+  'pages.skills.reviewedBy': 'Reviewed by',
+  'pages.skills.reviewedAt': 'Reviewed at',
   'pages.skills.runTitle': 'Run result',
   'pages.skills.step': 'Step',
   'pages.skills.stepStatus': 'Status',

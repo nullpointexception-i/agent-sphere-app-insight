@@ -398,6 +398,12 @@ export default function SkillsPage() {
             <Descriptions.Item label={t('common.version')}>
               {`v${detail.version}`}
             </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.reviewedBy')}>
+              {detail.reviewedBy ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.reviewedAt')}>
+              {detail.reviewedAt ?? '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('pages.skills.problem')}>
               {detail.problem ?? '-'}
             </Descriptions.Item>

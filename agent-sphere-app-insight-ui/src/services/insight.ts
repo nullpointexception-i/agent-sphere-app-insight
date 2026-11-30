@@ -348,6 +348,8 @@ export interface MethodItem {
   status: string;
   version: number;
   ownerName?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
   createdAt?: string;
 }
 
