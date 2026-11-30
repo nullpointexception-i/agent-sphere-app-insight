@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.action.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.action.dto.ActionCreateDTO;
 import com.buukle.agent.insight.module.action.dto.ActionLifecycleDTO;
+import com.buukle.agent.insight.module.action.dto.ActionNotesDTO;
 import com.buukle.agent.insight.module.action.dto.ActionStatusDTO;
 import com.buukle.agent.insight.module.action.dto.ActionVO;
 import com.buukle.agent.insight.module.action.service.ActionService;
@@ -48,6 +49,19 @@ public class ActionController {
                     "ACTION_CREATE", "ACTION", String.valueOf(action.id()),
                     java.util.Map.of("findingId", String.valueOf(action.findingId())));
             return ResponseEntity.ok(ApiResponse.ok(action));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/from-notes")
+    public ResponseEntity<ApiResponse<List<ActionVO>>> createFromNotes(
+            @Valid @RequestBody ActionNotesDTO request,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(actionService.createFromNotes(
+                    request, claims.tenantId(), claims.userId(), claims.username())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

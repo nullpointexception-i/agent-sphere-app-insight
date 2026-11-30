@@ -684,6 +684,18 @@ export function getActions(token: string, status?: string) {
   });
 }
 
+export function createActionsFromNotes(
+  token: string,
+  body: { notes: string; datasetVersionId?: number },
+) {
+  return api<ActionItem[]>(`${insightApiBase()}/actions/from-notes`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function createAction(
   token: string,
   body: {

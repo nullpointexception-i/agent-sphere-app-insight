@@ -2,6 +2,7 @@ package com.buukle.agent.insight.module.action.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.action.dto.ActionCreateDTO;
+import com.buukle.agent.insight.module.action.dto.ActionNotesDTO;
 import com.buukle.agent.insight.module.action.dto.ActionLifecycleDTO;
 import com.buukle.agent.insight.module.action.dto.ActionVO;
 import com.buukle.agent.insight.module.action.entity.ActionItem;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -37,6 +39,8 @@ public class ActionService {
     private static final Set<String> STATUSES = Set.of(STATUS_OPEN, STATUS_IN_PROGRESS,
             STATUS_PENDING_REVIEW, STATUS_CLOSED, STATUS_REOPENED);
     private static final int LIST_LIMIT = 100;
+    private static final int MAX_NOTE_ACTIONS = 20;
+    private static final int MAX_NOTE_TITLE = 255;
 
     private final ActionMapper actionMapper;
 
@@ -69,6 +73,32 @@ public class ActionService {
         item.setCreatedAt(LocalDateTime.now());
         actionMapper.insert(item);
         return toVO(item);
+    }
+
+    /** Creates one action draft per non-empty line of meeting notes. */
+    @Transactional
+    public List<ActionVO> createFromNotes(ActionNotesDTO request, Long tenantId,
+                                          Long userId, String username) {
+        if (request == null || !StringUtils.hasText(request.notes()) || tenantId == null) {
+            throw new IllegalArgumentException("notes and tenant are required");
+        }
+        List<ActionVO> created = new ArrayList<>();
+        for (String line : request.notes().split("\\r?\\n")) {
+            String title = line.replaceFirst("^\\s*([-*•]|\\d+[.)])\\s*", "").trim();
+            if (title.isEmpty()) {
+                continue;
+            }
+            if (title.length() > MAX_NOTE_TITLE) {
+                title = title.substring(0, MAX_NOTE_TITLE);
+            }
+            ActionCreateDTO item = new ActionCreateDTO(null, request.datasetVersionId(),
+                    title, null, null, null, null, null);
+            created.add(create(item, tenantId, userId, username));
+            if (created.size() >= MAX_NOTE_ACTIONS) {
+                break;
+            }
+        }
+        return created;
     }
 
     public List<ActionVO> list(Long tenantId, String status) {

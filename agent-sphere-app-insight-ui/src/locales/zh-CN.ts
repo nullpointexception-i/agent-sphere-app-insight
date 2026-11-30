@@ -522,6 +522,10 @@ export default {
   'pages.actions.measure': '措施',
   'pages.actions.finding': '关联问题',
   'pages.actions.create': '新建事项',
+  'pages.actions.fromNotes': '从会议纪要导入',
+  'pages.actions.notesPlaceholder':
+    '每行一条待办，例如：- 核对华东区负毛利订单',
+  'pages.actions.notesImported': '已从会议纪要创建 {count} 条事项',
   'pages.actions.save': '保存',
   'pages.actions.refresh': '刷新',
   'pages.actions.empty': '还没有经营事项',

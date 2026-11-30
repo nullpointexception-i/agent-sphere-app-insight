@@ -10,12 +10,14 @@ import {
   Space,
   Table,
   Tag,
+  Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
   type ActionItem,
   createAction,
+  createActionsFromNotes,
   type FindingItem,
   getActions,
   getFindings,
@@ -47,6 +49,10 @@ export default function ActionsPage() {
     measure: '',
     findingId: undefined as number | undefined,
   });
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [notesMessage, setNotesMessage] = useState<string | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = () => {
@@ -69,6 +75,31 @@ export default function ActionsPage() {
         .catch(() => setFindings([]));
     }
   }, [token]);
+
+  const importNotes = async () => {
+    if (!token || !notes.trim()) return;
+    setNotesSaving(true);
+    try {
+      const created = await createActionsFromNotes(token, {
+        notes: notes.trim(),
+        datasetVersionId:
+          Number(localStorage.getItem('insight.datasetVersionId')) || undefined,
+      });
+      setNotesOpen(false);
+      setNotes('');
+      setNotesMessage(
+        intl.formatMessage(
+          { id: 'pages.actions.notesImported' },
+          { count: created.length },
+        ),
+      );
+      load();
+    } catch {
+      setFailed(true);
+    } finally {
+      setNotesSaving(false);
+    }
+  };
 
   const save = async () => {
     if (!token || !form.title.trim()) return;
@@ -183,6 +214,12 @@ export default function ActionsPage() {
           {t('pages.actions.create')}
         </Button>
         <Button onClick={load}>{t('pages.actions.refresh')}</Button>
+        <Button onClick={() => setNotesOpen(true)}>
+          {t('pages.actions.fromNotes')}
+        </Button>
+        {notesMessage ? (
+          <Typography.Text type="secondary">{notesMessage}</Typography.Text>
+        ) : null}
         <Button onClick={() => navigate('/plans')}>{t('menu.plans')}</Button>
         <Button onClick={() => navigate('/reviews')}>
           {t('menu.reviews')}
@@ -251,6 +288,21 @@ export default function ActionsPage() {
             rows={3}
           />
         </Space>
+      </Modal>
+      <Modal
+        open={notesOpen}
+        title={t('pages.actions.fromNotes')}
+        okText={t('common.save')}
+        confirmLoading={notesSaving}
+        onOk={() => void importNotes()}
+        onCancel={() => setNotesOpen(false)}
+      >
+        <Input.TextArea
+          rows={8}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          placeholder={t('pages.actions.notesPlaceholder')}
+        />
       </Modal>
     </PageShell>
   );

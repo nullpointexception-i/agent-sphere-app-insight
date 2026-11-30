@@ -562,6 +562,10 @@ export default {
   'pages.actions.measure': 'Measure',
   'pages.actions.finding': 'Related finding',
   'pages.actions.create': 'New action',
+  'pages.actions.fromNotes': 'Import meeting notes',
+  'pages.actions.notesPlaceholder':
+    'One action per line, e.g. - Review negative-margin orders',
+  'pages.actions.notesImported': 'Created {count} actions from meeting notes',
   'pages.actions.save': 'Save',
   'pages.actions.refresh': 'Refresh',
   'pages.actions.empty': 'No action items yet',
