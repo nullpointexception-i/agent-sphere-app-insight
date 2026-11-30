@@ -9,6 +9,8 @@ import {
   executePackMetricAuto,
   type FindingItem,
   getFindings,
+  getMetricBreakdown,
+  type MetricBreakdownItem,
   type PackMetricResult,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -29,12 +31,22 @@ interface ProfitMetricRow {
   datasetVersionId?: number;
 }
 
+const CONTRIBUTION_LIMIT = 10;
+
+function topRows(items: MetricBreakdownItem[]) {
+  return [...items]
+    .sort((left, right) => (right.value ?? 0) - (left.value ?? 0))
+    .slice(0, CONTRIBUTION_LIMIT);
+}
+
 export default function ProfitPage() {
   const intl = useIntl();
   const shell = useShell();
   const token = shell.getToken();
   const [metrics, setMetrics] = useState<PackMetricResult[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
+  const [productRows, setProductRows] = useState<MetricBreakdownItem[]>([]);
+  const [customerRows, setCustomerRows] = useState<MetricBreakdownItem[]>([]);
   const [failed, setFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
@@ -69,6 +81,20 @@ export default function ProfitPage() {
         })
         .catch(() => {
           if (active) setFindings([]);
+        });
+      getMetricBreakdown(token, 'REV', datasetVersionId, 'product')
+        .then((data) => {
+          if (active) setProductRows(data.items);
+        })
+        .catch(() => {
+          if (active) setProductRows([]);
+        });
+      getMetricBreakdown(token, 'REV', datasetVersionId, 'customer')
+        .then((data) => {
+          if (active) setCustomerRows(data.items);
+        })
+        .catch(() => {
+          if (active) setCustomerRows([]);
         });
     }
     return () => {
@@ -232,6 +258,56 @@ export default function ProfitPage() {
           pagination={false}
         />
       </Card>
+      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+        <Col span={12}>
+          <Card size="small" title={t('pages.profit.productContribution')}>
+            <Table
+              size="small"
+              rowKey="objectKey"
+              pagination={false}
+              dataSource={topRows(productRows)}
+              locale={{ emptyText: t('pages.profit.contributionEmpty') }}
+              columns={[
+                {
+                  title: t('pages.profit.contributionName'),
+                  dataIndex: 'objectKey',
+                },
+                {
+                  title: t('pages.profit.contributionValue'),
+                  dataIndex: 'value',
+                  width: 160,
+                  render: (value: number | null) =>
+                    value == null ? '-' : value.toLocaleString(),
+                },
+              ]}
+            />
+          </Card>
+        </Col>
+        <Col span={12}>
+          <Card size="small" title={t('pages.profit.customerContribution')}>
+            <Table
+              size="small"
+              rowKey="objectKey"
+              pagination={false}
+              dataSource={topRows(customerRows)}
+              locale={{ emptyText: t('pages.profit.contributionEmpty') }}
+              columns={[
+                {
+                  title: t('pages.profit.contributionName'),
+                  dataIndex: 'objectKey',
+                },
+                {
+                  title: t('pages.profit.contributionValue'),
+                  dataIndex: 'value',
+                  width: 160,
+                  render: (value: number | null) =>
+                    value == null ? '-' : value.toLocaleString(),
+                },
+              ]}
+            />
+          </Card>
+        </Col>
+      </Row>
       <Card
         size="small"
         style={{ marginTop: 16 }}
