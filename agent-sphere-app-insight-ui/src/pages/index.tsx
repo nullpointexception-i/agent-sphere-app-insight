@@ -1,6 +1,16 @@
 import { useIntl, useNavigate } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
-import { Alert, Button, Col, Row, Space, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Col,
+  Input,
+  Row,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
 import { PageShell } from '@/components/PageShell';
@@ -54,7 +64,15 @@ export default function OverviewPage() {
     Record<string, PackMetricResult>
   >({});
   const [loadFailed, setLoadFailed] = useState(false);
+  const [question, setQuestion] = useState('');
   const t = (id: string) => intl.formatMessage({ id });
+
+  const ask = () => {
+    if (!question.trim()) return;
+    localStorage.setItem('insight.pendingQuestion', question.trim());
+    setQuestion('');
+    navigate('/ask');
+  };
 
   useEffect(() => {
     if (!token) {
@@ -155,6 +173,18 @@ export default function OverviewPage() {
         title={`${t('pages.overview.tenant')} #${user.tenantId} / ${user.name}`}
         description={t('pages.overview.tenantDescription')}
       />
+
+      <Space.Compact style={{ width: '100%', marginBottom: 16 }}>
+        <Input
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onPressEnter={ask}
+          placeholder={t('pages.overview.quickAsk')}
+        />
+        <Button type="primary" onClick={ask}>
+          {t('pages.overview.askNow')}
+        </Button>
+      </Space.Compact>
 
       {loadFailed ? (
         <Alert

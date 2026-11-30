@@ -64,6 +64,8 @@ export default {
   'pages.overview.tenant': '当前租户',
   'pages.overview.tenantDescription':
     '页面通过 qiankun 嵌入 AgentSphere；身份由 AS 提供。',
+  'pages.overview.quickAsk': '直接问经营问题，例如：本月毛利下滑的主要原因？',
+  'pages.overview.askNow': '问经营',
   'pages.overview.metric.revenue': '净收入',
   'pages.overview.metric.grossProfit': '毛利',
   'pages.overview.metric.contribution': '订单贡献',

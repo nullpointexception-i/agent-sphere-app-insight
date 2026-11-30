@@ -67,6 +67,9 @@ export default {
   'pages.overview.tenant': 'Current tenant',
   'pages.overview.tenantDescription':
     'This page is mounted in AgentSphere via qiankun; identity comes from AS.',
+  'pages.overview.quickAsk':
+    'Ask a business question, e.g. what drove margin down?',
+  'pages.overview.askNow': 'Ask',
   'pages.overview.metric.revenue': 'Net revenue',
   'pages.overview.metric.grossProfit': 'Gross profit',
   'pages.overview.metric.contribution': 'Order contribution',
