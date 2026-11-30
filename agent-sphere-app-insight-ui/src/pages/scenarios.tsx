@@ -6,6 +6,7 @@ import {
   Descriptions,
   Input,
   InputNumber,
+  Modal,
   Select,
   Space,
   Table,
@@ -47,6 +48,9 @@ export default function ScenariosPage() {
   const [cost, setCost] = useState(0);
   const [result, setResult] = useState<ScenarioResult | null>(null);
   const [items, setItems] = useState<ScenarioItem[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [baseId, setBaseId] = useState<number | undefined>();
+  const [targetId, setTargetId] = useState<number | undefined>();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
@@ -261,9 +265,14 @@ export default function ScenariosPage() {
         size="small"
         title={t('pages.scenarios.list')}
         extra={
-          <Button size="small" onClick={() => navigate('/proposals')}>
-            {t('menu.proposals')}
-          </Button>
+          <Space size={8}>
+            <Button size="small" onClick={() => setCompareOpen(true)}>
+              {t('pages.scenarios.compare')}
+            </Button>
+            <Button size="small" onClick={() => navigate('/proposals')}>
+              {t('menu.proposals')}
+            </Button>
+          </Space>
         }
       >
         <Table
@@ -311,6 +320,94 @@ export default function ScenariosPage() {
           ]}
         />
       </Card>
+
+      <Modal
+        open={compareOpen}
+        title={t('pages.scenarios.compare')}
+        footer={null}
+        width={640}
+        onCancel={() => setCompareOpen(false)}
+      >
+        <Space style={{ marginBottom: 12 }} wrap>
+          <Select
+            placeholder={t('pages.scenarios.base')}
+            value={baseId}
+            onChange={setBaseId}
+            options={items.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))}
+            style={{ width: 220 }}
+          />
+          <Select
+            placeholder={t('pages.scenarios.target')}
+            value={targetId}
+            onChange={setTargetId}
+            options={items.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))}
+            style={{ width: 220 }}
+          />
+        </Space>
+        <Table
+          size="small"
+          rowKey="key"
+          pagination={false}
+          dataSource={(() => {
+            const base = items.find((item) => item.id === baseId);
+            const target = items.find((item) => item.id === targetId);
+            const rows = [
+              {
+                key: 'revenue',
+                label: t('pages.scenarios.scenarioRevenue'),
+                base: base?.result.scenarioRevenue,
+                target: target?.result.scenarioRevenue,
+              },
+              {
+                key: 'grossProfit',
+                label: t('pages.scenarios.scenarioGrossProfit'),
+                base: base?.result.scenarioGrossProfit,
+                target: target?.result.scenarioGrossProfit,
+              },
+              {
+                key: 'margin',
+                label: t('pages.scenarios.scenarioMargin'),
+                base: base?.result.scenarioMargin,
+                target: target?.result.scenarioMargin,
+              },
+            ];
+            return rows.map((row) => ({
+              ...row,
+              delta:
+                row.base != null && row.target != null
+                  ? row.target - row.base
+                  : null,
+            }));
+          })()}
+          columns={[
+            { title: t('pages.scenarios.metric'), dataIndex: 'label' },
+            {
+              title: t('pages.scenarios.base'),
+              dataIndex: 'base',
+              render: (value: number | null) =>
+                value == null ? '-' : money(value),
+            },
+            {
+              title: t('pages.scenarios.target'),
+              dataIndex: 'target',
+              render: (value: number | null) =>
+                value == null ? '-' : money(value),
+            },
+            {
+              title: t('pages.scenarios.delta'),
+              dataIndex: 'delta',
+              render: (value: number | null) =>
+                value == null ? '-' : money(value),
+            },
+          ]}
+        />
+      </Modal>
     </PageShell>
   );
 }
