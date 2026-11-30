@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -32,9 +33,11 @@ public class PlanController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<PlanVO>>> list(
+            @RequestParam(required = false) Long findingId,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
-            return ResponseEntity.ok(ApiResponse.ok(service.list(claims.tenantId())));
+            return ResponseEntity.ok(ApiResponse.ok(
+                    service.list(claims.tenantId(), findingId)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

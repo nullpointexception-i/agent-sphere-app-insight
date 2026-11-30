@@ -16,6 +16,7 @@ public class Plan {
     private Long id;
     private Long tenantId;
     private String title;
+    private Long findingId;
     private String owner;
     private String period;
     private String status;

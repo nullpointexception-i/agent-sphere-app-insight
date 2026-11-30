@@ -716,6 +716,7 @@ export default {
   'pages.plans.period': '期间',
   'pages.plans.target': '目标',
   'pages.plans.actual': '实际',
+  'pages.plans.finding': '来源问题',
   'pages.plans.feedback': '登记实际',
   'pages.plans.feedbackNote': '反馈说明',
   'pages.reviews.description': '核查前期安排的措施及本期实际表现。',

@@ -1777,6 +1777,7 @@ export interface ProposalItem {
 export interface PlanItem {
   id: number;
   title: string;
+  findingId?: number | null;
   owner?: string | null;
   period?: string | null;
   status: string;
@@ -1817,6 +1818,7 @@ export function createPlan(
   token: string,
   body: {
     title: string;
+    findingId?: number;
     owner?: string;
     period?: string;
     target?: string;
@@ -1844,9 +1846,10 @@ export function submitPlanFeedback(
   });
 }
 
-export function getPlans(token: string) {
+export function getPlans(token: string, findingId?: number) {
   return api<PlanItem[]>(`${insightApiBase()}/plans`, {
     method: 'GET',
+    params: findingId ? { findingId } : undefined,
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });

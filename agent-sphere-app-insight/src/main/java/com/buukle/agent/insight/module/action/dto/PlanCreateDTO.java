@@ -7,5 +7,6 @@ public record PlanCreateDTO(
         String owner,
         String period,
         String target,
-        String measure) {
+        String measure,
+        Long findingId) {
 }

@@ -35,6 +35,7 @@ public class PlanService {
         Plan plan = new Plan();
         plan.setTenantId(tenantId);
         plan.setTitle(request.title().trim());
+        plan.setFindingId(request.findingId());
         plan.setOwner(request.owner());
         plan.setPeriod(request.period());
         plan.setStatus(STATUS_DRAFT);
@@ -49,12 +50,17 @@ public class PlanService {
     }
 
     public List<PlanVO> list(Long tenantId) {
+        return list(tenantId, null);
+    }
+
+    public List<PlanVO> list(Long tenantId, Long findingId) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
         }
         return mapper.selectList(Wrappers.<Plan>lambdaQuery()
                         .eq(Plan::getTenantId, tenantId)
                         .eq(Plan::getDeleteFlag, false)
+                        .eq(findingId != null, Plan::getFindingId, findingId)
                         .orderByDesc(Plan::getId)
                         .last("LIMIT " + LIST_LIMIT))
                 .stream()
@@ -85,8 +91,9 @@ public class PlanService {
     }
 
     private static PlanVO toVO(Plan plan) {
-        return new PlanVO(plan.getId(), plan.getTitle(), plan.getOwner(), plan.getPeriod(),
-                plan.getStatus(), plan.getTarget(), plan.getMeasure(), plan.getActual(),
-                plan.getFeedbackNote(), plan.getFeedbackAt(), plan.getCreatedAt());
+        return new PlanVO(plan.getId(), plan.getTitle(), plan.getFindingId(), plan.getOwner(),
+                plan.getPeriod(), plan.getStatus(), plan.getTarget(), plan.getMeasure(),
+                plan.getActual(), plan.getFeedbackNote(), plan.getFeedbackAt(),
+                plan.getCreatedAt());
     }
 }

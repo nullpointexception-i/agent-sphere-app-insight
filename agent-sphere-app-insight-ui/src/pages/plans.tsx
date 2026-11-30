@@ -1,9 +1,22 @@
 import { useIntl } from '@umijs/max';
-import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
+import { usePeriod } from '@/context/PeriodContext';
 import {
   createPlan,
+  type FindingItem,
+  getFindings,
   getPlans,
   type PlanItem,
   submitPlanFeedback,
@@ -14,7 +27,10 @@ export default function PlansPage() {
   const intl = useIntl();
   const shell = useShell();
   const token = shell.getToken();
+  const { datasetVersionId } = usePeriod();
   const [items, setItems] = useState<PlanItem[]>([]);
+  const [findings, setFindings] = useState<FindingItem[]>([]);
+  const [findingId, setFindingId] = useState<number | undefined>();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -38,12 +54,28 @@ export default function PlansPage() {
 
   useEffect(load, [token]);
 
+  useEffect(() => {
+    if (!token || !datasetVersionId) return;
+    let active = true;
+    getFindings(token, datasetVersionId)
+      .then((data) => {
+        if (active) setFindings(data);
+      })
+      .catch(() => {
+        if (active) setFindings([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, datasetVersionId]);
+
   const save = async () => {
     if (!token || !title.trim()) return;
     setSaving(true);
     try {
       await createPlan(token, {
         title: title.trim(),
+        findingId,
         owner: owner || undefined,
         period: period || undefined,
         target: target || undefined,
@@ -51,6 +83,7 @@ export default function PlansPage() {
       });
       setOpen(false);
       setTitle('');
+      setFindingId(undefined);
       setOwner('');
       setPeriod('');
       setTarget('');
@@ -115,6 +148,12 @@ export default function PlansPage() {
           locale={{ emptyText: t('pages.plans.empty') }}
           columns={[
             { title: t('pages.actions.title'), dataIndex: 'title' },
+            {
+              title: t('pages.plans.finding'),
+              dataIndex: 'findingId',
+              width: 110,
+              render: (value: number | null) => value ?? '-',
+            },
             { title: t('pages.actions.owner'), dataIndex: 'owner', width: 120 },
             {
               title: t('pages.plans.period'),
@@ -160,6 +199,20 @@ export default function PlansPage() {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder={t('pages.actions.title')}
+          />
+          <Select
+            allowClear
+            value={findingId}
+            onChange={setFindingId}
+            placeholder={t('pages.plans.finding')}
+            options={findings
+              .filter((item) => item.id != null)
+              .map((item) => ({
+                value: Number(item.id),
+                label: `${item.ruleId} · ${item.objectKey}`,
+              }))}
+            showSearch
+            optionFilterProp="label"
           />
           <Input
             value={owner}

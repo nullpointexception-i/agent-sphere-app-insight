@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 public record PlanVO(
         Long id,
         String title,
+        Long findingId,
         String owner,
         String period,
         String status,

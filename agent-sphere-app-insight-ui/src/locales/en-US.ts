@@ -765,6 +765,7 @@ export default {
   'pages.plans.period': 'Period',
   'pages.plans.target': 'Target',
   'pages.plans.actual': 'Actual',
+  'pages.plans.finding': 'Source finding',
   'pages.plans.feedback': 'Record actual',
   'pages.plans.feedbackNote': 'Feedback note',
   'pages.reviews.description':
