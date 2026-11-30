@@ -15,6 +15,7 @@ import {
   createAction,
   getStrategy,
   type StrategyResult,
+  saveScenario,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -61,6 +62,25 @@ export default function StrategyPage() {
       await createAction(token, {
         title: `${signal.code} · ${signal.objectKey ?? '-'}`,
         datasetVersionId: datasetVersionId || undefined,
+      });
+      setSeverity(severity);
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  const convertToScenario = async (
+    signal: StrategyResult['signals'][number],
+  ) => {
+    if (!token || !datasetVersionId) return;
+    try {
+      await saveScenario(token, {
+        name: `${signal.code} · ${signal.objectKey ?? '-'}`,
+        datasetVersionId,
+        scenarioType: 'JOINT',
+        priceChangePct: 0,
+        volumeChangePct: 0,
+        costChangePct: 0,
       });
       setSeverity(severity);
     } catch {
@@ -172,15 +192,24 @@ export default function StrategyPage() {
                 },
                 {
                   title: '',
-                  width: 110,
+                  width: 180,
                   render: (_, row) => (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => void convert(row)}
-                    >
-                      {t('pages.strategy.convert')}
-                    </Button>
+                    <Space size={0}>
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => void convert(row)}
+                      >
+                        {t('pages.strategy.convert')}
+                      </Button>
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => void convertToScenario(row)}
+                      >
+                        {t('pages.strategy.convertScenario')}
+                      </Button>
+                    </Space>
                   ),
                 },
               ]}

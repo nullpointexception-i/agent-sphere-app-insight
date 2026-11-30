@@ -852,6 +852,7 @@ export default {
   'pages.strategy.severity': 'Priority',
   'pages.strategy.total': 'Total signals',
   'pages.strategy.convert': 'To action',
+  'pages.strategy.convertScenario': 'To scenario',
   'pages.strategy.code': 'Signal',
   'pages.strategy.object': 'Object',
   'pages.strategy.amount': 'Amount/value',

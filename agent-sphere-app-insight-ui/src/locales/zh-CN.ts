@@ -802,6 +802,7 @@ export default {
   'pages.strategy.severity': '优先级',
   'pages.strategy.total': '信号总数',
   'pages.strategy.convert': '转行动',
+  'pages.strategy.convertScenario': '转方案',
   'pages.strategy.code': '信号',
   'pages.strategy.object': '对象',
   'pages.strategy.amount': '金额/数值',
