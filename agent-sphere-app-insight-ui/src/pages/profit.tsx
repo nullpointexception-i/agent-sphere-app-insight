@@ -128,6 +128,29 @@ export default function ProfitPage() {
       : null;
   const ratio = (value: number | null) =>
     value != null && revenue ? value / revenue : null;
+  const grossMargin = ratio(grossProfit);
+  const operatingExpenseRatio = ratio(operatingExpense);
+  const operatingMargin = ratio(operatingProfit);
+  const driverRows = [
+    {
+      key: 'GM_RATIO',
+      labelKey: 'pages.profit.driver.grossMargin',
+      formula: 'GM / REV',
+      value: grossMargin,
+    },
+    {
+      key: 'OPEX_RATIO',
+      labelKey: 'pages.profit.driver.opexRatio',
+      formula: '(GM - OP) / REV',
+      value: operatingExpenseRatio,
+    },
+    {
+      key: 'OP_RATIO',
+      labelKey: 'pages.profit.driver.operatingMargin',
+      formula: 'GM / REV - (GM - OP) / REV',
+      value: operatingMargin,
+    },
+  ];
   const bridgeRows = [
     {
       key: 'REV',
@@ -245,6 +268,37 @@ export default function ProfitPage() {
                 const percent = ratio(row.value);
                 return percent == null ? '-' : `${(percent * 100).toFixed(1)}%`;
               },
+            },
+          ]}
+        />
+      </Card>
+      <Card
+        size="small"
+        title={t('pages.profit.driverTitle')}
+        style={{ marginBottom: 16 }}
+      >
+        <Table
+          size="small"
+          rowKey="key"
+          pagination={false}
+          dataSource={driverRows}
+          columns={[
+            {
+              title: t('pages.profit.driver.name'),
+              dataIndex: 'labelKey',
+              render: (key: string) => t(key),
+            },
+            {
+              title: t('pages.profit.driver.formula'),
+              dataIndex: 'formula',
+              width: 260,
+            },
+            {
+              title: t('pages.profit.driver.value'),
+              key: 'value',
+              width: 140,
+              render: (_: unknown, row) =>
+                row.value == null ? '-' : `${(row.value * 100).toFixed(1)}%`,
             },
           ]}
         />
