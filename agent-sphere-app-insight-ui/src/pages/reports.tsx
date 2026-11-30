@@ -64,6 +64,7 @@ export default function ReportsPage() {
   const [templateSections, setTemplateSections] =
     useState<string[]>(DEFAULT_SECTIONS);
   const [templateSaving, setTemplateSaving] = useState(false);
+  const [scope, setScope] = useState('ALL');
   const [baseId, setBaseId] = useState<number | undefined>();
   const [targetId, setTargetId] = useState<number | undefined>();
   const [compare, setCompare] = useState<ReportCompare | null>(null);
@@ -115,7 +116,7 @@ export default function ReportsPage() {
       const created = await createReport(token, {
         period,
         datasetVersionId,
-        scope: 'ALL',
+        scope,
         templateId,
         sections,
       });
@@ -342,6 +343,16 @@ export default function ReportsPage() {
 
       <Space style={{ marginBottom: 16 }} wrap>
         <Typography.Text type="secondary">{period || '-'}</Typography.Text>
+        <Select
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'ALL', label: t('pages.reports.scopeAll') },
+            { value: 'DEPT', label: t('pages.reports.scopeDept') },
+            { value: 'SECTOR', label: t('pages.reports.scopeSector') },
+          ]}
+          style={{ width: 140 }}
+        />
         <Select
           allowClear
           value={templateId}

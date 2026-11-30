@@ -42,6 +42,7 @@ import java.util.Set;
 public class ReportService {
 
     private static final String DEFAULT_SCOPE = "ALL";
+    private static final Set<String> SCOPES = Set.of("ALL", "DEPT", "SECTOR");
     private static final String STATUS_DRAFT = "DRAFT";
     private static final Set<String> REVIEW_STATUSES =
             Set.of("DRAFT", "REVIEWED", "PUBLISHED", "ARCHIVED");
@@ -80,7 +81,11 @@ public class ReportService {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("period must be yyyy-MM");
         }
-        String scope = StringUtils.hasText(request.scope()) ? request.scope().trim() : DEFAULT_SCOPE;
+        String scope = StringUtils.hasText(request.scope())
+                ? request.scope().trim().toUpperCase() : DEFAULT_SCOPE;
+        if (!SCOPES.contains(scope)) {
+            throw new IllegalArgumentException("scope must be ALL, DEPT or SECTOR");
+        }
         String versionLabel = datasetVersion(request.datasetVersionId(), tenantId);
         ReportTemplate template = request.templateId() == null ? null
                 : templateService.requireTemplate(request.templateId(), tenantId);
@@ -94,7 +99,8 @@ public class ReportService {
                 request.datasetVersionId(), tenantId);
         List<ActionVO> actions = actions(request.datasetVersionId(), tenantId);
 
-        String body = writeBody(period, versionLabel, template, sections, metrics, findings, actions);
+        String body = writeBody(period, scope, versionLabel, template, sections, metrics, findings,
+                actions);
         Report report = new Report();
         report.setTenantId(tenantId);
         report.setDatasetVersionId(request.datasetVersionId());
@@ -106,7 +112,7 @@ public class ReportService {
         report.setTemplateVersion(template == null ? null : template.getVersion());
         report.setSectionCodes(writeSections(sections));
         report.setJsonBody(body);
-        report.setHtmlBody(renderHtml(period, versionLabel, template, sections,
+        report.setHtmlBody(renderHtml(period, scope, versionLabel, template, sections,
                 metrics, findings, actions));
         report.setCreatedBy(userId);
         report.setCreatedByName(username);
@@ -272,11 +278,12 @@ public class ReportService {
         return version.getVersion();
     }
 
-    private String writeBody(String period, String versionLabel, ReportTemplate template,
+    private String writeBody(String period, String scope, String versionLabel,
+                             ReportTemplate template,
                              List<String> sections, List<ReportMetric> metrics,
                              List<FindingVO> findings, List<ActionVO> actions) {
         try {
-            return objectMapper.writeValueAsString(new ReportBody(period, versionLabel,
+            return objectMapper.writeValueAsString(new ReportBody(period, scope, versionLabel,
                     new TemplateInfo(template == null ? null : template.getId(),
                             template == null ? null : template.getName(),
                             template == null ? null : template.getVersion()),
@@ -355,7 +362,8 @@ public class ReportService {
                 report.getReviewedBy(), report.getReviewedAt(), report.getPublishedAt());
     }
 
-    private static String renderHtml(String period, String version, ReportTemplate template,
+    private static String renderHtml(String period, String scope, String version,
+                                     ReportTemplate template,
                                      List<String> sections, List<ReportMetric> metrics,
                                      List<FindingVO> findings, List<ActionVO> actions) {
         StringBuilder html = new StringBuilder();
@@ -368,6 +376,7 @@ public class ReportService {
                 .append("<h1>Operations report</h1>");
         if (sections.contains(ReportSections.SUMMARY)) {
             html.append("<p>Period: ").append(escape(period))
+                    .append(" · Scope: ").append(escape(scope))
                     .append(" · Dataset: ").append(escape(version == null ? "-" : version));
             if (template != null) {
                 html.append(" · Template: ").append(escape(template.getName()))
@@ -426,7 +435,8 @@ public class ReportService {
     private record TemplateInfo(Long id, String name, Integer version) {
     }
 
-    private record ReportBody(String period, String datasetVersion, TemplateInfo template,
+    private record ReportBody(String period, String scope, String datasetVersion,
+                              TemplateInfo template,
                               List<String> sections, List<ReportMetric> metrics,
                               List<FindingVO> findings, List<ActionVO> actions) {
     }
