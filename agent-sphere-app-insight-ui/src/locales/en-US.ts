@@ -113,6 +113,27 @@ export default {
   'pages.findings.ownerDepartment': 'Owner department',
   'pages.findings.ownerName': 'Owner',
   'pages.findings.dueDate': 'Due date',
+  'pages.findings.suggestion': 'Suggested action',
+  'pages.findings.suggestion.D01':
+    'Review cost allocation and discounts; adjust pricing or stop taking the order.',
+  'pages.findings.suggestion.D02':
+    'Check shortage plans and supplier lead times; expedite bottleneck materials.',
+  'pages.findings.suggestion.D03':
+    'Review process parameters and first-article records; fix rework and training.',
+  'pages.findings.suggestion.D04':
+    'Compare BOM standard cost with actual purchase price; isolate over-consumed batches.',
+  'pages.findings.suggestion.D05':
+    'Plan to consume or dispose of obsolete stock to free up working capital.',
+  'pages.findings.suggestion.D06':
+    'Collect receivables by risk tier and adjust customer credit limits.',
+  'pages.findings.suggestion.D07':
+    'Review equipment and process energy use; plan savings or rescheduling.',
+  'pages.findings.suggestion.D08':
+    'Confirm delivery dates with the customer; evaluate overtime or outsourcing.',
+  'pages.findings.suggestion.D09':
+    'Reconcile receipt differences; reship or adjust revenue recognition.',
+  'pages.findings.suggestion.DEFAULT':
+    'Confirm the cause and owner before registering an improvement action.',
   'pages.findings.evidenceEmpty': 'No evidence',
   'pages.findings.evidenceFailed': 'Unable to load evidence',
   'pages.findings.evidenceSource': 'Source record',

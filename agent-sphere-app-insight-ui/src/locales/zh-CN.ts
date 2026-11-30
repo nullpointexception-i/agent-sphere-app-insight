@@ -109,6 +109,22 @@ export default {
   'pages.findings.ownerDepartment': '责任部门',
   'pages.findings.ownerName': '责任人',
   'pages.findings.dueDate': '完成时限',
+  'pages.findings.suggestion': '改善建议',
+  'pages.findings.suggestion.D01':
+    '复核成本分摊与折扣，必要时调整报价或停止接单。',
+  'pages.findings.suggestion.D02':
+    '核对缺料计划与供应商交期，优先补齐瓶颈物料。',
+  'pages.findings.suggestion.D03': '复盘工艺参数与首检记录，落实返工与培训。',
+  'pages.findings.suggestion.D04':
+    '对比 BOM 标准成本与实际采购价，锁定超耗批次。',
+  'pages.findings.suggestion.D05':
+    '制定旧料消耗或处置计划，避免继续占用库存资金。',
+  'pages.findings.suggestion.D06': '分层催收并调整客户授信额度。',
+  'pages.findings.suggestion.D07':
+    '检查设备与工艺能耗，安排节能改造或排产优化。',
+  'pages.findings.suggestion.D08': '与客户确认交期并评估加班或外协方案。',
+  'pages.findings.suggestion.D09': '核对签收差异，补发或调整应收确认。',
+  'pages.findings.suggestion.DEFAULT': '确认问题原因与责任范围后登记改善动作。',
   'pages.findings.evidenceEmpty': '暂无证据',
   'pages.findings.evidenceFailed': '证据加载失败',
   'pages.findings.evidenceSource': '来源记录',

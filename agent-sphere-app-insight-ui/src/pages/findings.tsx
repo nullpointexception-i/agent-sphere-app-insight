@@ -54,6 +54,23 @@ const EMPTY_EVIDENCE: EvidenceState = {
   failed: false,
 };
 
+const SUGGESTION_RULES = new Set([
+  'D01',
+  'D02',
+  'D03',
+  'D04',
+  'D05',
+  'D06',
+  'D07',
+  'D08',
+  'D09',
+]);
+
+function suggestionKey(rule: string | undefined) {
+  const code = rule && SUGGESTION_RULES.has(rule) ? rule : 'DEFAULT';
+  return `pages.findings.suggestion.${code}`;
+}
+
 export default function FindingsPage() {
   const intl = useIntl();
   const navigate = useNavigate();
@@ -493,6 +510,12 @@ export default function FindingsPage() {
             ]}
           />
         )}
+        <Typography.Title level={5} style={{ marginTop: 16 }}>
+          {t('pages.findings.suggestion')}
+        </Typography.Title>
+        <Typography.Paragraph type="secondary">
+          {evidence.finding ? t(suggestionKey(evidence.finding.rule)) : '-'}
+        </Typography.Paragraph>
         <Typography.Title level={5} style={{ marginTop: 16 }}>
           {t('pages.findings.relatedPlans')}
         </Typography.Title>
