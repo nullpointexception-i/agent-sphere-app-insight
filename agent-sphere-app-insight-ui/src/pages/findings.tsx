@@ -3,6 +3,7 @@ import type { TableColumnsType } from 'antd';
 import {
   Alert,
   Button,
+  Card,
   Input,
   Modal,
   Select,
@@ -295,6 +296,22 @@ export default function FindingsPage() {
     },
   ];
 
+  const ruleGroups = Object.values(
+    rows.reduce<
+      Record<string, { rule: string; count: number; amount: number }>
+    >((acc, row) => {
+      const current = acc[row.rule] ?? {
+        rule: row.rule,
+        count: 0,
+        amount: 0,
+      };
+      current.count += 1;
+      current.amount += row.amount ?? 0;
+      acc[row.rule] = current;
+      return acc;
+    }, {}),
+  ).sort((left, right) => right.amount - left.amount);
+
   return (
     <PageShell
       title={t('pages.findings.title')}
@@ -361,6 +378,37 @@ export default function FindingsPage() {
         />
         <Button onClick={() => navigate('/trace')}>{t('menu.trace')}</Button>
       </Space>
+      {ruleGroups.length ? (
+        <Card
+          size="small"
+          title={t('pages.findings.ruleGroups')}
+          style={{ marginBottom: 12 }}
+        >
+          <Table
+            size="small"
+            rowKey="rule"
+            pagination={false}
+            dataSource={ruleGroups}
+            columns={[
+              {
+                title: t('pages.overview.table.rule'),
+                dataIndex: 'rule',
+                width: 120,
+              },
+              {
+                title: t('pages.findings.ruleCount'),
+                dataIndex: 'count',
+                width: 100,
+              },
+              {
+                title: t('pages.findings.ruleAmount'),
+                dataIndex: 'amount',
+                render: (value: number) => value.toLocaleString(),
+              },
+            ]}
+          />
+        </Card>
+      ) : null}
       <Table
         size="small"
         rowKey="key"
