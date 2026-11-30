@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.method.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.method.dto.MethodCreateDTO;
 import com.buukle.agent.insight.module.method.dto.MethodRunVO;
+import com.buukle.agent.insight.module.method.dto.MethodVersionVO;
 import com.buukle.agent.insight.module.method.dto.MethodVO;
 import com.buukle.agent.insight.module.method.service.MethodService;
 import com.buukle.agent.insight.security.dto.AsClaims;
@@ -86,6 +87,19 @@ public class MethodController {
                     methodService.publish(id, claims.tenantId(), claims.username())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/versions")
+    public ResponseEntity<ApiResponse<List<MethodVersionVO>>> versions(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    methodService.versions(id, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
         }
     }
 

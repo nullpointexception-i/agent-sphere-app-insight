@@ -679,6 +679,8 @@ export default {
   'pages.skills.humanReview': 'Human review',
   'pages.skills.reviewedBy': 'Reviewed by',
   'pages.skills.reviewedAt': 'Reviewed at',
+  'pages.skills.versionHistory': 'Version history',
+  'pages.skills.versionEmpty': 'No previous versions',
   'pages.skills.runTitle': 'Run result',
   'pages.skills.step': 'Step',
   'pages.skills.stepStatus': 'Status',

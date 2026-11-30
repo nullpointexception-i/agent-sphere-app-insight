@@ -18,8 +18,10 @@ import { PageShell } from '@/components/PageShell';
 import {
   createMethod,
   getMethods,
+  getMethodVersions,
   type MethodItem,
   type MethodRun,
+  type MethodVersionItem,
   publishMethod,
   runMethod,
   seedMethods,
@@ -50,6 +52,7 @@ export default function SkillsPage() {
     humanReview: '',
   });
   const [detail, setDetail] = useState<MethodItem | null>(null);
+  const [versions, setVersions] = useState<MethodVersionItem[]>([]);
   const [run, setRun] = useState<MethodRun | null>(null);
   const [runOpen, setRunOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -131,6 +134,15 @@ export default function SkillsPage() {
     }
   };
 
+  const openDetail = (row: MethodItem) => {
+    setDetail(row);
+    setVersions([]);
+    if (!token) return;
+    getMethodVersions(token, row.id)
+      .then(setVersions)
+      .catch(() => setVersions([]));
+  };
+
   const seed = async () => {
     if (!token) return;
     try {
@@ -195,7 +207,7 @@ export default function SkillsPage() {
       width: 230,
       render: (_, row) => (
         <Space size={0}>
-          <Button type="link" size="small" onClick={() => setDetail(row)}>
+          <Button type="link" size="small" onClick={() => openDetail(row)}>
             {t('pages.skills.detail')}
           </Button>
           <Button type="link" size="small" onClick={() => void runNow(row)}>
@@ -425,6 +437,32 @@ export default function SkillsPage() {
             </Descriptions.Item>
             <Descriptions.Item label={t('pages.skills.humanReview')}>
               {detail.humanReview ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.versionHistory')}>
+              <Table
+                size="small"
+                rowKey="id"
+                pagination={false}
+                dataSource={versions}
+                locale={{ emptyText: t('pages.skills.versionEmpty') }}
+                columns={[
+                  {
+                    title: t('common.version'),
+                    dataIndex: 'version',
+                    width: 90,
+                    render: (value: number) => `v${value}`,
+                  },
+                  {
+                    title: t('pages.skills.reviewedBy'),
+                    dataIndex: 'createdByName',
+                    render: (value: string | null) => value ?? '-',
+                  },
+                  {
+                    title: t('pages.skills.reviewedAt'),
+                    dataIndex: 'createdAt',
+                  },
+                ]}
+              />
             </Descriptions.Item>
           </Descriptions>
         ) : null}

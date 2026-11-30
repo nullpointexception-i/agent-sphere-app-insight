@@ -1199,6 +1199,24 @@ export function createMethod(
   });
 }
 
+export interface MethodVersionItem {
+  id: number;
+  version: number;
+  createdByName?: string | null;
+  createdAt?: string | null;
+}
+
+export function getMethodVersions(token: string, id: number) {
+  return api<MethodVersionItem[]>(
+    `${insightApiBase()}/methods/${id}/versions`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
 export function seedMethods(token: string) {
   return api<number>(`${insightApiBase()}/methods/seed`, {
     method: 'POST',

@@ -633,6 +633,8 @@ export default {
   'pages.skills.humanReview': '人工复核',
   'pages.skills.reviewedBy': '审核人',
   'pages.skills.reviewedAt': '审核时间',
+  'pages.skills.versionHistory': '版本历史',
+  'pages.skills.versionEmpty': '暂无历史版本',
   'pages.skills.runTitle': '运行结果',
   'pages.skills.step': '步骤',
   'pages.skills.stepStatus': '状态',

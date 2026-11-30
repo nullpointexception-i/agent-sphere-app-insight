@@ -11,9 +11,12 @@ import com.buukle.agent.insight.module.dataset.service.QualityCheckService;
 import com.buukle.agent.insight.module.finding.service.FindingService;
 import com.buukle.agent.insight.module.method.dto.MethodCreateDTO;
 import com.buukle.agent.insight.module.method.dto.MethodRunVO;
+import com.buukle.agent.insight.module.method.dto.MethodVersionVO;
 import com.buukle.agent.insight.module.method.dto.MethodVO;
 import com.buukle.agent.insight.module.method.entity.AnalysisMethod;
+import com.buukle.agent.insight.module.method.entity.AnalysisMethodVersion;
 import com.buukle.agent.insight.module.method.mapper.AnalysisMethodMapper;
+import com.buukle.agent.insight.module.method.mapper.AnalysisMethodVersionMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -98,6 +101,7 @@ public class MethodService {
                             "确定下期重点")));
 
     private final AnalysisMethodMapper methodMapper;
+    private final AnalysisMethodVersionMapper versionMapper;
     private final DatasetVersionMapper datasetVersionMapper;
     private final FieldMappingMapper fieldMappingMapper;
     private final FindingService findingService;
@@ -106,6 +110,7 @@ public class MethodService {
     private final ObjectMapper objectMapper;
 
     public MethodService(AnalysisMethodMapper methodMapper,
+                         AnalysisMethodVersionMapper versionMapper,
                          DatasetVersionMapper datasetVersionMapper,
                          FieldMappingMapper fieldMappingMapper,
                          FindingService findingService,
@@ -113,6 +118,7 @@ public class MethodService {
                          ActionService actionService,
                          ObjectMapper objectMapper) {
         this.methodMapper = methodMapper;
+        this.versionMapper = versionMapper;
         this.datasetVersionMapper = datasetVersionMapper;
         this.fieldMappingMapper = fieldMappingMapper;
         this.findingService = findingService;
@@ -169,6 +175,7 @@ public class MethodService {
         if (request == null || !StringUtils.hasText(request.name())) {
             throw new IllegalArgumentException("name is required");
         }
+        saveVersion(method);
         method.setName(request.name().trim());
         method.setCategory(request.category());
         method.setDescription(request.description());
@@ -279,6 +286,43 @@ public class MethodService {
             created++;
         }
         return created;
+    }
+
+    public List<MethodVersionVO> versions(Long id, Long tenantId) {
+        require(id, tenantId);
+        return versionMapper.selectList(Wrappers.<AnalysisMethodVersion>lambdaQuery()
+                        .eq(AnalysisMethodVersion::getTenantId, tenantId)
+                        .eq(AnalysisMethodVersion::getMethodId, id)
+                        .orderByDesc(AnalysisMethodVersion::getVersion))
+                .stream()
+                .map(item -> new MethodVersionVO(item.getId(), item.getVersion(),
+                        item.getCreatedByName(), item.getCreatedAt()))
+                .toList();
+    }
+
+    private void saveVersion(AnalysisMethod method) {
+        try {
+            AnalysisMethodVersion version = new AnalysisMethodVersion();
+            version.setTenantId(method.getTenantId());
+            version.setMethodId(method.getId());
+            version.setVersion(method.getVersion() == null ? 1 : method.getVersion());
+            version.setSnapshot(objectMapper.writeValueAsString(new Snapshot(
+                    method.getName(), method.getCategory(), method.getDescription(),
+                    steps(method), method.getApplicableScope(), method.getEvidenceRequirements(),
+                    method.getProblem(), method.getDataScope(), method.getOutput(),
+                    method.getHumanReview(), method.getVersion())));
+            version.setCreatedByName(method.getCreatedByName());
+            version.setCreatedAt(LocalDateTime.now());
+            versionMapper.insert(version);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to snapshot method version");
+        }
+    }
+
+    private record Snapshot(String name, String category, String description,
+                            List<String> steps, String applicableScope,
+                            String evidenceRequirements, String problem, String dataScope,
+                            String output, String humanReview, Integer version) {
     }
 
     private AnalysisMethod require(Long id, Long tenantId) {
