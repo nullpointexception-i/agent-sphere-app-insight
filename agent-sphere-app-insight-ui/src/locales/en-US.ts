@@ -495,6 +495,7 @@ export default {
   'pages.knowledge.category': 'Category',
   'pages.knowledge.owner': 'Owner',
   'pages.knowledge.status': 'Status',
+  'pages.knowledge.publishedAt': 'Published at',
   'pages.knowledge.publish': 'Publish',
   'pages.knowledge.archive': 'Archive',
   'pages.knowledge.ask': 'Bring to chat',

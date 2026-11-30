@@ -103,6 +103,12 @@ export default function KnowledgePage() {
     { title: t('pages.knowledge.category'), dataIndex: 'category', width: 120 },
     { title: t('pages.knowledge.owner'), dataIndex: 'ownerName', width: 140 },
     {
+      title: t('common.version'),
+      dataIndex: 'version',
+      width: 90,
+      render: (value: number | null) => (value == null ? '-' : `v${value}`),
+    },
+    {
       title: t('pages.knowledge.status'),
       dataIndex: 'status',
       width: 120,
@@ -256,6 +262,12 @@ export default function KnowledgePage() {
               </Descriptions.Item>
               <Descriptions.Item label={t('pages.knowledge.status')}>
                 {selected.status}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.version')}>
+                {selected.version == null ? '-' : `v${selected.version}`}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('pages.knowledge.publishedAt')}>
+                {selected.publishedAt ?? '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('pages.knowledge.summary')}>
                 {selected.summary ?? '-'}

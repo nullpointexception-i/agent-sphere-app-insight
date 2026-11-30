@@ -463,6 +463,7 @@ export default {
   'pages.knowledge.category': '分类',
   'pages.knowledge.owner': '负责人',
   'pages.knowledge.status': '状态',
+  'pages.knowledge.publishedAt': '发布时间',
   'pages.knowledge.publish': '发布',
   'pages.knowledge.archive': '归档',
   'pages.knowledge.ask': '带入提问',
