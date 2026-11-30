@@ -635,6 +635,8 @@ export default {
   'pages.skills.publish': 'Publish',
   'pages.skills.run': 'Run',
   'pages.skills.export': 'Export definitions',
+  'pages.skills.seed': 'Load sample skills',
+  'pages.skills.seeded': 'Loaded {count} sample skills',
   'pages.skills.runTitle': 'Run result',
   'pages.skills.step': 'Step',
   'pages.skills.stepStatus': 'Status',

@@ -40,6 +40,18 @@ public class MethodController {
                 methodService.list(claims.tenantId(), keyword)));
     }
 
+    @PostMapping("/seed")
+    public ResponseEntity<ApiResponse<Integer>> seed(
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(methodService.seedDefaults(
+                    claims.tenantId(), claims.userId(), claims.username())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<MethodVO>> create(
             @Valid @RequestBody MethodCreateDTO request,

@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Manages reusable analysis methods and checks whether their inputs are ready. */
 @Service
@@ -41,6 +42,60 @@ public class MethodService {
     private static final String STEP_READY = "READY";
     private static final String STEP_PARTIAL = "PARTIAL";
     private static final int LIST_LIMIT = 100;
+
+    private record SeedMethod(String name, String category, String applicableScope,
+                              String evidenceRequirements, List<String> steps) {
+    }
+
+    private static final List<SeedMethod> SEED_METHODS = List.of(
+            new SeedMethod("收入下滑归因", "经营分析", "月度收入环比或同比下滑",
+                    "收入明细、价格与销量、客户结构",
+                    List.of("拆分价格与销量影响", "定位下滑客户与产品", "复核异常订单与退货",
+                            "形成改善假设与验证口径")),
+            new SeedMethod("毛利下滑归因", "经营分析", "毛利额或毛利率下降",
+                    "成本明细、产品结构、价格折扣",
+                    List.of("拆分成本与结构影响", "识别负毛利订单", "核对折扣与返利",
+                            "给出价格与结构改善建议")),
+            new SeedMethod("负贡献订单排查", "规则诊断", "存在负贡献或负毛利订单",
+                    "订单行贡献、成本分摊口径",
+                    List.of("筛选负贡献订单行", "核对成本与费用分摊", "确认是否一次性因素",
+                            "登记处置动作")),
+            new SeedMethod("交付延期分析", "交付与履约", "准时交付率低于目标",
+                    "交付日期、订单行、产能与缺料记录",
+                    List.of("按客户与产品统计延期", "识别瓶颈工序与缺料", "评估加班与外协方案",
+                            "跟踪改善措施")),
+            new SeedMethod("应收逾期分析", "资金与风险", "应收逾期天数或金额上升",
+                    "应收账龄、客户信用、回款记录",
+                    List.of("按客户分层账龄", "识别高风险客户", "制定催收与授信调整",
+                            "复盘回款结果")),
+            new SeedMethod("客户结构分析", "结构分析", "评估客户集中度与贡献",
+                    "客户收入、毛利与回款",
+                    List.of("计算客户收入与毛利占比", "识别头部客户依赖", "评估客户生命周期",
+                            "提出结构优化方向")),
+            new SeedMethod("产品结构分析", "结构分析", "评估产品组合与贡献",
+                    "产品收入、毛利与销量",
+                    List.of("计算产品收入与毛利贡献", "识别低效产品", "评估产线约束",
+                            "提出产品组合建议")),
+            new SeedMethod("价格与成本拆解", "经营分析", "价格或成本波动影响利润",
+                    "价格明细、BOM 成本、采购价",
+                    List.of("拆解售价与成本变化", "量化对毛利的影响", "识别关键成本项",
+                            "形成定价与采购建议")),
+            new SeedMethod("产能约束检查", "预测与优化", "评估产能对交付与增长的限制",
+                    "产能标准工时、负荷、加班与外协",
+                    List.of("测算关键工序负荷", "识别瓶颈产能", "评估加班与外协成本",
+                            "给出产能配置建议")),
+            new SeedMethod("预算差异分析", "预算与履约", "预算与实际出现偏差",
+                    "预算版本、实际发生额、口径说明",
+                    List.of("按科目计算差异", "区分价格与数量差异", "识别一次性因素",
+                            "提出纠偏措施")),
+            new SeedMethod("现金流压力测试", "资金与风险", "评估回款延迟与支出压力",
+                    "期初现金、回款计划、固定支出",
+                    List.of("设定回款延迟情景", "测算现金缺口", "评估融资与压降空间",
+                            "形成现金安全垫建议")),
+            new SeedMethod("经营复盘模板", "复盘", "月度或季度经营复盘",
+                    "目标、实际、差距原因与动作",
+                    List.of("对比目标与实际", "复盘关键差距原因", "评估动作有效性",
+                            "确定下期重点")));
 
     private final AnalysisMethodMapper methodMapper;
     private final DatasetVersionMapper datasetVersionMapper;
@@ -180,6 +235,40 @@ public class MethodService {
         }
         return new MethodRunVO(method.getId(), method.getName(), method.getVersion(),
                 datasetVersionId, results, new ArrayList<>(gaps));
+    }
+
+    @Transactional
+    public int seedDefaults(Long tenantId, Long userId, String username) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenant is required");
+        }
+        Set<String> existing = methodMapper.selectList(Wrappers.<AnalysisMethod>lambdaQuery()
+                        .eq(AnalysisMethod::getTenantId, tenantId)
+                        .eq(AnalysisMethod::getDeleteFlag, false))
+                .stream()
+                .map(AnalysisMethod::getName)
+                .collect(Collectors.toSet());
+        int created = 0;
+        for (SeedMethod seed : SEED_METHODS) {
+            if (existing.contains(seed.name())) {
+                continue;
+            }
+            AnalysisMethod method = new AnalysisMethod();
+            method.setTenantId(tenantId);
+            method.setName(seed.name());
+            method.setCategory(seed.category());
+            method.setSteps(writeSteps(seed.steps()));
+            method.setApplicableScope(seed.applicableScope());
+            method.setEvidenceRequirements(seed.evidenceRequirements());
+            method.setStatus(STATUS_DRAFT);
+            method.setVersion(1);
+            method.setCreatedBy(userId);
+            method.setCreatedByName(username);
+            method.setCreatedAt(LocalDateTime.now());
+            methodMapper.insert(method);
+            created++;
+        }
+        return created;
     }
 
     private AnalysisMethod require(Long id, Long tenantId) {

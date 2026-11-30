@@ -20,6 +20,7 @@ import {
   type MethodRun,
   publishMethod,
   runMethod,
+  seedMethods,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
@@ -44,6 +45,7 @@ export default function SkillsPage() {
   });
   const [run, setRun] = useState<MethodRun | null>(null);
   const [runOpen, setRunOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = (search = keyword) => {
@@ -109,6 +111,19 @@ export default function SkillsPage() {
     try {
       setRun(await runMethod(token, row.id, versionId));
       setRunOpen(true);
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  const seed = async () => {
+    if (!token) return;
+    try {
+      const created = await seedMethods(token);
+      setStatusMessage(
+        intl.formatMessage({ id: 'pages.skills.seeded' }, { count: created }),
+      );
+      load();
     } catch {
       setFailed(true);
     }
@@ -213,6 +228,10 @@ export default function SkillsPage() {
         <Button onClick={exportSkills} disabled={!items.length}>
           {t('pages.skills.export')}
         </Button>
+        <Button onClick={() => void seed()}>{t('pages.skills.seed')}</Button>
+        {statusMessage ? (
+          <Typography.Text type="secondary">{statusMessage}</Typography.Text>
+        ) : null}
       </Space>
       <Card size="small">
         <Table

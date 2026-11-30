@@ -1172,6 +1172,14 @@ export function createMethod(
   });
 }
 
+export function seedMethods(token: string) {
+  return api<number>(`${insightApiBase()}/methods/seed`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function publishMethod(token: string, id: number) {
   return api<MethodItem>(`${insightApiBase()}/methods/${id}/publish`, {
     method: 'POST',
