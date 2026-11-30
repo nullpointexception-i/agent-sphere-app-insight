@@ -845,6 +845,7 @@ export default {
   'pages.budgets.saved': 'Budget saved',
   'pages.strategy.severity': 'Priority',
   'pages.strategy.total': 'Total signals',
+  'pages.strategy.convert': 'To action',
   'pages.strategy.code': 'Signal',
   'pages.strategy.object': 'Object',
   'pages.strategy.amount': 'Amount/value',

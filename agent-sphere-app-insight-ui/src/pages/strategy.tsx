@@ -11,7 +11,11 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { getStrategy, type StrategyResult } from '@/services/insight';
+import {
+  createAction,
+  getStrategy,
+  type StrategyResult,
+} from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function StrategyPage() {
@@ -50,6 +54,19 @@ export default function StrategyPage() {
     : signals;
   const countBy = (value: string) =>
     signals.filter((item) => item.severity === value).length;
+
+  const convert = async (signal: StrategyResult['signals'][number]) => {
+    if (!token) return;
+    try {
+      await createAction(token, {
+        title: `${signal.code} · ${signal.objectKey ?? '-'}`,
+        datasetVersionId: datasetVersionId || undefined,
+      });
+      setSeverity(severity);
+    } catch {
+      setFailed(true);
+    }
+  };
 
   return (
     <PageShell
@@ -152,6 +169,19 @@ export default function StrategyPage() {
                     value === null || value === undefined
                       ? '-'
                       : value.toLocaleString(),
+                },
+                {
+                  title: '',
+                  width: 110,
+                  render: (_, row) => (
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => void convert(row)}
+                    >
+                      {t('pages.strategy.convert')}
+                    </Button>
+                  ),
                 },
               ]}
             />
