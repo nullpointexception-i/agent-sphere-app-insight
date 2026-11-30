@@ -25,6 +25,16 @@ import { useShell } from '@/shell/context';
 
 const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 
+const SCENARIO_PRESETS: Record<
+  string,
+  { price: number; volume: number; cost: number }
+> = {
+  JOINT: { price: 0, volume: 10, cost: 0 },
+  QUOTE: { price: 5, volume: -5, cost: 0 },
+  CUSTOMER: { price: 0, volume: -10, cost: 0 },
+  TARGET_PATH: { price: 3, volume: 8, cost: -2 },
+};
+
 export default function ScenariosPage() {
   const intl = useIntl();
   const navigate = useNavigate();
@@ -62,6 +72,16 @@ export default function ScenariosPage() {
     costChangePct: cost,
     scenarioType,
   });
+
+  const applyPreset = (value: string) => {
+    setScenarioType(value);
+    const preset = SCENARIO_PRESETS[value];
+    if (preset) {
+      setPrice(preset.price);
+      setVolume(preset.volume);
+      setCost(preset.cost);
+    }
+  };
 
   const preview = async () => {
     if (!token || !datasetVersionId) {
@@ -128,7 +148,7 @@ export default function ScenariosPage() {
             </Typography.Text>
             <Select
               value={scenarioType}
-              onChange={setScenarioType}
+              onChange={applyPreset}
               style={{ width: '100%' }}
               options={[
                 { value: 'JOINT', label: t('pages.scenarios.type.JOINT') },
