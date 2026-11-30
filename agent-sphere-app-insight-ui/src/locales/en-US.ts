@@ -582,6 +582,7 @@ export default {
   'pages.actions.effect': 'Effect',
   'pages.actions.measure': 'Measure',
   'pages.actions.finding': 'Related finding',
+  'pages.actions.plan': 'Related plan',
   'pages.actions.create': 'New action',
   'pages.actions.fromNotes': 'Import meeting notes',
   'pages.actions.notesPlaceholder':

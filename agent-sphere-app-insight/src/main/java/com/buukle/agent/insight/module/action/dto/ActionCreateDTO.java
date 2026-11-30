@@ -13,5 +13,6 @@ public record ActionCreateDTO(
         LocalDate dueDate,
         String measure,
         String evidenceNote,
-        String verification) {
+        String verification,
+        Long planId) {
 }

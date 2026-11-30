@@ -537,6 +537,7 @@ export default {
   'pages.actions.effect': '效果',
   'pages.actions.measure': '措施',
   'pages.actions.finding': '关联问题',
+  'pages.actions.plan': '关联计划',
   'pages.actions.create': '新建事项',
   'pages.actions.fromNotes': '从会议纪要导入',
   'pages.actions.notesPlaceholder':

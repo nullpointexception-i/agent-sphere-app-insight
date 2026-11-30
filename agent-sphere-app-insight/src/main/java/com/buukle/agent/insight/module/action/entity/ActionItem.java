@@ -18,6 +18,7 @@ public class ActionItem {
     private Long id;
     private Long tenantId;
     private Long findingId;
+    private Long planId;
     private Long datasetVersionId;
     private String title;
     private String owner;

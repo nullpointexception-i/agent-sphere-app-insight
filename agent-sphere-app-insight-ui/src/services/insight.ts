@@ -216,6 +216,7 @@ export interface AnalysisItem {
 export interface ActionItem {
   id: number;
   findingId?: number | null;
+  planId?: number | null;
   datasetVersionId?: number | null;
   title: string;
   owner?: string | null;
@@ -714,6 +715,7 @@ export function createAction(
     measure?: string;
     evidenceNote?: string;
     verification?: string;
+    planId?: number;
   },
 ) {
   return api<ActionItem>(`${insightApiBase()}/actions`, {

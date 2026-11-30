@@ -56,6 +56,7 @@ public class ActionService {
         ActionItem item = new ActionItem();
         item.setTenantId(tenantId);
         item.setFindingId(request.findingId());
+        item.setPlanId(request.planId());
         item.setDatasetVersionId(request.datasetVersionId());
         item.setTitle(request.title().trim());
         item.setOwner(request.owner());
@@ -92,7 +93,7 @@ public class ActionService {
                 title = title.substring(0, MAX_NOTE_TITLE);
             }
             ActionCreateDTO item = new ActionCreateDTO(null, request.datasetVersionId(),
-                    title, null, null, null, null, null);
+                    title, null, null, null, null, null, null);
             created.add(create(item, tenantId, userId, username));
             if (created.size() >= MAX_NOTE_ACTIONS) {
                 break;
@@ -181,7 +182,8 @@ public class ActionService {
     }
 
     private static ActionVO toVO(ActionItem item) {
-        return new ActionVO(item.getId(), item.getFindingId(), item.getDatasetVersionId(),
+        return new ActionVO(item.getId(), item.getFindingId(), item.getPlanId(),
+                item.getDatasetVersionId(),
                 item.getTitle(), item.getOwner(), item.getDueDate(), item.getMeasure(),
                 item.getStatus(), item.getEvidenceNote(), item.getVerification(),
                 item.getCreatedAt(), item.getDecisionStatus(), item.getExecutionStatus(),

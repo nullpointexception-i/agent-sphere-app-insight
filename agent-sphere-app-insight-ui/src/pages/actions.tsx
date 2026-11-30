@@ -21,6 +21,8 @@ import {
   type FindingItem,
   getActions,
   getFindings,
+  getPlans,
+  type PlanItem,
   updateActionStatus,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -48,7 +50,9 @@ export default function ActionsPage() {
     dueDate: '',
     measure: '',
     findingId: undefined as number | undefined,
+    planId: undefined as number | undefined,
   });
+  const [plans, setPlans] = useState<PlanItem[]>([]);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState('');
   const [notesSaving, setNotesSaving] = useState(false);
@@ -67,6 +71,9 @@ export default function ActionsPage() {
 
   useEffect(() => {
     load();
+    getPlans(token)
+      .then(setPlans)
+      .catch(() => setPlans([]));
     const raw = localStorage.getItem('insight.datasetVersionId');
     const versionId = raw ? Number(raw) : 0;
     if (token && versionId > 0) {
@@ -111,6 +118,7 @@ export default function ActionsPage() {
         dueDate: form.dueDate || undefined,
         measure: form.measure || undefined,
         findingId: form.findingId,
+        planId: form.planId,
         datasetVersionId:
           Number(localStorage.getItem('insight.datasetVersionId')) || undefined,
       });
@@ -121,6 +129,7 @@ export default function ActionsPage() {
         dueDate: '',
         measure: '',
         findingId: undefined,
+        planId: undefined,
       });
       load();
     } catch {
@@ -143,6 +152,12 @@ export default function ActionsPage() {
 
   const columns: TableColumnsType<ActionItem> = [
     { title: t('pages.actions.title'), dataIndex: 'title' },
+    {
+      title: t('pages.actions.plan'),
+      dataIndex: 'planId',
+      width: 110,
+      render: (value: number | null) => value ?? '-',
+    },
     { title: t('pages.actions.owner'), dataIndex: 'owner', width: 120 },
     { title: t('pages.actions.dueDate'), dataIndex: 'dueDate', width: 130 },
     {
@@ -264,6 +279,19 @@ export default function ActionsPage() {
             onChange={(value) => setForm({ ...form, findingId: value })}
             placeholder={t('pages.actions.finding')}
             style={{ width: '100%' }}
+          />
+          <Select
+            allowClear
+            value={form.planId}
+            options={plans.map((item) => ({
+              value: item.id,
+              label: item.title,
+            }))}
+            onChange={(value) => setForm({ ...form, planId: value })}
+            placeholder={t('pages.actions.plan')}
+            style={{ width: '100%' }}
+            showSearch
+            optionFilterProp="label"
           />
           <Input
             value={form.owner}

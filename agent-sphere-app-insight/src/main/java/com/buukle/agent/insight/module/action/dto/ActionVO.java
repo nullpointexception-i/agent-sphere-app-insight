@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public record ActionVO(
         Long id,
         Long findingId,
+        Long planId,
         Long datasetVersionId,
         String title,
         String owner,
