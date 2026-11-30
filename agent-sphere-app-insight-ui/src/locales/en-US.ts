@@ -565,6 +565,8 @@ export default {
   'pages.reports.templatesTitle': 'Report templates',
   'pages.reports.templateName': 'Template name',
   'pages.reports.templateSections': 'Sections',
+  'pages.reports.selectAll': 'Select all',
+  'pages.reports.clear': 'Clear',
   'pages.reports.templateCreate': 'New template',
   'pages.reports.templatePublish': 'Publish template',
   'pages.reports.templateVersion': 'Template version',

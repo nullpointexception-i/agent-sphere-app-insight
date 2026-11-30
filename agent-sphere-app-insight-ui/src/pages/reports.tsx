@@ -397,6 +397,25 @@ export default function ReportsPage() {
             label: chapter.title,
           }))}
         />
+        <Space style={{ marginTop: 8 }}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() =>
+              setSections(
+                (chapters.length
+                  ? chapters
+                  : SECTIONS.map((code) => ({ code }))
+                ).map((chapter) => chapter.code),
+              )
+            }
+          >
+            {t('pages.reports.selectAll')}
+          </Button>
+          <Button type="link" size="small" onClick={() => setSections([])}>
+            {t('pages.reports.clear')}
+          </Button>
+        </Space>
       </Card>
 
       {previewLoading || previewHtml ? (

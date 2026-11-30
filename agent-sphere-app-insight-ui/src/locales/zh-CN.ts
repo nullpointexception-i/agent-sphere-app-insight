@@ -524,6 +524,8 @@ export default {
   'pages.reports.templatesTitle': '报告模板',
   'pages.reports.templateName': '模板名称',
   'pages.reports.templateSections': '章节',
+  'pages.reports.selectAll': '全选',
+  'pages.reports.clear': '清空',
   'pages.reports.templateCreate': '新建模板',
   'pages.reports.templatePublish': '发布模板',
   'pages.reports.templateVersion': '模板版本',
