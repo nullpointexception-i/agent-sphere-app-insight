@@ -18,7 +18,9 @@ import {
   type FindingItem,
   getFindings,
   getPlans,
+  getPlanVersions,
   type PlanItem,
+  type PlanVersionItem,
   submitPlanFeedback,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
@@ -43,6 +45,8 @@ export default function PlansPage() {
   const [actual, setActual] = useState('');
   const [note, setNote] = useState('');
   const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [versionPlan, setVersionPlan] = useState<PlanItem | null>(null);
+  const [versions, setVersions] = useState<PlanVersionItem[]>([]);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = () => {
@@ -121,6 +125,15 @@ export default function PlansPage() {
     }
   };
 
+  const openVersions = (record: PlanItem) => {
+    setVersionPlan(record);
+    setVersions([]);
+    if (!token) return;
+    getPlanVersions(token, record.id)
+      .then(setVersions)
+      .catch(() => setVersions([]));
+  };
+
   return (
     <PageShell
       title={t('menu.plans')}
@@ -172,15 +185,24 @@ export default function PlansPage() {
             {
               title: t('common.action'),
               key: 'feedback',
-              width: 120,
+              width: 180,
               render: (_: unknown, record: PlanItem) => (
-                <Button
-                  size="small"
-                  type="link"
-                  onClick={() => openFeedback(record)}
-                >
-                  {t('pages.plans.feedback')}
-                </Button>
+                <Space size={0}>
+                  <Button
+                    size="small"
+                    type="link"
+                    onClick={() => openVersions(record)}
+                  >
+                    {t('pages.plans.versions')}
+                  </Button>
+                  <Button
+                    size="small"
+                    type="link"
+                    onClick={() => openFeedback(record)}
+                  >
+                    {t('pages.plans.feedback')}
+                  </Button>
+                </Space>
               ),
             },
           ]}
@@ -257,6 +279,35 @@ export default function PlansPage() {
             rows={3}
           />
         </Space>
+      </Modal>
+      <Modal
+        open={Boolean(versionPlan)}
+        title={`${t('pages.plans.versions')} · ${versionPlan?.title ?? ''}`}
+        footer={null}
+        width={520}
+        onCancel={() => setVersionPlan(null)}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          pagination={false}
+          dataSource={versions}
+          locale={{ emptyText: t('pages.plans.versionEmpty') }}
+          columns={[
+            {
+              title: t('common.version'),
+              dataIndex: 'version',
+              width: 90,
+              render: (value: number) => `v${value}`,
+            },
+            {
+              title: t('pages.actions.owner'),
+              dataIndex: 'createdByName',
+              render: (value: string | null) => value ?? '-',
+            },
+            { title: t('common.createdAt'), dataIndex: 'createdAt' },
+          ]}
+        />
       </Modal>
     </PageShell>
   );

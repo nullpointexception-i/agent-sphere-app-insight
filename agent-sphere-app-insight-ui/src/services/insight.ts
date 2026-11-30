@@ -1975,6 +1975,21 @@ export function createPlan(
   });
 }
 
+export interface PlanVersionItem {
+  id: number;
+  version: number;
+  createdByName?: string | null;
+  createdAt?: string | null;
+}
+
+export function getPlanVersions(token: string, id: number) {
+  return api<PlanVersionItem[]>(`${insightApiBase()}/plans/${id}/versions`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function submitPlanFeedback(
   token: string,
   id: number,

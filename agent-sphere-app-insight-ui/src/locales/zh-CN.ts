@@ -831,6 +831,8 @@ export default {
   'pages.plans.actual': '实际',
   'pages.plans.finding': '来源问题',
   'pages.plans.feedback': '登记实际',
+  'pages.plans.versions': '版本历史',
+  'pages.plans.versionEmpty': '暂无历史版本',
   'pages.plans.feedbackNote': '反馈说明',
   'pages.reviews.description': '核查前期安排的措施及本期实际表现。',
   'pages.reviews.hint': '复核待验证事项，确认关闭或重新打开。',

@@ -3,11 +3,15 @@ package com.buukle.agent.insight.module.action.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.action.dto.PlanCreateDTO;
 import com.buukle.agent.insight.module.action.dto.PlanFeedbackDTO;
+import com.buukle.agent.insight.module.action.dto.PlanVersionVO;
 import com.buukle.agent.insight.module.action.dto.PlanVO;
 import com.buukle.agent.insight.module.action.entity.ActionItem;
 import com.buukle.agent.insight.module.action.entity.Plan;
+import com.buukle.agent.insight.module.action.entity.PlanVersion;
 import com.buukle.agent.insight.module.action.mapper.ActionMapper;
 import com.buukle.agent.insight.module.action.mapper.PlanMapper;
+import com.buukle.agent.insight.module.action.mapper.PlanVersionMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -25,10 +29,15 @@ public class PlanService {
 
     private final PlanMapper mapper;
     private final ActionMapper actionMapper;
+    private final PlanVersionMapper versionMapper;
+    private final ObjectMapper objectMapper;
 
-    public PlanService(PlanMapper mapper, ActionMapper actionMapper) {
+    public PlanService(PlanMapper mapper, ActionMapper actionMapper,
+                       PlanVersionMapper versionMapper, ObjectMapper objectMapper) {
         this.mapper = mapper;
         this.actionMapper = actionMapper;
+        this.versionMapper = versionMapper;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -92,6 +101,7 @@ public class PlanService {
         if (plan == null) {
             throw new IllegalArgumentException("plan not found");
         }
+        saveVersion(plan);
         plan.setActual(request.actual().trim());
         plan.setFeedbackNote(request.note());
         plan.setFeedbackAt(LocalDateTime.now());
@@ -99,6 +109,42 @@ public class PlanService {
         plan.setUpdatedAt(LocalDateTime.now());
         mapper.updateById(plan);
         return toVO(plan);
+    }
+
+    public List<PlanVersionVO> versions(Long id, Long tenantId) {
+        Plan plan = mapper.selectOne(Wrappers.<Plan>lambdaQuery()
+                .eq(Plan::getId, id)
+                .eq(Plan::getTenantId, tenantId)
+                .eq(Plan::getDeleteFlag, false));
+        if (plan == null) {
+            throw new IllegalArgumentException("plan not found");
+        }
+        return versionMapper.selectList(Wrappers.<PlanVersion>lambdaQuery()
+                        .eq(PlanVersion::getTenantId, tenantId)
+                        .eq(PlanVersion::getPlanId, id)
+                        .orderByDesc(PlanVersion::getId))
+                .stream()
+                .map(item -> new PlanVersionVO(item.getId(), item.getVersion(),
+                        item.getCreatedByName(), item.getCreatedAt()))
+                .toList();
+    }
+
+    private void saveVersion(Plan plan) {
+        try {
+            long count = versionMapper.selectCount(Wrappers.<PlanVersion>lambdaQuery()
+                    .eq(PlanVersion::getTenantId, plan.getTenantId())
+                    .eq(PlanVersion::getPlanId, plan.getId()));
+            PlanVersion version = new PlanVersion();
+            version.setTenantId(plan.getTenantId());
+            version.setPlanId(plan.getId());
+            version.setVersion((int) count + 1);
+            version.setSnapshot(objectMapper.writeValueAsString(plan));
+            version.setCreatedByName(plan.getCreatedByName());
+            version.setCreatedAt(LocalDateTime.now());
+            versionMapper.insert(version);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unable to snapshot plan version");
+        }
     }
 
     private static PlanVO toVO(Plan plan) {

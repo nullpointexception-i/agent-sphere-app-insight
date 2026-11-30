@@ -886,6 +886,8 @@ export default {
   'pages.plans.actual': 'Actual',
   'pages.plans.finding': 'Source finding',
   'pages.plans.feedback': 'Record actual',
+  'pages.plans.versions': 'Version history',
+  'pages.plans.versionEmpty': 'No previous versions',
   'pages.plans.feedbackNote': 'Feedback note',
   'pages.reviews.description':
     'Check measures and actual performance for the period.',

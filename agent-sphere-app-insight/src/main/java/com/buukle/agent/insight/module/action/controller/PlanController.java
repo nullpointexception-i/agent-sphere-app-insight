@@ -3,6 +3,7 @@ package com.buukle.agent.insight.module.action.controller;
 import com.buukle.agent.insight.common.dto.ApiResponse;
 import com.buukle.agent.insight.module.action.dto.PlanCreateDTO;
 import com.buukle.agent.insight.module.action.dto.PlanFeedbackDTO;
+import com.buukle.agent.insight.module.action.dto.PlanVersionVO;
 import com.buukle.agent.insight.module.action.dto.PlanVO;
 import com.buukle.agent.insight.module.action.service.PlanService;
 import com.buukle.agent.insight.security.dto.AsClaims;
@@ -51,6 +52,19 @@ public class PlanController {
         try {
             return ResponseEntity.ok(ApiResponse.ok(service.create(
                     request, claims.tenantId(), claims.userId(), claims.username())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/versions")
+    public ResponseEntity<ApiResponse<List<PlanVersionVO>>> versions(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    service.versions(id, claims.tenantId())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
