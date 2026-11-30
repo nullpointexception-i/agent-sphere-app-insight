@@ -4,6 +4,8 @@ import {
   Alert,
   Button,
   Card,
+  Descriptions,
+  Drawer,
   Input,
   Modal,
   Space,
@@ -42,7 +44,12 @@ export default function SkillsPage() {
     steps: '',
     applicableScope: '',
     evidenceRequirements: '',
+    problem: '',
+    dataScope: '',
+    output: '',
+    humanReview: '',
   });
+  const [detail, setDetail] = useState<MethodItem | null>(null);
   const [run, setRun] = useState<MethodRun | null>(null);
   const [runOpen, setRunOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -75,6 +82,10 @@ export default function SkillsPage() {
           .filter(Boolean),
         applicableScope: form.applicableScope || undefined,
         evidenceRequirements: form.evidenceRequirements || undefined,
+        problem: form.problem || undefined,
+        dataScope: form.dataScope || undefined,
+        output: form.output || undefined,
+        humanReview: form.humanReview || undefined,
       });
       setOpen(false);
       setForm({
@@ -83,6 +94,10 @@ export default function SkillsPage() {
         steps: '',
         applicableScope: '',
         evidenceRequirements: '',
+        problem: '',
+        dataScope: '',
+        output: '',
+        humanReview: '',
       });
       load();
     } catch {
@@ -180,6 +195,9 @@ export default function SkillsPage() {
       width: 230,
       render: (_, row) => (
         <Space size={0}>
+          <Button type="link" size="small" onClick={() => setDetail(row)}>
+            {t('pages.skills.detail')}
+          </Button>
           <Button type="link" size="small" onClick={() => void runNow(row)}>
             {t('pages.skills.run')}
           </Button>
@@ -287,6 +305,34 @@ export default function SkillsPage() {
             }
             placeholder={t('pages.skills.evidence')}
           />
+          <Input
+            value={form.problem}
+            onChange={(event) =>
+              setForm({ ...form, problem: event.target.value })
+            }
+            placeholder={t('pages.skills.problem')}
+          />
+          <Input
+            value={form.dataScope}
+            onChange={(event) =>
+              setForm({ ...form, dataScope: event.target.value })
+            }
+            placeholder={t('pages.skills.dataScope')}
+          />
+          <Input
+            value={form.output}
+            onChange={(event) =>
+              setForm({ ...form, output: event.target.value })
+            }
+            placeholder={t('pages.skills.output')}
+          />
+          <Input
+            value={form.humanReview}
+            onChange={(event) =>
+              setForm({ ...form, humanReview: event.target.value })
+            }
+            placeholder={t('pages.skills.humanReview')}
+          />
         </Space>
       </Modal>
 
@@ -337,6 +383,46 @@ export default function SkillsPage() {
           </Space>
         ) : null}
       </Modal>
+
+      <Drawer
+        open={Boolean(detail)}
+        width={560}
+        title={detail?.name}
+        onClose={() => setDetail(null)}
+      >
+        {detail ? (
+          <Descriptions column={1} size="small">
+            <Descriptions.Item label={t('pages.skills.category')}>
+              {detail.category ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.version')}>
+              {`v${detail.version}`}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.problem')}>
+              {detail.problem ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.dataScope')}>
+              {detail.dataScope ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.steps')}>
+              <ol style={{ margin: 0, paddingLeft: 18 }}>
+                {(detail.steps ?? []).map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.evidence')}>
+              {detail.evidenceRequirements ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.output')}>
+              {detail.output ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('pages.skills.humanReview')}>
+              {detail.humanReview ?? '-'}
+            </Descriptions.Item>
+          </Descriptions>
+        ) : null}
+      </Drawer>
     </PageShell>
   );
 }

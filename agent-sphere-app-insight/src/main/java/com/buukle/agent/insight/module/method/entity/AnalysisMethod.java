@@ -26,6 +26,10 @@ public class AnalysisMethod {
 
     private String applicableScope;
     private String evidenceRequirements;
+    private String problem;
+    private String dataScope;
+    private String output;
+    private String humanReview;
     private String status;
     private Integer version;
     private Boolean deleteFlag;

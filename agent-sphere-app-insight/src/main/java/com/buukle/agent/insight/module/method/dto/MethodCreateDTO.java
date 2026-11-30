@@ -11,5 +11,9 @@ public record MethodCreateDTO(
         String description,
         List<String> steps,
         String applicableScope,
-        String evidenceRequirements) {
+        String evidenceRequirements,
+        String problem,
+        String dataScope,
+        String output,
+        String humanReview) {
 }

@@ -341,6 +341,10 @@ export interface MethodItem {
   steps: string[];
   applicableScope?: string | null;
   evidenceRequirements?: string | null;
+  problem?: string | null;
+  dataScope?: string | null;
+  output?: string | null;
+  humanReview?: string | null;
   status: string;
   version: number;
   ownerName?: string | null;
@@ -1175,6 +1179,10 @@ export function createMethod(
     steps: string[];
     applicableScope?: string;
     evidenceRequirements?: string;
+    problem?: string;
+    dataScope?: string;
+    output?: string;
+    humanReview?: string;
   },
 ) {
   return api<MethodItem>(`${insightApiBase()}/methods`, {

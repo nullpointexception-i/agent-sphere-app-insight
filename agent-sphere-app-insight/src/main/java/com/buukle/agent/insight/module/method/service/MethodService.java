@@ -150,6 +150,10 @@ public class MethodService {
         method.setSteps(writeSteps(request.steps()));
         method.setApplicableScope(request.applicableScope());
         method.setEvidenceRequirements(request.evidenceRequirements());
+        method.setProblem(request.problem());
+        method.setDataScope(request.dataScope());
+        method.setOutput(request.output());
+        method.setHumanReview(request.humanReview());
         method.setStatus(STATUS_DRAFT);
         method.setVersion(1);
         method.setCreatedBy(userId);
@@ -171,6 +175,10 @@ public class MethodService {
         method.setSteps(writeSteps(request.steps()));
         method.setApplicableScope(request.applicableScope());
         method.setEvidenceRequirements(request.evidenceRequirements());
+        method.setProblem(request.problem());
+        method.setDataScope(request.dataScope());
+        method.setOutput(request.output());
+        method.setHumanReview(request.humanReview());
         method.setVersion(method.getVersion() == null ? 2 : method.getVersion() + 1);
         method.setStatus(STATUS_DRAFT);
         method.setUpdatedAt(LocalDateTime.now());
@@ -310,7 +318,8 @@ public class MethodService {
     private MethodVO toVO(AnalysisMethod method) {
         return new MethodVO(method.getId(), method.getName(), method.getCategory(),
                 method.getDescription(), steps(method), method.getApplicableScope(),
-                method.getEvidenceRequirements(), method.getStatus(), method.getVersion(),
-                method.getCreatedByName(), method.getCreatedAt());
+                method.getEvidenceRequirements(), method.getProblem(), method.getDataScope(),
+                method.getOutput(), method.getHumanReview(), method.getStatus(),
+                method.getVersion(), method.getCreatedByName(), method.getCreatedAt());
     }
 }
