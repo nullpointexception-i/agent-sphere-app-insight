@@ -14,7 +14,9 @@ import {
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
+  type AuditItem,
   type DataContractItem,
+  getAudit,
   getDataContracts,
   getModelSummary,
   getObjectTrace,
@@ -39,6 +41,7 @@ export default function ModelPage() {
   const [objectKey, setObjectKey] = useState('');
   const [objectTrace, setObjectTrace] = useState<ObjectTrace | null>(null);
   const [objectFailed, setObjectFailed] = useState(false);
+  const [events, setEvents] = useState<AuditItem[]>([]);
   const [failed, setFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
@@ -107,6 +110,21 @@ export default function ModelPage() {
       active = false;
     };
   }, [token, packCode]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getAudit(token, 10)
+      .then((data) => {
+        if (active) setEvents(data);
+      })
+      .catch(() => {
+        if (active) setEvents([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   const queryObject = async () => {
     if (!token || !objectType || !objectKey.trim()) return;
@@ -353,6 +371,44 @@ export default function ModelPage() {
           </Card>
         </Space>
       )}
+      <Card
+        size="small"
+        title={t('pages.model.events')}
+        style={{ marginTop: 16 }}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          pagination={false}
+          dataSource={events}
+          locale={{ emptyText: t('pages.model.eventsEmpty') }}
+          columns={[
+            { title: t('pages.model.eventAction'), dataIndex: 'action' },
+            {
+              title: t('pages.model.eventObject'),
+              dataIndex: 'objectType',
+              width: 140,
+            },
+            {
+              title: t('pages.model.eventObjectId'),
+              dataIndex: 'objectId',
+              width: 140,
+              render: (value: string | null) => value ?? '-',
+            },
+            {
+              title: t('pages.model.eventUser'),
+              dataIndex: 'username',
+              width: 140,
+              render: (value: string | null) => value ?? '-',
+            },
+            {
+              title: t('pages.model.eventAt'),
+              dataIndex: 'createdAt',
+              width: 180,
+            },
+          ]}
+        />
+      </Card>
       <Card
         size="small"
         title={t('pages.model.objectQuery')}
