@@ -752,6 +752,8 @@ export default {
   'pages.proposals.source': '来源方案',
   'pages.proposals.hint': '从方案测算中选择已保存方案，查看假设与结果。',
   'pages.proposals.empty': '还没有经营方案，请先在方案测算中保存。',
+  'pages.proposals.plan': '关联计划',
+  'pages.proposals.toPlan': '转为计划',
   'pages.plans.description': '安排滚动目标、改善措施和责任人。',
   'pages.plans.hint': '经营计划由经营事项承载目标、责任人和验证结果。',
   'pages.plans.openActions': '进行中的事项',

@@ -1,6 +1,7 @@
 package com.buukle.agent.insight.module.action.controller;
 
 import com.buukle.agent.insight.common.dto.ApiResponse;
+import com.buukle.agent.insight.module.action.dto.PlanVO;
 import com.buukle.agent.insight.module.action.dto.ProposalCreateDTO;
 import com.buukle.agent.insight.module.action.dto.ProposalVO;
 import com.buukle.agent.insight.module.action.service.ProposalService;
@@ -8,6 +9,7 @@ import com.buukle.agent.insight.security.dto.AsClaims;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -46,6 +48,19 @@ public class ProposalController {
         try {
             return ResponseEntity.ok(ApiResponse.ok(service.create(
                     request, claims.tenantId(), claims.userId(), claims.username())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/plan")
+    public ResponseEntity<ApiResponse<PlanVO>> convertToPlan(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(service.convertToPlan(
+                    id, claims.tenantId(), claims.userId(), claims.username())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));

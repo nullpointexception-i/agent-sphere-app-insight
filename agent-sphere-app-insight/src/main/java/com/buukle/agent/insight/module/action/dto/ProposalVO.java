@@ -8,6 +8,7 @@ public record ProposalVO(
         String title,
         Long findingId,
         Long scenarioId,
+        Long planId,
         String owner,
         String summary,
         String status,

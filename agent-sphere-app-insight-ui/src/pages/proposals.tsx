@@ -3,6 +3,7 @@ import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
+  convertProposalToPlan,
   createProposal,
   getProposals,
   type ProposalItem,
@@ -30,6 +31,16 @@ export default function ProposalsPage() {
   };
 
   useEffect(load, [token]);
+
+  const toPlan = async (id: number) => {
+    if (!token) return;
+    try {
+      await convertProposalToPlan(token, id);
+      load();
+    } catch {
+      setFailed(true);
+    }
+  };
 
   const save = async () => {
     if (!token || !title.trim()) return;
@@ -90,6 +101,26 @@ export default function ProposalsPage() {
               title: t('pages.actions.dueDate'),
               dataIndex: 'dueDate',
               width: 130,
+            },
+            {
+              title: t('pages.proposals.plan'),
+              dataIndex: 'planId',
+              width: 110,
+              render: (value: number | null) => value ?? '-',
+            },
+            {
+              title: '',
+              width: 130,
+              render: (_, row) =>
+                row.planId ? null : (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => void toPlan(row.id)}
+                  >
+                    {t('pages.proposals.toPlan')}
+                  </Button>
+                ),
             },
             {
               title: t('common.createdAt'),

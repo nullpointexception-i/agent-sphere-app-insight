@@ -19,6 +19,7 @@ public class Proposal {
     private String title;
     private Long findingId;
     private Long scenarioId;
+    private Long planId;
     private String owner;
     private String summary;
     private String status;

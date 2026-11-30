@@ -799,6 +799,8 @@ export default {
   'pages.proposals.hint':
     'Pick a saved scenario to review assumptions and results.',
   'pages.proposals.empty': 'No proposals yet. Save one in Scenario first.',
+  'pages.proposals.plan': 'Linked plan',
+  'pages.proposals.toPlan': 'Convert to plan',
   'pages.plans.description':
     'Plan rolling targets, improvement measures, and owners.',
   'pages.plans.hint':

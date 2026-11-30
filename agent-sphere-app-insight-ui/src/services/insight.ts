@@ -1843,6 +1843,7 @@ export interface ProposalItem {
   title: string;
   findingId?: number | null;
   scenarioId?: number | null;
+  planId?: number | null;
   owner?: string | null;
   summary?: string | null;
   status: string;
@@ -1885,6 +1886,14 @@ export function createProposal(
   return api<ProposalItem>(`${insightApiBase()}/proposals`, {
     method: 'POST',
     data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function convertProposalToPlan(token: string, id: number) {
+  return api<PlanItem>(`${insightApiBase()}/proposals/${id}/plan`, {
+    method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
