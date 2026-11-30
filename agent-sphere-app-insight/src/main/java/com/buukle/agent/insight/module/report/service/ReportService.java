@@ -12,6 +12,10 @@ import com.buukle.agent.insight.module.metric.service.MetricQueryService;
 import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
 import com.buukle.agent.insight.module.report.dto.ReportCreateDTO;
 import com.buukle.agent.insight.module.report.dto.ReportSections;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.PackManifest;
+import com.buukle.agent.insight.pack.PackRegistry;
+import com.buukle.agent.insight.pack.dto.PackBindingVO;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.entity.Report;
 import com.buukle.agent.insight.module.report.entity.ReportTemplate;
@@ -43,6 +47,7 @@ public class ReportService {
 
     private static final String DEFAULT_SCOPE = "ALL";
     private static final Set<String> SCOPES = Set.of("ALL", "DEPT", "SECTOR");
+    private static final String STATUS_PACK_ACTIVE = "ACTIVE";
     private static final String STATUS_DRAFT = "DRAFT";
     private static final Set<String> REVIEW_STATUSES =
             Set.of("DRAFT", "REVIEWED", "PUBLISHED", "ARCHIVED");
@@ -55,11 +60,14 @@ public class ReportService {
     private final FindingService findingService;
     private final ActionService actionService;
     private final ReportTemplateService templateService;
+    private final PackBindingService packBindingService;
+    private final PackRegistry packRegistry;
     private final ObjectMapper objectMapper;
 
     public ReportService(ReportMapper reportMapper, DatasetVersionMapper datasetVersionMapper,
                          MetricQueryService metricQueryService, FindingService findingService,
                          ActionService actionService, ReportTemplateService templateService,
+                         PackBindingService packBindingService, PackRegistry packRegistry,
                          ObjectMapper objectMapper) {
         this.reportMapper = reportMapper;
         this.datasetVersionMapper = datasetVersionMapper;
@@ -67,6 +75,8 @@ public class ReportService {
         this.findingService = findingService;
         this.actionService = actionService;
         this.templateService = templateService;
+        this.packBindingService = packBindingService;
+        this.packRegistry = packRegistry;
         this.objectMapper = objectMapper;
     }
 
@@ -93,8 +103,13 @@ public class ReportService {
                 ? templateService.sections(template)
                 : ReportSections.normalize(request.sections());
 
-        List<ReportMetric> metrics = sections.contains(ReportSections.METRICS)
-                ? metrics(request.datasetVersionId(), tenantId) : List.of();
+        List<PackManifest.ReportChapter> chapters = chapters(tenantId);
+        List<String> chapterMetricCodes = chapters.stream()
+                .filter(chapter -> sections.contains(chapter.code()))
+                .flatMap(chapter -> chapter.metricCodes().stream())
+                .toList();
+        List<ReportMetric> metrics = metrics(request.datasetVersionId(), tenantId,
+                chapterMetricCodes);
         List<FindingVO> findings = findingService.findings(
                 request.datasetVersionId(), tenantId);
         List<ActionVO> actions = actions(request.datasetVersionId(), tenantId);
@@ -113,7 +128,7 @@ public class ReportService {
         report.setSectionCodes(writeSections(sections));
         report.setJsonBody(body);
         report.setHtmlBody(renderHtml(period, scope, versionLabel, template, sections,
-                metrics, findings, actions));
+                metrics, findings, actions, chapters(tenantId)));
         report.setCreatedBy(userId);
         report.setCreatedByName(username);
         report.setCreatedAt(LocalDateTime.now());
@@ -199,9 +214,14 @@ public class ReportService {
                 findingCount(targetNode));
     }
 
-    private List<ReportMetric> metrics(Long datasetVersionId, Long tenantId) {
+    private List<ReportMetric> metrics(Long datasetVersionId, Long tenantId,
+                                       List<String> extraCodes) {
         List<ReportMetric> metrics = new ArrayList<>();
-        for (String code : METRIC_CODES) {
+        Set<String> codes = new LinkedHashSet<>(METRIC_CODES);
+        if (extraCodes != null) {
+            codes.addAll(extraCodes);
+        }
+        for (String code : codes) {
             try {
                 MetricResultVO result = metricQueryService.query(
                         code, datasetVersionId, tenantId);
@@ -211,6 +231,23 @@ public class ReportService {
             }
         }
         return metrics;
+    }
+
+    private List<PackManifest.ReportChapter> chapters(Long tenantId) {
+        try {
+            for (PackBindingVO binding : packBindingService.list(tenantId)) {
+                if (!STATUS_PACK_ACTIVE.equals(binding.status())) {
+                    continue;
+                }
+                PackManifest manifest = packRegistry.get(binding.packCode());
+                if (manifest != null && manifest.reportChapters() != null) {
+                    return manifest.reportChapters();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Report generation must not fail when no pack is bound.
+        }
+        return List.of();
     }
 
     private List<ActionVO> actions(Long datasetVersionId, Long tenantId) {
@@ -365,7 +402,8 @@ public class ReportService {
     private static String renderHtml(String period, String scope, String version,
                                      ReportTemplate template,
                                      List<String> sections, List<ReportMetric> metrics,
-                                     List<FindingVO> findings, List<ActionVO> actions) {
+                                     List<FindingVO> findings, List<ActionVO> actions,
+                                     List<PackManifest.ReportChapter> chapters) {
         StringBuilder html = new StringBuilder();
         html.append("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
                 .append("<title>Operations report</title>")
@@ -419,10 +457,49 @@ public class ReportService {
             }
             html.append("</tbody></table>");
         }
+        renderCustomChapters(html, sections, chapters, metrics);
         html.append("<p style=\"color:#888;font-size:12px\">")
                 .append("Generated from imported data. Verify metric definitions and evidence before use.")
                 .append("</p></body></html>");
         return html.toString();
+    }
+
+    /** Renders pack chapters whose codes are not one of the built-in sections. */
+    private static void renderCustomChapters(StringBuilder html, List<String> sections,
+                                             List<PackManifest.ReportChapter> chapters,
+                                             List<ReportMetric> metrics) {
+        for (PackManifest.ReportChapter chapter : chapters) {
+            if (chapter.code() == null || ReportSections.ALL.contains(chapter.code())
+                    || !sections.contains(chapter.code())) {
+                continue;
+            }
+            html.append("<h2>").append(escape(chapter.title() == null
+                    ? chapter.code() : chapter.title())).append("</h2>");
+            List<String> codes = chapter.metricCodes();
+            if (codes == null || codes.isEmpty()) {
+                html.append("<p>-</p>");
+                continue;
+            }
+            html.append("<table><thead><tr><th>Metric</th><th>Value</th><th>Unit</th>")
+                    .append("</tr></thead><tbody>");
+            for (String code : codes) {
+                ReportMetric metric = findMetric(metrics, code);
+                html.append("<tr><td>").append(escape(code)).append("</td><td>")
+                        .append(metric == null || metric.value() == null ? "-" : metric.value())
+                        .append("</td><td>").append(metric == null ? "" : escape(metric.unit()))
+                        .append("</td></tr>");
+            }
+            html.append("</tbody></table>");
+        }
+    }
+
+    private static ReportMetric findMetric(List<ReportMetric> metrics, String code) {
+        for (ReportMetric metric : metrics) {
+            if (metric.code() != null && metric.code().equals(code)) {
+                return metric;
+            }
+        }
+        return null;
     }
 
     private static String escape(String value) {

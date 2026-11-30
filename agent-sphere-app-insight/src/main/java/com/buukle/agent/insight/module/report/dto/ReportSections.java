@@ -18,10 +18,11 @@ public final class ReportSections {
         if (sections == null || sections.isEmpty()) {
             return ALL;
         }
-        return sections.stream()
-                .filter(section -> section != null && ALL.contains(section.trim().toUpperCase()))
+        List<String> normalized = sections.stream()
+                .filter(section -> section != null && !section.isBlank())
                 .map(section -> section.trim().toUpperCase())
                 .distinct()
                 .toList();
+        return normalized.isEmpty() ? ALL : normalized;
     }
 }

@@ -9,6 +9,8 @@ import com.buukle.agent.insight.module.report.entity.Report;
 import com.buukle.agent.insight.module.report.mapper.ReportMapper;
 import com.buukle.agent.insight.module.report.service.ReportService;
 import com.buukle.agent.insight.module.report.service.ReportTemplateService;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.PackRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +28,8 @@ class ReportServiceTest {
     private final ReportService service = new ReportService(reportMapper,
             mock(DatasetVersionMapper.class), mock(MetricQueryService.class),
             mock(FindingService.class), mock(ActionService.class),
-            mock(ReportTemplateService.class), new ObjectMapper());
+            mock(ReportTemplateService.class), mock(PackBindingService.class),
+            mock(PackRegistry.class), new ObjectMapper());
 
     @Test
     void comparesMetricSnapshots() {
