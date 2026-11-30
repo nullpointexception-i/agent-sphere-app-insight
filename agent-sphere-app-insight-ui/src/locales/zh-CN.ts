@@ -678,6 +678,7 @@ export default {
   'pages.model.query': '查询对象',
   'pages.model.coverage': '覆盖统计',
   'pages.model.events': '业务事件',
+  'pages.model.relationSearch': '搜索关系（实体/键/说明）',
   'pages.model.eventsEmpty': '暂无事件',
   'pages.model.eventAction': '事件',
   'pages.model.eventObject': '对象类型',

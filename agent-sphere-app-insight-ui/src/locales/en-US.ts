@@ -726,6 +726,7 @@ export default {
   'pages.model.query': 'Query object',
   'pages.model.coverage': 'Coverage',
   'pages.model.events': 'Business events',
+  'pages.model.relationSearch': 'Search relations (entity/key/description)',
   'pages.model.eventsEmpty': 'No events yet',
   'pages.model.eventAction': 'Event',
   'pages.model.eventObject': 'Object type',

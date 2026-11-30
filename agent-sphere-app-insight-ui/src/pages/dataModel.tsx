@@ -42,6 +42,7 @@ export default function ModelPage() {
   const [objectTrace, setObjectTrace] = useState<ObjectTrace | null>(null);
   const [objectFailed, setObjectFailed] = useState(false);
   const [events, setEvents] = useState<AuditItem[]>([]);
+  const [relationKeyword, setRelationKeyword] = useState('');
   const [failed, setFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
@@ -350,11 +351,24 @@ export default function ModelPage() {
           </Card>
 
           <Card size="small" title={t('pages.model.relations')}>
+            <Input
+              value={relationKeyword}
+              onChange={(event) => setRelationKeyword(event.target.value)}
+              placeholder={t('pages.model.relationSearch')}
+              style={{ width: 280, marginBottom: 12 }}
+              allowClear
+            />
             <Table
               size="small"
               rowKey={(row) => `${row.from}-${row.to}-${row.key}`}
               pagination={false}
-              dataSource={summary.relations}
+              dataSource={summary.relations.filter((row) =>
+                relationKeyword
+                  ? `${row.from} ${row.to} ${row.key} ${row.description ?? ''}`
+                      .toLowerCase()
+                      .includes(relationKeyword.toLowerCase())
+                  : true,
+              )}
               columns={[
                 { title: t('pages.model.from'), dataIndex: 'from', width: 140 },
                 { title: t('pages.model.to'), dataIndex: 'to', width: 140 },
