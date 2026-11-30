@@ -546,6 +546,7 @@ export default {
   'common.loadFailed': 'Unable to load',
   'common.refresh': 'Refresh',
   'common.save': 'Save',
+  'common.action': 'Action',
   'common.create': 'New',
   'common.run': 'Run',
   'common.empty': 'No data',
@@ -738,6 +739,9 @@ export default {
   'pages.plans.empty': 'No plan items yet',
   'pages.plans.period': 'Period',
   'pages.plans.target': 'Target',
+  'pages.plans.actual': 'Actual',
+  'pages.plans.feedback': 'Record actual',
+  'pages.plans.feedbackNote': 'Feedback note',
   'pages.reviews.description':
     'Check measures and actual performance for the period.',
   'pages.reviews.hint': 'Review pending actions and close or reopen them.',

@@ -1751,6 +1751,9 @@ export interface PlanItem {
   status: string;
   target?: string | null;
   measure?: string | null;
+  actual?: string | null;
+  feedbackNote?: string | null;
+  feedbackAt?: string | null;
   createdAt?: string;
 }
 
@@ -1790,6 +1793,19 @@ export function createPlan(
   },
 ) {
   return api<PlanItem>(`${insightApiBase()}/plans`, {
+    method: 'POST',
+    data: body,
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
+export function submitPlanFeedback(
+  token: string,
+  id: number,
+  body: { actual: string; note?: string },
+) {
+  return api<PlanItem>(`${insightApiBase()}/plans/${id}/feedback`, {
     method: 'POST',
     data: body,
     headers: { Authorization: `Bearer ${token}` },

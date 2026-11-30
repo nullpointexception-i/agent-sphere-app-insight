@@ -21,6 +21,9 @@ public class Plan {
     private String status;
     private String target;
     private String measure;
+    private String actual;
+    private String feedbackNote;
+    private LocalDateTime feedbackAt;
     private Boolean deleteFlag;
     private Long createdBy;
     private String createdByName;

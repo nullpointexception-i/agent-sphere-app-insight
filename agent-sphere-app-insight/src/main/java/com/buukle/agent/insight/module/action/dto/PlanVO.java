@@ -10,5 +10,8 @@ public record PlanVO(
         String status,
         String target,
         String measure,
+        String actual,
+        String feedbackNote,
+        LocalDateTime feedbackAt,
         LocalDateTime createdAt) {
 }

@@ -2,6 +2,7 @@ package com.buukle.agent.insight.module.action.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.action.dto.PlanCreateDTO;
+import com.buukle.agent.insight.module.action.dto.PlanFeedbackDTO;
 import com.buukle.agent.insight.module.action.dto.PlanVO;
 import com.buukle.agent.insight.module.action.entity.Plan;
 import com.buukle.agent.insight.module.action.mapper.PlanMapper;
@@ -17,6 +18,7 @@ import java.util.List;
 public class PlanService {
 
     private static final String STATUS_DRAFT = "DRAFT";
+    private static final String STATUS_REVIEWED = "REVIEWED";
     private static final int LIST_LIMIT = 100;
 
     private final PlanMapper mapper;
@@ -60,8 +62,31 @@ public class PlanService {
                 .toList();
     }
 
+    @Transactional
+    public PlanVO feedback(Long id, PlanFeedbackDTO request, Long tenantId) {
+        if (id == null || request == null || !StringUtils.hasText(request.actual())
+                || tenantId == null) {
+            throw new IllegalArgumentException("actual and tenant are required");
+        }
+        Plan plan = mapper.selectOne(Wrappers.<Plan>lambdaQuery()
+                .eq(Plan::getId, id)
+                .eq(Plan::getTenantId, tenantId)
+                .eq(Plan::getDeleteFlag, false));
+        if (plan == null) {
+            throw new IllegalArgumentException("plan not found");
+        }
+        plan.setActual(request.actual().trim());
+        plan.setFeedbackNote(request.note());
+        plan.setFeedbackAt(LocalDateTime.now());
+        plan.setStatus(STATUS_REVIEWED);
+        plan.setUpdatedAt(LocalDateTime.now());
+        mapper.updateById(plan);
+        return toVO(plan);
+    }
+
     private static PlanVO toVO(Plan plan) {
         return new PlanVO(plan.getId(), plan.getTitle(), plan.getOwner(), plan.getPeriod(),
-                plan.getStatus(), plan.getTarget(), plan.getMeasure(), plan.getCreatedAt());
+                plan.getStatus(), plan.getTarget(), plan.getMeasure(), plan.getActual(),
+                plan.getFeedbackNote(), plan.getFeedbackAt(), plan.getCreatedAt());
     }
 }

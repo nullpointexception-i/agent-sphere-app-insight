@@ -2,7 +2,12 @@ import { useIntl } from '@umijs/max';
 import { Alert, Button, Card, Input, Modal, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
-import { createPlan, getPlans, type PlanItem } from '@/services/insight';
+import {
+  createPlan,
+  getPlans,
+  type PlanItem,
+  submitPlanFeedback,
+} from '@/services/insight';
 import { useShell } from '@/shell/context';
 
 export default function PlansPage() {
@@ -18,6 +23,10 @@ export default function PlansPage() {
   const [target, setTarget] = useState('');
   const [measure, setMeasure] = useState('');
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<PlanItem | null>(null);
+  const [actual, setActual] = useState('');
+  const [note, setNote] = useState('');
+  const [feedbackSaving, setFeedbackSaving] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
 
   const load = () => {
@@ -51,6 +60,31 @@ export default function PlansPage() {
       setFailed(true);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openFeedback = (record: PlanItem) => {
+    setFeedback(record);
+    setActual(record.actual ?? '');
+    setNote(record.feedbackNote ?? '');
+  };
+
+  const saveFeedback = async () => {
+    if (!token || !feedback || !actual.trim()) return;
+    setFeedbackSaving(true);
+    try {
+      await submitPlanFeedback(token, feedback.id, {
+        actual: actual.trim(),
+        note: note || undefined,
+      });
+      setFeedback(null);
+      setActual('');
+      setNote('');
+      load();
+    } catch {
+      setFailed(true);
+    } finally {
+      setFeedbackSaving(false);
     }
   };
 
@@ -95,6 +129,21 @@ export default function PlansPage() {
             },
             { title: t('pages.plans.target'), dataIndex: 'target' },
             { title: t('pages.actions.measure'), dataIndex: 'measure' },
+            { title: t('pages.plans.actual'), dataIndex: 'actual' },
+            {
+              title: t('common.action'),
+              key: 'feedback',
+              width: 120,
+              render: (_: unknown, record: PlanItem) => (
+                <Button
+                  size="small"
+                  type="link"
+                  onClick={() => openFeedback(record)}
+                >
+                  {t('pages.plans.feedback')}
+                </Button>
+              ),
+            },
           ]}
         />
       </Card>
@@ -131,6 +180,28 @@ export default function PlansPage() {
             value={measure}
             onChange={(event) => setMeasure(event.target.value)}
             placeholder={t('pages.actions.measure')}
+          />
+        </Space>
+      </Modal>
+      <Modal
+        open={Boolean(feedback)}
+        title={t('pages.plans.feedback')}
+        okText={t('common.save')}
+        confirmLoading={feedbackSaving}
+        onOk={() => void saveFeedback()}
+        onCancel={() => setFeedback(null)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Input
+            value={actual}
+            onChange={(event) => setActual(event.target.value)}
+            placeholder={t('pages.plans.actual')}
+          />
+          <Input.TextArea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder={t('pages.plans.feedbackNote')}
+            rows={3}
           />
         </Space>
       </Modal>
