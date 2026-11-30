@@ -76,6 +76,7 @@ export interface FindingItem {
   ownerDepartment?: string | null;
   ownerName?: string | null;
   dueDate?: string | null;
+  createdAt?: string | null;
 }
 
 export interface EvidenceItem {

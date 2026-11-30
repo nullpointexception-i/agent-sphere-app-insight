@@ -113,6 +113,7 @@ export default {
   'pages.findings.ownerDepartment': 'Owner department',
   'pages.findings.ownerName': 'Owner',
   'pages.findings.dueDate': 'Due date',
+  'pages.findings.createdAt': 'Detected at',
   'pages.findings.suggestion': 'Suggested action',
   'pages.findings.suggestion.D01':
     'Review cost allocation and discounts; adjust pricing or stop taking the order.',

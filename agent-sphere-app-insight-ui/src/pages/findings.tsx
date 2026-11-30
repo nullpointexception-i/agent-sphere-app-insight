@@ -40,6 +40,7 @@ interface FindingRow {
   ownerDepartment?: string | null;
   ownerName?: string | null;
   dueDate?: string | null;
+  createdAt?: string | null;
 }
 
 interface EvidenceState {
@@ -106,6 +107,7 @@ export default function FindingsPage() {
         ownerDepartment: item.ownerDepartment,
         ownerName: item.ownerName,
         dueDate: item.dueDate,
+        createdAt: item.createdAt,
       })),
     );
   };
@@ -285,6 +287,12 @@ export default function FindingsPage() {
       title: t('pages.findings.dueDate'),
       dataIndex: 'dueDate',
       width: 120,
+      render: (value: string | null) => value ?? '-',
+    },
+    {
+      title: t('pages.findings.createdAt'),
+      dataIndex: 'createdAt',
+      width: 180,
       render: (value: string | null) => value ?? '-',
     },
     {

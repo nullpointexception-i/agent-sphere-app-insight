@@ -109,6 +109,7 @@ export default {
   'pages.findings.ownerDepartment': '责任部门',
   'pages.findings.ownerName': '责任人',
   'pages.findings.dueDate': '完成时限',
+  'pages.findings.createdAt': '发现时间',
   'pages.findings.suggestion': '改善建议',
   'pages.findings.suggestion.D01':
     '复核成本分摊与折扣，必要时调整报价或停止接单。',

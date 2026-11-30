@@ -101,7 +101,7 @@ public class FindingService {
                 .filter(item -> !StringUtils.hasText(ruleId) || ruleId.equals(item.getRuleId()))
                 .filter(item -> !StringUtils.hasText(status) || STATUS_PENDING.equals(status))
                 .map(item -> new FindingVO(null, item.getRuleId(), item.getObjectKey(),
-                        item.getAmount().abs(), STATUS_PENDING, null, null, null))
+                        item.getAmount().abs(), STATUS_PENDING, null, null, null, null))
                 .toList();
     }
 
@@ -148,7 +148,7 @@ public class FindingService {
             evidenceMapper.insert(evidence);
 
             result.add(new FindingVO(finding.getId(), item.getRuleId(), item.getObjectKey(),
-                    risk, STATUS_PENDING, null, null, null));
+                    risk, STATUS_PENDING, null, null, null, null));
         }
         return result;
     }
@@ -400,6 +400,6 @@ public class FindingService {
                 ? BigDecimal.ZERO : finding.getAmountAtRisk();
         return new FindingVO(finding.getId(), finding.getRuleId(), finding.getObjectKey(),
                 amount, finding.getStatus(), finding.getOwnerDepartment(),
-                finding.getOwnerName(), finding.getDueDate());
+                finding.getOwnerName(), finding.getDueDate(), finding.getCreatedAt());
     }
 }
