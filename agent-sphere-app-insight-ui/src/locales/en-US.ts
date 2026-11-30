@@ -101,6 +101,8 @@ export default {
   'pages.findings.ruleCount': 'Count',
   'pages.findings.ruleAmount': 'Amount at risk',
   'pages.findings.overlap': 'Risk overlap',
+  'pages.findings.evidenceType': 'Document type',
+  'pages.findings.evidenceCreatedAt': 'Recorded at',
   'pages.findings.ownerDepartment': 'Owner department',
   'pages.findings.ownerName': 'Owner',
   'pages.findings.dueDate': 'Due date',

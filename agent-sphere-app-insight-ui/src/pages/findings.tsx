@@ -461,6 +461,18 @@ export default function FindingsPage() {
                 width: 180,
               },
               {
+                title: t('pages.findings.evidenceType'),
+                dataIndex: 'objectType',
+                width: 120,
+                render: (value: string | null | undefined) => value || '-',
+              },
+              {
+                title: t('pages.findings.evidenceCreatedAt'),
+                dataIndex: 'createdAt',
+                width: 180,
+                render: (value: string | null | undefined) => value || '-',
+              },
+              {
                 title: t('pages.findings.evidenceRecalculation'),
                 dataIndex: 'recalculation',
                 width: 220,

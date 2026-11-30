@@ -97,6 +97,8 @@ export default {
   'pages.findings.ruleCount': '数量',
   'pages.findings.ruleAmount': '风险金额',
   'pages.findings.overlap': '风险重叠',
+  'pages.findings.evidenceType': '单据类型',
+  'pages.findings.evidenceCreatedAt': '记录时间',
   'pages.findings.ownerDepartment': '责任部门',
   'pages.findings.ownerName': '责任人',
   'pages.findings.dueDate': '完成时限',

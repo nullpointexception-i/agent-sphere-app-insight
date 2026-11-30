@@ -1,5 +1,7 @@
 package com.buukle.agent.insight.module.finding.dto;
 
+import java.time.LocalDateTime;
+
 /** Source record attached to a finding. */
 public record EvidenceVO(
         Long id,
@@ -8,5 +10,6 @@ public record EvidenceVO(
         String queryRef,
         String objectType,
         String objectKey,
-        String recalculation) {
+        String recalculation,
+        LocalDateTime createdAt) {
 }

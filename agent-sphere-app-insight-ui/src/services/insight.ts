@@ -86,6 +86,7 @@ export interface EvidenceItem {
   objectType?: string | null;
   objectKey?: string | null;
   recalculation?: string | null;
+  createdAt?: string | null;
 }
 
 export interface ReportItem {

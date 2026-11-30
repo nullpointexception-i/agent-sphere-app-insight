@@ -206,7 +206,7 @@ public class FindingService {
                 .stream()
                 .map(item -> new EvidenceVO(item.getId(), item.getSourceTable(),
                         item.getSourceObject(), item.getQueryRef(), item.getObjectType(),
-                        item.getObjectKey(), item.getRecalculation()))
+                        item.getObjectKey(), item.getRecalculation(), item.getCreatedAt()))
                 .toList();
     }
 
