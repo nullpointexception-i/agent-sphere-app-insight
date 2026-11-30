@@ -271,6 +271,15 @@ export default function FindingsPage() {
       render: (value: string | null) => value ?? '-',
     },
     {
+      title: t('pages.findings.overlap'),
+      key: 'overlap',
+      width: 100,
+      render: (_, row) => {
+        const count = rows.filter((item) => item.object === row.object).length;
+        return count > 1 ? <Tag color="orange">{`×${count}`}</Tag> : '-';
+      },
+    },
+    {
       title: '',
       width: 180,
       render: (_, row) => (

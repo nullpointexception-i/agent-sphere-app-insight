@@ -100,6 +100,7 @@ export default {
   'pages.findings.ruleGroups': 'Rule groups',
   'pages.findings.ruleCount': 'Count',
   'pages.findings.ruleAmount': 'Amount at risk',
+  'pages.findings.overlap': 'Risk overlap',
   'pages.findings.ownerDepartment': 'Owner department',
   'pages.findings.ownerName': 'Owner',
   'pages.findings.dueDate': 'Due date',
