@@ -1009,6 +1009,29 @@ export function getDatasetVersions(token: string, datasetId?: number) {
   });
 }
 
+export interface ReleaseCheck {
+  releaseId: number;
+  period?: string | null;
+  status: string;
+  passed: boolean;
+  checks: Array<{ check: string; passed: boolean; reason: string }>;
+  impacts: Array<{
+    period?: string | null;
+    metric: string;
+    before?: number | null;
+    after?: number | null;
+  }>;
+}
+
+export function getReleaseCheck(token: string, versionId: number) {
+  return api<ReleaseCheck>(`${insightApiBase()}/releases/check`, {
+    method: 'GET',
+    params: { versionId },
+    headers: { Authorization: `Bearer ${token}` },
+    skipErrorHandler: true,
+  });
+}
+
 export function publishDatasetVersion(token: string, id: number) {
   return api<DatasetVersionItem>(
     `${insightApiBase()}/datasets/versions/${id}/publish`,

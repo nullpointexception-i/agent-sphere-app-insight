@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   Input,
+  Modal,
   Progress,
   Select,
   Space,
@@ -26,11 +27,13 @@ import {
   getImportBatch,
   getMappings,
   getQuality,
+  getReleaseCheck,
   type ImportBatch,
   type ImportFileItem,
   publishDatasetVersion,
   publishDatasetVersions,
   type QualityCheckItem,
+  type ReleaseCheck,
   registerJdbc,
   runQuality,
   saveMappings,
@@ -119,6 +122,9 @@ export default function DataSourcesPage() {
   const [versions, setVersions] = useState<DatasetVersionItem[]>([]);
   const [selectedVersionIds, setSelectedVersionIds] = useState<number[]>([]);
   const [versionMessage, setVersionMessage] = useState<string | null>(null);
+  const [releaseCheck, setReleaseCheck] = useState<ReleaseCheck | null>(null);
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [releaseLoading, setReleaseLoading] = useState(false);
   const [datasources, setDatasources] = useState<DatasourceItem[]>([]);
   const [batchFiles, setBatchFiles] = useState<File[]>([]);
   const [batch, setBatch] = useState<ImportBatch | null>(null);
@@ -284,6 +290,19 @@ export default function DataSourcesPage() {
       setVersionMessage(
         apiErrorMessage(error, t('pages.datasources.versionFailed')),
       );
+    }
+  };
+
+  const checkRelease = async (id: number) => {
+    if (!token) return;
+    setReleaseLoading(true);
+    try {
+      setReleaseCheck(await getReleaseCheck(token, id));
+      setReleaseOpen(true);
+    } catch {
+      setVersionMessage(t('pages.datasources.releaseCheckFailed'));
+    } finally {
+      setReleaseLoading(false);
     }
   };
 
@@ -976,21 +995,129 @@ export default function DataSourcesPage() {
               },
               {
                 title: '',
-                width: 120,
+                width: 200,
                 render: (_, row) => (
-                  <Button
-                    type="link"
-                    size="small"
-                    onClick={() => void publishVersion(row.id)}
-                  >
-                    {t('pages.datasources.publish')}
-                  </Button>
+                  <Space size={0}>
+                    <Button
+                      type="link"
+                      size="small"
+                      loading={releaseLoading}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void checkRelease(row.id);
+                      }}
+                    >
+                      {t('pages.datasources.releaseCheck')}
+                    </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => void publishVersion(row.id)}
+                    >
+                      {t('pages.datasources.publish')}
+                    </Button>
+                  </Space>
                 ),
               },
             ]}
           />
         </div>
       ) : null}
+
+      <Modal
+        open={releaseOpen}
+        title={t('pages.datasources.releaseCheck')}
+        width={720}
+        onCancel={() => setReleaseOpen(false)}
+        footer={
+          <Space>
+            <Button onClick={() => setReleaseOpen(false)}>
+              {t('common.close')}
+            </Button>
+            <Button
+              type="primary"
+              disabled={
+                !releaseCheck?.passed || releaseCheck?.status === 'PUBLISHED'
+              }
+              onClick={() => {
+                if (!releaseCheck) return;
+                void publishVersion(releaseCheck.releaseId);
+                setReleaseOpen(false);
+              }}
+            >
+              {t('pages.datasources.releasePublish')}
+            </Button>
+          </Space>
+        }
+      >
+        {releaseCheck ? (
+          <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+            <Alert
+              type={releaseCheck.passed ? 'success' : 'warning'}
+              showIcon
+              title={
+                releaseCheck.passed
+                  ? t('pages.datasources.releasePassed')
+                  : t('pages.datasources.releaseBlocked')
+              }
+            />
+            <Table
+              size="small"
+              rowKey="check"
+              pagination={false}
+              dataSource={releaseCheck.checks}
+              columns={[
+                {
+                  title: t('pages.datasources.releaseCheckName'),
+                  dataIndex: 'check',
+                  width: 160,
+                },
+                {
+                  title: t('pages.datasources.releaseCheckResult'),
+                  dataIndex: 'passed',
+                  width: 100,
+                  render: (value: boolean) => (
+                    <Tag color={value ? 'green' : 'red'}>
+                      {value
+                        ? t('pages.datasources.releaseCheckOk')
+                        : t('pages.datasources.releaseCheckFail')}
+                    </Tag>
+                  ),
+                },
+                {
+                  title: t('pages.datasources.releaseCheckReason'),
+                  dataIndex: 'reason',
+                },
+              ]}
+            />
+            <Typography.Title level={5} style={{ margin: 0 }}>
+              {t('pages.datasources.releaseImpact')}
+            </Typography.Title>
+            <Table
+              size="small"
+              rowKey="metric"
+              pagination={false}
+              dataSource={releaseCheck.impacts}
+              columns={[
+                {
+                  title: t('pages.datasources.releaseMetric'),
+                  dataIndex: 'metric',
+                },
+                {
+                  title: t('pages.datasources.releaseBefore'),
+                  dataIndex: 'before',
+                  render: (value: number | null) => value ?? '-',
+                },
+                {
+                  title: t('pages.datasources.releaseAfter'),
+                  dataIndex: 'after',
+                  render: (value: number | null) => value ?? '-',
+                },
+              ]}
+            />
+          </Space>
+        ) : null}
+      </Modal>
 
       {activeVersionId ? (
         <div style={{ marginTop: 20 }}>
