@@ -13,7 +13,9 @@ import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import {
   type DatasetVersionItem,
+  type FindingItem,
   getDatasetVersions,
+  getFindings,
   searchTrace,
   type TraceRow,
 } from '@/services/insight';
@@ -26,6 +28,7 @@ export default function TracePage() {
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<TraceRow[]>([]);
   const [versions, setVersions] = useState<DatasetVersionItem[]>([]);
+  const [findingTimeline, setFindingTimeline] = useState<FindingItem[]>([]);
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
   const raw = localStorage.getItem('insight.datasetVersionId');
@@ -39,6 +42,18 @@ export default function TracePage() {
         setFailed(false);
       })
       .catch(() => setFailed(true));
+    getFindings(token, datasetVersionId)
+      .then((items) => {
+        const key = value.trim().toLowerCase();
+        setFindingTimeline(
+          items
+            .filter((item) =>
+              key ? item.objectKey.toLowerCase().includes(key) : true,
+            )
+            .slice(0, 20),
+        );
+      })
+      .catch(() => setFindingTimeline([]));
   };
 
   useEffect(() => {
@@ -169,6 +184,44 @@ export default function TracePage() {
                   title: t('pages.trace.data'),
                   dataIndex: 'data',
                   render: renderData,
+                },
+              ]}
+            />
+          </Card>
+          <Card
+            size="small"
+            title={t('pages.trace.findingTimeline')}
+            style={{ marginTop: 12 }}
+          >
+            <Table
+              size="small"
+              rowKey={(row) =>
+                String(row.id ?? `${row.ruleId}-${row.objectKey}`)
+              }
+              pagination={false}
+              dataSource={findingTimeline}
+              locale={{ emptyText: t('pages.trace.findingEmpty') }}
+              columns={[
+                {
+                  title: t('pages.findings.createdAt'),
+                  dataIndex: 'createdAt',
+                  width: 180,
+                  render: (value: string | null) => value ?? '-',
+                },
+                {
+                  title: t('pages.overview.table.rule'),
+                  dataIndex: 'ruleId',
+                  width: 110,
+                },
+                {
+                  title: t('pages.findings.object'),
+                  dataIndex: 'objectKey',
+                },
+                {
+                  title: t('common.status'),
+                  dataIndex: 'status',
+                  width: 140,
+                  render: (value: string) => <Tag>{value}</Tag>,
                 },
               ]}
             />

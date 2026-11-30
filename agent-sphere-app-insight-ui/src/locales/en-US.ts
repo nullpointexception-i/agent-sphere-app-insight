@@ -898,6 +898,8 @@ export default {
   'pages.trace.description':
     'Trace details across master data and business documents.',
   'pages.trace.versionTimeline': 'Version timeline',
+  'pages.trace.findingTimeline': 'Finding timeline',
+  'pages.trace.findingEmpty': 'No related findings',
   'pages.trace.asOf': 'Data as of',
   'pages.deliveries.description':
     'Check order fulfilment, delays, and shortages.',

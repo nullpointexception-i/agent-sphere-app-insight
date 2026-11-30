@@ -841,6 +841,8 @@ export default {
   'pages.reviews.empty': '还没有待复核事项',
   'pages.trace.description': '沿主数据与业务单据关系定位明细。',
   'pages.trace.versionTimeline': '版本时间线',
+  'pages.trace.findingTimeline': '问题时间线',
+  'pages.trace.findingEmpty': '暂无相关问题',
   'pages.trace.asOf': '数据截止',
   'pages.deliveries.description': '核查订单履约、延期和欠交。',
   'pages.budgets.description': '编制、报审和跟踪经营预算。',
