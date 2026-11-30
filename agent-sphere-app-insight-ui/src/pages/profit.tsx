@@ -87,6 +87,54 @@ export default function ProfitPage() {
     };
   });
 
+  const metricValue = (code: string) => {
+    const metric = metrics.find((item) => item.metricCode === code);
+    return metric?.value ?? null;
+  };
+  const revenue = metricValue('REV');
+  const grossProfit = metricValue('GM');
+  const operatingProfit = metricValue('OP');
+  const costOfSales =
+    revenue != null && grossProfit != null ? revenue - grossProfit : null;
+  const operatingExpense =
+    grossProfit != null && operatingProfit != null
+      ? grossProfit - operatingProfit
+      : null;
+  const ratio = (value: number | null) =>
+    value != null && revenue ? value / revenue : null;
+  const bridgeRows = [
+    {
+      key: 'REV',
+      labelKey: 'pages.profit.metric.revenue',
+      value: revenue,
+      negative: false,
+    },
+    {
+      key: 'COGS',
+      labelKey: 'pages.profit.bridge.cogs',
+      value: costOfSales,
+      negative: true,
+    },
+    {
+      key: 'GM',
+      labelKey: 'pages.profit.metric.grossProfit',
+      value: grossProfit,
+      negative: false,
+    },
+    {
+      key: 'OPEX',
+      labelKey: 'pages.profit.bridge.opex',
+      value: operatingExpense,
+      negative: true,
+    },
+    {
+      key: 'OP',
+      labelKey: 'pages.profit.metric.operatingProfit',
+      value: operatingProfit,
+      negative: false,
+    },
+  ];
+
   const columns: TableColumnsType<ProfitMetricRow> = [
     { title: t('pages.metrics.code'), dataIndex: 'code', width: 100 },
     {
@@ -138,6 +186,43 @@ export default function ProfitPage() {
           );
         })}
       </Row>
+      <Card
+        size="small"
+        title={t('pages.profit.bridgeTitle')}
+        style={{ marginBottom: 16 }}
+      >
+        <Table
+          size="small"
+          rowKey="key"
+          pagination={false}
+          dataSource={bridgeRows}
+          columns={[
+            {
+              title: t('pages.profit.bridge.item'),
+              dataIndex: 'labelKey',
+              render: (key: string) => t(key),
+            },
+            {
+              title: t('pages.profit.bridge.amount'),
+              dataIndex: 'value',
+              width: 180,
+              render: (value: number | null, row) =>
+                value == null
+                  ? '-'
+                  : `${row.negative ? '-' : ''}${value.toLocaleString()}`,
+            },
+            {
+              title: t('pages.profit.bridge.ratio'),
+              key: 'ratio',
+              width: 120,
+              render: (_: unknown, row) => {
+                const percent = ratio(row.value);
+                return percent == null ? '-' : `${(percent * 100).toFixed(1)}%`;
+              },
+            },
+          ]}
+        />
+      </Card>
       <Card size="small" title={t('pages.profit.metricsTitle')}>
         <Table
           size="small"
