@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 public record ScenarioVO(
         Long id,
         String name,
+        String scenarioType,
         Long datasetVersionId,
         ScenarioAssumptions assumptions,
         ScenarioResultVO result,

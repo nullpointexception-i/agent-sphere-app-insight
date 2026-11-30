@@ -43,7 +43,7 @@ class ScenarioServiceTest {
 
         ScenarioResultVO result = service.preview(
                 new ScenarioCreateDTO("price up", 7L,
-                        BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO), 1L);
+                        BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.ZERO, null), 1L);
 
         assertEquals(new BigDecimal("1100.00"), result.scenarioRevenue());
         assertEquals(new BigDecimal("100.00"), result.revenueDelta());
@@ -56,6 +56,6 @@ class ScenarioServiceTest {
     void rejectsOutOfRangeAssumptions() {
         assertThrows(IllegalArgumentException.class, () -> service.preview(
                 new ScenarioCreateDTO("bad", 7L,
-                        BigDecimal.valueOf(150), BigDecimal.ZERO, BigDecimal.ZERO), 1L));
+                        BigDecimal.valueOf(150), BigDecimal.ZERO, BigDecimal.ZERO, null), 1L));
     }
 }

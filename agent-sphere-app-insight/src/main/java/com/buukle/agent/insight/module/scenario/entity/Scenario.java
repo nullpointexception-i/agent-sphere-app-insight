@@ -19,6 +19,7 @@ public class Scenario {
     private Long tenantId;
     private Long datasetVersionId;
     private String name;
+    private String scenarioType;
 
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String assumptions;

@@ -11,5 +11,6 @@ public record ScenarioCreateDTO(
         @NotNull Long datasetVersionId,
         BigDecimal priceChangePct,
         BigDecimal volumeChangePct,
-        BigDecimal costChangePct) {
+        BigDecimal costChangePct,
+        String scenarioType) {
 }

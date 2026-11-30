@@ -390,6 +390,7 @@ export interface ScenarioResult {
 export interface ScenarioItem {
   id: number;
   name: string;
+  scenarioType?: string | null;
   datasetVersionId: number;
   assumptions: ScenarioAssumptions;
   result: ScenarioResult;
@@ -1236,6 +1237,7 @@ export function previewScenario(
     priceChangePct?: number;
     volumeChangePct?: number;
     costChangePct?: number;
+    scenarioType?: string;
   },
 ) {
   return api<ScenarioResult>(`${insightApiBase()}/scenarios/preview`, {
@@ -1254,6 +1256,7 @@ export function saveScenario(
     priceChangePct?: number;
     volumeChangePct?: number;
     costChangePct?: number;
+    scenarioType?: string;
   },
 ) {
   return api<ScenarioItem>(`${insightApiBase()}/scenarios`, {

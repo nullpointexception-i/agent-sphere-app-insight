@@ -19,6 +19,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /** Computes deterministic what-if scenarios from baseline metrics. */
 @Service
@@ -33,6 +35,17 @@ public class ScenarioService {
     private static final int MONEY_SCALE = 2;
     private static final int MARGIN_SCALE = 4;
     private static final int LIST_LIMIT = 100;
+    private static final String TYPE_JOINT = "JOINT";
+    private static final Set<String> SCENARIO_TYPES =
+            Set.of(TYPE_JOINT, "QUOTE", "CUSTOMER", "TARGET_PATH");
+
+    private static String scenarioType(String value) {
+        if (value == null || value.isBlank()) {
+            return TYPE_JOINT;
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        return SCENARIO_TYPES.contains(normalized) ? normalized : TYPE_JOINT;
+    }
 
     private final ScenarioMapper scenarioMapper;
     private final DatasetVersionMapper datasetVersionMapper;
@@ -63,6 +76,7 @@ public class ScenarioService {
         scenario.setTenantId(tenantId);
         scenario.setDatasetVersionId(request.datasetVersionId());
         scenario.setName(request.name().trim());
+        scenario.setScenarioType(scenarioType(request.scenarioType()));
         scenario.setAssumptions(write(new Assumptions(
                 pct(request.priceChangePct()), pct(request.volumeChangePct()),
                 pct(request.costChangePct()))));
@@ -156,7 +170,7 @@ public class ScenarioService {
             ScenarioResultVO result = objectMapper.readValue(scenario.getResult(),
                     ScenarioResultVO.class);
             return new ScenarioVO(scenario.getId(), scenario.getName(),
-                    scenario.getDatasetVersionId(),
+                    scenario.getScenarioType(), scenario.getDatasetVersionId(),
                     new ScenarioVO.ScenarioAssumptions(assumptions.priceChangePct(),
                             assumptions.volumeChangePct(), assumptions.costChangePct()),
                     result, scenario.getStatus(), scenario.getCreatedByName(),

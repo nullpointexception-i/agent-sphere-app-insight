@@ -6,6 +6,7 @@ import {
   Descriptions,
   Input,
   InputNumber,
+  Select,
   Space,
   Table,
   Tag,
@@ -30,6 +31,7 @@ export default function ScenariosPage() {
   const shell = useShell();
   const token = shell.getToken();
   const [name, setName] = useState('');
+  const [scenarioType, setScenarioType] = useState('JOINT');
   const [price, setPrice] = useState(0);
   const [volume, setVolume] = useState(0);
   const [cost, setCost] = useState(0);
@@ -58,6 +60,7 @@ export default function ScenariosPage() {
     priceChangePct: price,
     volumeChangePct: volume,
     costChangePct: cost,
+    scenarioType,
   });
 
   const preview = async () => {
@@ -119,6 +122,28 @@ export default function ScenariosPage() {
             onChange={(event) => setName(event.target.value)}
             placeholder={t('common.name')}
           />
+          <div>
+            <Typography.Text type="secondary">
+              {t('pages.scenarios.type')}
+            </Typography.Text>
+            <Select
+              value={scenarioType}
+              onChange={setScenarioType}
+              style={{ width: '100%' }}
+              options={[
+                { value: 'JOINT', label: t('pages.scenarios.type.JOINT') },
+                { value: 'QUOTE', label: t('pages.scenarios.type.QUOTE') },
+                {
+                  value: 'CUSTOMER',
+                  label: t('pages.scenarios.type.CUSTOMER'),
+                },
+                {
+                  value: 'TARGET_PATH',
+                  label: t('pages.scenarios.type.TARGET_PATH'),
+                },
+              ]}
+            />
+          </div>
           <div>
             <Typography.Text type="secondary">
               {t('pages.scenarios.price')}
@@ -229,6 +254,13 @@ export default function ScenariosPage() {
           locale={{ emptyText: t('pages.scenarios.empty') }}
           columns={[
             { title: t('common.name'), dataIndex: 'name' },
+            {
+              title: t('pages.scenarios.type'),
+              dataIndex: 'scenarioType',
+              width: 140,
+              render: (value: string | null) =>
+                t(`pages.scenarios.type.${value ?? 'JOINT'}`),
+            },
             {
               title: t('pages.scenarios.price'),
               dataIndex: ['assumptions', 'priceChangePct'],
