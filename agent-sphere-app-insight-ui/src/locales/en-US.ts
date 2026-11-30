@@ -89,6 +89,8 @@ export default {
   'pages.findings.statusFailed': 'Unable to update status',
   'pages.findings.evidence': 'Evidence',
   'pages.findings.evidenceTitle': 'Evidence chain',
+  'pages.findings.relatedPlans': 'Related plans',
+  'pages.findings.relatedPlansEmpty': 'No related plans',
   'pages.findings.evidenceEmpty': 'No evidence',
   'pages.findings.evidenceFailed': 'Unable to load evidence',
   'pages.findings.evidenceSource': 'Source record',

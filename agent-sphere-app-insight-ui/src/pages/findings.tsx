@@ -20,6 +20,8 @@ import {
   type FindingItem,
   getEvidence,
   getFindings,
+  getPlans,
+  type PlanItem,
   scanFindings,
   updateFindingStatus,
 } from '@/services/insight';
@@ -61,6 +63,7 @@ export default function FindingsPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [ruleFilter, setRuleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [relatedPlans, setRelatedPlans] = useState<PlanItem[]>([]);
   const t = (id: string) => intl.formatMessage({ id });
 
   const applyItems = (items: FindingItem[]) => {
@@ -122,6 +125,10 @@ export default function FindingsPage() {
       return;
     }
     setEvidence({ finding: row, items: [], failed: false });
+    setRelatedPlans([]);
+    getPlans(token, row.id)
+      .then(setRelatedPlans)
+      .catch(() => setRelatedPlans([]));
     try {
       const items = await getEvidence(token, row.id);
       setEvidence({ finding: row, items, failed: false });
@@ -345,6 +352,26 @@ export default function FindingsPage() {
             ]}
           />
         )}
+        <Typography.Title level={5} style={{ marginTop: 16 }}>
+          {t('pages.findings.relatedPlans')}
+        </Typography.Title>
+        <Table
+          size="small"
+          rowKey="id"
+          pagination={false}
+          dataSource={relatedPlans}
+          locale={{ emptyText: t('pages.findings.relatedPlansEmpty') }}
+          columns={[
+            { title: t('pages.actions.title'), dataIndex: 'title' },
+            {
+              title: t('common.status'),
+              dataIndex: 'status',
+              width: 120,
+              render: (value: string) => <Tag>{value}</Tag>,
+            },
+            { title: t('pages.plans.period'), dataIndex: 'period', width: 100 },
+          ]}
+        />
       </Modal>
     </PageShell>
   );

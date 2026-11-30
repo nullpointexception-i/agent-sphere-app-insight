@@ -85,6 +85,8 @@ export default {
   'pages.findings.statusFailed': '状态更新失败',
   'pages.findings.evidence': '证据',
   'pages.findings.evidenceTitle': '证据链',
+  'pages.findings.relatedPlans': '相关计划',
+  'pages.findings.relatedPlansEmpty': '暂无关联计划',
   'pages.findings.evidenceEmpty': '暂无证据',
   'pages.findings.evidenceFailed': '证据加载失败',
   'pages.findings.evidenceSource': '来源记录',
