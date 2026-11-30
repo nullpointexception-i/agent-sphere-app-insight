@@ -887,6 +887,8 @@ export default {
   'pages.reviews.description':
     'Check measures and actual performance for the period.',
   'pages.reviews.hint': 'Review pending actions and close or reopen them.',
+  'pages.reviews.approve': 'Approve',
+  'pages.reviews.reopen': 'Reopen',
   'pages.reviews.pending': 'Pending review',
   'pages.reviews.closed': 'Closed actions',
   'pages.reviews.empty': 'No actions pending review',

@@ -832,6 +832,8 @@ export default {
   'pages.plans.feedbackNote': '反馈说明',
   'pages.reviews.description': '核查前期安排的措施及本期实际表现。',
   'pages.reviews.hint': '复核待验证事项，确认关闭或重新打开。',
+  'pages.reviews.approve': '复核通过',
+  'pages.reviews.reopen': '退回重做',
   'pages.reviews.pending': '待复核事项',
   'pages.reviews.closed': '已关闭事项',
   'pages.reviews.empty': '还没有待复核事项',
