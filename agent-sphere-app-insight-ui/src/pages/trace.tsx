@@ -42,6 +42,13 @@ export default function TracePage() {
   };
 
   useEffect(() => {
+    const pending = localStorage.getItem('insight.traceKeyword');
+    if (pending) {
+      localStorage.removeItem('insight.traceKeyword');
+      setKeyword(pending);
+      load(pending);
+      return;
+    }
     load('');
   }, [token, datasetVersionId]);
 

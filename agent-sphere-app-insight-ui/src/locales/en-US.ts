@@ -798,6 +798,7 @@ export default {
   'pages.deliveries.rate': 'On-time rate',
   'pages.deliveries.objects': 'Objects',
   'pages.deliveries.search': 'Search object key',
+  'pages.deliveries.trace': 'Trace',
   'pages.deliveries.empty': 'No delivery records',
   'pages.deliveries.failed': 'Unable to load delivery analysis',
   'pages.cashflow.object': 'Order line',

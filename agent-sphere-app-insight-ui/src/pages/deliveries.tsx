@@ -1,5 +1,5 @@
-import { useIntl } from '@umijs/max';
-import { Alert, Card, Descriptions, Input, Space, Table } from 'antd';
+import { useIntl, useNavigate } from '@umijs/max';
+import { Alert, Button, Card, Descriptions, Input, Space, Table } from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import { type DeliveryItem, getDeliveries } from '@/services/insight';
@@ -7,6 +7,7 @@ import { useShell } from '@/shell/context';
 
 export default function DeliveriesPage() {
   const intl = useIntl();
+  const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
   const [items, setItems] = useState<DeliveryItem[]>([]);
@@ -113,6 +114,25 @@ export default function DeliveriesPage() {
                     (left.onTimeRate ?? 1) - (right.onTimeRate ?? 1),
                   render: (value: number | null) =>
                     value === null ? '-' : `${(value * 100).toFixed(2)}%`,
+                },
+                {
+                  title: '',
+                  width: 100,
+                  render: (_, row) => (
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => {
+                        localStorage.setItem(
+                          'insight.traceKeyword',
+                          row.objectKey,
+                        );
+                        navigate('/trace');
+                      }}
+                    >
+                      {t('pages.deliveries.trace')}
+                    </Button>
+                  ),
                 },
               ]}
             />
