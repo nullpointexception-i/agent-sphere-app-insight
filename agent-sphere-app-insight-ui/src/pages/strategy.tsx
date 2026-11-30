@@ -1,5 +1,14 @@
 import { useIntl, useNavigate } from '@umijs/max';
-import { Alert, Button, Card, Space, Table, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { PageShell } from '@/components/PageShell';
 import { getStrategy, type StrategyResult } from '@/services/insight';
@@ -11,6 +20,7 @@ export default function StrategyPage() {
   const shell = useShell();
   const token = shell.getToken();
   const [data, setData] = useState<StrategyResult | null>(null);
+  const [severity, setSeverity] = useState('');
   const [failed, setFailed] = useState(false);
   const t = (id: string) => intl.formatMessage({ id });
   const raw = localStorage.getItem('insight.datasetVersionId');
@@ -33,6 +43,13 @@ export default function StrategyPage() {
       active = false;
     };
   }, [token, datasetVersionId]);
+
+  const signals = data?.signals ?? [];
+  const filteredSignals = severity
+    ? signals.filter((item) => item.severity === severity)
+    : signals;
+  const countBy = (value: string) =>
+    signals.filter((item) => item.severity === value).length;
 
   return (
     <PageShell
@@ -61,7 +78,34 @@ export default function StrategyPage() {
             <Button onClick={() => navigate('/proposals')}>
               {t('menu.proposals')}
             </Button>
+            <Select
+              allowClear
+              value={severity || undefined}
+              placeholder={t('pages.strategy.severity')}
+              onChange={(value) => setSeverity(value ?? '')}
+              options={['HIGH', 'MEDIUM', 'LOW'].map((value) => ({
+                value,
+                label: value,
+              }))}
+              style={{ width: 140 }}
+            />
           </Space>
+          <Card size="small" style={{ marginBottom: 12 }}>
+            <Descriptions size="small" column={4}>
+              <Descriptions.Item label={t('pages.strategy.total')}>
+                {signals.length}
+              </Descriptions.Item>
+              <Descriptions.Item label="HIGH">
+                {countBy('HIGH')}
+              </Descriptions.Item>
+              <Descriptions.Item label="MEDIUM">
+                {countBy('MEDIUM')}
+              </Descriptions.Item>
+              <Descriptions.Item label="LOW">
+                {countBy('LOW')}
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
           <Card size="small">
             <Table
               size="small"
@@ -69,7 +113,7 @@ export default function StrategyPage() {
                 `${row.code}-${row.objectKey ?? ''}-${row.amount ?? ''}`
               }
               pagination={false}
-              dataSource={data?.signals ?? []}
+              dataSource={filteredSignals}
               locale={{ emptyText: t('pages.strategy.empty') }}
               columns={[
                 {

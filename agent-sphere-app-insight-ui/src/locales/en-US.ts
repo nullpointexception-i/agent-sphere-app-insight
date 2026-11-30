@@ -827,6 +827,7 @@ export default {
   'pages.budgets.failed': 'Unable to load budgets',
   'pages.budgets.saved': 'Budget saved',
   'pages.strategy.severity': 'Priority',
+  'pages.strategy.total': 'Total signals',
   'pages.strategy.code': 'Signal',
   'pages.strategy.object': 'Object',
   'pages.strategy.amount': 'Amount/value',
