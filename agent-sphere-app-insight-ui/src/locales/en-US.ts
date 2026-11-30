@@ -504,6 +504,7 @@ export default {
   'pages.knowledge.usageScene': 'Scene',
   'pages.knowledge.usageUser': 'Used by',
   'pages.knowledge.usageAt': 'Time',
+  'pages.knowledge.submitReview': 'Submit for review',
   'pages.knowledge.publish': 'Publish',
   'pages.knowledge.archive': 'Archive',
   'pages.knowledge.ask': 'Bring to chat',

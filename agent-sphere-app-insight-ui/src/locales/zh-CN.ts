@@ -472,6 +472,7 @@ export default {
   'pages.knowledge.usageScene': '场景',
   'pages.knowledge.usageUser': '使用人',
   'pages.knowledge.usageAt': '时间',
+  'pages.knowledge.submitReview': '提交审核',
   'pages.knowledge.publish': '发布',
   'pages.knowledge.archive': '归档',
   'pages.knowledge.ask': '带入提问',

@@ -24,10 +24,11 @@ import java.util.stream.Collectors;
 public class KnowledgeService {
 
     private static final String STATUS_DRAFT = "DRAFT";
+    private static final String STATUS_PENDING_REVIEW = "PENDING_REVIEW";
     private static final String STATUS_PUBLISHED = "PUBLISHED";
     private static final String STATUS_ARCHIVED = "ARCHIVED";
-    private static final Set<String> STATUSES =
-            Set.of(STATUS_DRAFT, STATUS_PUBLISHED, STATUS_ARCHIVED);
+    private static final Set<String> STATUSES = Set.of(STATUS_DRAFT, STATUS_PENDING_REVIEW,
+            STATUS_PUBLISHED, STATUS_ARCHIVED);
     private static final int LIST_LIMIT = 100;
     private static final int USAGE_LIMIT = 20;
     private static final String SCENE_ASK = "ASK";

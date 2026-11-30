@@ -120,6 +120,16 @@ export default function KnowledgePage() {
     }
   };
 
+  const submitReview = async (id: number) => {
+    if (!token) return;
+    try {
+      await updateKnowledgeStatus(token, id, 'PENDING_REVIEW');
+      load();
+    } catch {
+      setFailed(true);
+    }
+  };
+
   const ask = (row: KnowledgeItem) => {
     if (token) {
       recordKnowledgeUsage(token, row.id, 'ASK').catch(() => undefined);
@@ -178,7 +188,16 @@ export default function KnowledgePage() {
           <Button type="link" size="small" onClick={() => ask(row)}>
             {t('pages.knowledge.ask')}
           </Button>
-          {row.status !== 'PUBLISHED' ? (
+          {row.status === 'DRAFT' ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void submitReview(row.id)}
+            >
+              {t('pages.knowledge.submitReview')}
+            </Button>
+          ) : null}
+          {row.status === 'PENDING_REVIEW' ? (
             <Button
               type="link"
               size="small"
@@ -186,7 +205,8 @@ export default function KnowledgePage() {
             >
               {t('pages.knowledge.publish')}
             </Button>
-          ) : (
+          ) : null}
+          {row.status === 'PUBLISHED' ? (
             <Button
               type="link"
               size="small"
@@ -194,7 +214,7 @@ export default function KnowledgePage() {
             >
               {t('pages.knowledge.archive')}
             </Button>
-          )}
+          ) : null}
         </Space>
       ),
     },
@@ -243,6 +263,7 @@ export default function KnowledgePage() {
           }}
           options={[
             { value: 'DRAFT', label: 'DRAFT' },
+            { value: 'PENDING_REVIEW', label: 'PENDING_REVIEW' },
             { value: 'PUBLISHED', label: 'PUBLISHED' },
             { value: 'ARCHIVED', label: 'ARCHIVED' },
           ]}
