@@ -70,7 +70,7 @@ class MonthlyReportResumeTest {
         when(asTasks.get(TASK_ID, SUBJECT))
                 .thenReturn(new AsTaskClient.TaskView(AsTaskClient.TaskStatus.COMPLETED, RESULT_JSON));
         service.generate(REPORT_ID, TENANT, USER, JOB_ID);
-        verify(asTasks, never()).submit(anyString(), anyString(), any(), any());
+        verify(asTasks, never()).submit(anyString(), anyString(), any(), any(), any());
         verify(asTasks).get(TASK_ID, SUBJECT);
         verify(jobs).progress(JOB_ID, 100, "chapter generation completed");
         assertThat(lastUpdate().getStatus()).isEqualTo("DRAFT");
@@ -83,7 +83,7 @@ class MonthlyReportResumeTest {
                 .thenReturn(new AsTaskClient.TaskView(AsTaskClient.TaskStatus.RUNNING, null))
                 .thenReturn(new AsTaskClient.TaskView(AsTaskClient.TaskStatus.COMPLETED, RESULT_JSON));
         service.generate(REPORT_ID, TENANT, USER, JOB_ID);
-        verify(asTasks, never()).submit(anyString(), anyString(), any(), any());
+        verify(asTasks, never()).submit(anyString(), anyString(), any(), any(), any());
         verify(asTasks, times(2)).get(TASK_ID, SUBJECT);
         verify(jobs).heartbeat(JOB_ID);
     }
@@ -95,7 +95,7 @@ class MonthlyReportResumeTest {
         assertThatThrownBy(() -> service.generate(REPORT_ID, TENANT, USER, JOB_ID))
                 .isInstanceOf(ChapterFailure.class)
                 .hasMessage(ChapterFailure.Reason.AS_TIMEOUT.name());
-        verify(asTasks, never()).submit(anyString(), anyString(), any(), any());
+        verify(asTasks, never()).submit(anyString(), anyString(), any(), any(), any());
         verify(asTasks).stop(TASK_ID, SUBJECT);
         assertThat(lastUpdate().getStatus()).isEqualTo("FAILED");
         assertThat(lastUpdate().getJsonBody()).contains(ChapterFailure.Reason.AS_TIMEOUT.name());
@@ -112,7 +112,7 @@ class MonthlyReportResumeTest {
         assertThatThrownBy(() -> service.generate(REPORT_ID, TENANT, USER, JOB_ID))
                 .isInstanceOf(ChapterFailure.class)
                 .hasMessage(ChapterFailure.Reason.AS_NOT_CONFIGURED.name());
-        verify(asTasks, never()).submit(anyString(), anyString(), any(), any());
+        verify(asTasks, never()).submit(anyString(), anyString(), any(), any(), any());
         verify(asTasks, never()).get(TASK_ID, SUBJECT);
     }
 

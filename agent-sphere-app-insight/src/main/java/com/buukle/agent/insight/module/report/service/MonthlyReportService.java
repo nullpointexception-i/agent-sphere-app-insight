@@ -440,7 +440,7 @@ public class MonthlyReportService {
             Chapter next;
             try {
                 long taskId = asTasks.submit(snapshot.subject(), COPY.getString("taskGoal"),
-                        taskContext(snapshot, plan), plan.expectedOutput());
+                        taskContext(snapshot, plan), taskConfig(plan), plan.expectedOutput());
                 next = Chapter.processing(taskId, System.currentTimeMillis());
             } catch (ChapterFailure failure) {
                 next = Chapter.failed(failure.getMessage());
@@ -565,6 +565,26 @@ public class MonthlyReportService {
         context.put("perspective", snapshot.perspective());
         context.set("input", json.valueToTree(plan.input()));
         return context;
+    }
+
+    /**
+     * The model-facing writing contract. AS renders only goal/config/expectedOutput into the prompt
+     * (context is stored but never rendered), so the instructions and the exact citation payload must
+     * travel via config. MarkdownRenderer keeps scalar strings verbatim, so the citation payload is
+     * embedded as a JSON string to guarantee the byte-exact echo the verifier requires.
+     */
+    private JsonNode taskConfig(ChapterPlan plan) {
+        JsonNode input = json.valueToTree(plan.input());
+        String citationField = input.has("citations") ? "citations" : "citation";
+        ObjectNode config = json.createObjectNode();
+        var sections = config.putArray("sections");
+        ObjectNode instructions = sections.addObject();
+        instructions.put("title", COPY.getString("configInstructionsTitle"));
+        instructions.put("body", input.path("instructions").asText());
+        ObjectNode facts = sections.addObject();
+        facts.put("title", COPY.getString("configCitationTitle"));
+        facts.put("body", input.path(citationField).toString());
+        return config;
     }
 
     /** Mirrors the chapter contract loosely; the strict citation and prose checks stay server-side. */

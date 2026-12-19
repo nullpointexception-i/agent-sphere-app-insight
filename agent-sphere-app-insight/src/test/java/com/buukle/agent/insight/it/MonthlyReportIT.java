@@ -129,9 +129,11 @@ class MonthlyReportIT {
                 case "Bearer expense-reviewer" -> "EXPENSE_REVIEWER";
                 default -> "ANALYST";
             };
+            // Real AS opaque tokens (password login) carry no expiry: expiresAt is null. The chapter
+            // submitter gate must accept that, mirroring AsAuthFilter (ticket 02 F2 regression guard).
             reply(exchange, """
                     {"active":true,"userId":7,"username":"writer","tenantId":%d,"tenantStatus":"ACTIVE",
-                     "roles":["%s"],"expiresAt":"2099-01-01T00:00:00Z"}
+                     "roles":["%s"],"expiresAt":null}
                     """.formatted(tenant, role));
         });
         as.createContext("/api/v1/sso/me", exchange -> reply(exchange, WRITER.equals(
@@ -174,6 +176,7 @@ class MonthlyReportIT {
                 merged.put("taskTimeoutSeconds", body.path("taskTimeoutSeconds").asInt());
                 merged.put("goal", body.path("goal").asText());
                 merged.set("input", input);
+                merged.set("config", body.path("config"));
                 merged.set("expectedOutput", body.path("expectedOutput"));
                 submission = merged;
                 taskSubmissions++;
@@ -345,6 +348,14 @@ class MonthlyReportIT {
         assertThat(submission.path("input").toString()).doesNotContain("writer", "O10", "U10", "sales.xlsx", "order_no");
         assertThat(submission.path("input").path("instructions").asText())
                 .contains("[[netGmv]]", "[[paidOrders]]", "[[orderValue]]").doesNotContain("{{");
+        // Regression guard (ticket 02 F1): AS renders only goal/config/expectedOutput into the model
+        // prompt and never renders context, so the model-facing contract must travel via config.
+        var configSections = submission.path("config").path("sections");
+        assertThat(configSections.size()).isEqualTo(2);
+        assertThat(configSections.get(0).path("body").asText())
+                .isEqualTo(submission.path("input").path("instructions").asText());
+        assertThat(configSections.get(1).path("body").asText())
+                .isEqualTo(submission.path("input").path("citation").toString());
         var citation = submission.path("input").path("citation");
         assertThat(citation.path("resultId").asText()).isEqualTo(aov.path("id").asText());
         assertThat(citation.path("datasetVersionId").asText()).isEqualTo(String.valueOf(versionId));

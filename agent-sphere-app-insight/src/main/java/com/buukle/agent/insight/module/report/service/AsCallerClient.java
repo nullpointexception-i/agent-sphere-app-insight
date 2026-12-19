@@ -54,9 +54,11 @@ public class AsCallerClient {
         if (!identityGatesConfirmed()) {
             throw new ChapterFailure(AS_NOT_CONFIGURED);
         }
-        if (claims == null || !config.tenantId().equals(claims.tenantId()) || claims.userId() == null
-                || claims.expiresAt() == null || !claims.expiresAt().isAfter(Instant.now())
-                || !AsClaims.TENANT_STATUS_ACTIVE.equals(claims.tenantStatus())) {
+        // Mirror AsAuthFilter: AS introspection already vouches for the token via active/tenantActive.
+        // Opaque AS tokens may carry no expiry (expiresAt null); only a present, past expiry rejects.
+        if (claims == null || !claims.active() || !config.tenantId().equals(claims.tenantId())
+                || claims.userId() == null || !claims.tenantActive()
+                || (claims.expiresAt() != null && !claims.expiresAt().isAfter(Instant.now()))) {
             throw new ChapterFailure(AS_NOT_AUTHORIZED);
         }
         JsonNode caller = AsHttp.send(identity.get().uri(ME)

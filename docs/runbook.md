@@ -57,16 +57,24 @@ alternatives.
   can claim the job and resume polling after a restart; a crash between AS task creation
   and local persistence can duplicate at most one task per chapter (orphan tasks are
   harmless: the agent has no write tools). The queued payload contains only the report ID.
-- Each task carries `goal`, `context` (`requestId`, `period`, `perspective` and `input`)
-  and `expectedOutput` (a loose JSON Schema of the four-field chapter contract). `input`
-  holds `instructions` plus a chapter-shaped citation payload of string fields: a
-  `citation` object for the single Order Value chapter (`section`, `metricCode`,
-  `resultId`, `metricVersion`, `datasetVersionId`, `period`, `asOf`, `scope`, `status`,
-  `numerator`, `denominator`, `value`, `unit`), a `citations` array for narrative
+- Each task carries `goal`, `config`, `context` and `expectedOutput` (a loose JSON Schema
+  of the four-field chapter contract). **AS renders only `goal` + `config` +
+  `expectedOutput` into the model prompt; `context` is stored and returned but never
+  rendered** (verified against the real AS task `request_body` during ticket 02 acceptance).
+  The model-facing writing contract therefore travels via `config`, rendered as Markdown
+  sections: the `instructions` plus the citation payload embedded as a JSON **string**
+  (the renderer keeps scalar strings verbatim, which guarantees the byte-exact citation
+  echo the verifier requires; nesting the payload as an object would flatten it into
+  headings and break the echo). `context` retains `requestId`, `period`, `perspective` and
+  the structured `input` for AS-side tracing only. The citation payload is chapter-shaped
+  string fields: a `citation` object for the single Order Value chapter (`section`,
+  `metricCode`, `resultId`, `metricVersion`, `datasetVersionId`, `period`, `asOf`, `scope`,
+  `status`, `numerator`, `denominator`, `value`, `unit`), a `citations` array for narrative
   chapters, or a `citation` array for cost/expense chapters (each entry carries the
   identity, period, scope, status, value and unit fields, with `section` for cost/expense
   and `reason` for narrative). No raw records, free-form titles or physical columns are
-  sent.
+  sent. `MonthlyReportIT` asserts `config.sections` carries the instructions and the exact
+  citation payload, so dropping `config` (reverting to context-only) fails the suite.
 - The required task result (`resultJson`) is exactly one JSON object with four fields:
   the unchanged citation payload under the same name and shape as the input (`citation`
   object, `citation` array, or `citations` array), Chinese `analysis`, `verification`

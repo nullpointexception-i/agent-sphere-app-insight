@@ -60,11 +60,15 @@ public class AsTaskClient {
                 && config.taskTimeoutSeconds() <= MAX_TASK_TIMEOUT_SECONDS;
     }
 
-    /** Submits one chapter task and returns its AS task id. */
-    public long submit(String subject, String goal, JsonNode context, JsonNode expectedOutput) {
+    /**
+     * Submits one chapter task and returns its AS task id. AS renders only goal, config and
+     * expectedOutput into the model prompt; context is stored for tracing but never rendered, so
+     * the model-facing writing contract must travel via {@code taskConfig}.
+     */
+    public long submit(String subject, String goal, JsonNode context, JsonNode taskConfig, JsonNode expectedOutput) {
         requireSubject(subject);
         JsonNode response = AsHttp.send(http.post().uri(TASKS).contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("goal", goal, "context", context, "expectedOutput", expectedOutput,
+                .body(Map.of("goal", goal, "context", context, "config", taskConfig, "expectedOutput", expectedOutput,
                         "code", config.providerCode(), "subject", subject,
                         "businessType", config.businessType(),
                         "taskTimeoutSeconds", config.taskTimeoutSeconds())), json);
