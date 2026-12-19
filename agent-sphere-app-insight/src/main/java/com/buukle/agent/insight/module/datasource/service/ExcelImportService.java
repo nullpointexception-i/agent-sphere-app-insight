@@ -1,17 +1,14 @@
 package com.buukle.agent.insight.module.datasource.service;
 
-import com.buukle.agent.insight.module.dataset.entity.Dataset;
-import com.buukle.agent.insight.module.dataset.entity.DatasetRow;
-import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
-import com.buukle.agent.insight.module.dataset.entity.FieldMapping;
-import com.buukle.agent.insight.module.dataset.mapper.DatasetMapper;
-import com.buukle.agent.insight.module.dataset.mapper.DatasetRowMapper;
-import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
-import com.buukle.agent.insight.module.dataset.mapper.FieldMappingMapper;
+import com.buukle.agent.insight.module.dataset.dto.FieldMappingVO;
+import com.buukle.agent.insight.module.dataset.dto.FulfillmentFields;
+import com.buukle.agent.insight.module.dataset.service.DatasetImportService;
+import com.buukle.agent.insight.module.datasource.dto.SalesMapping;
+import com.buukle.agent.insight.module.datasource.dto.WorkbookPreviewVO.SalesSummary;
 import com.buukle.agent.insight.module.datasource.dto.ImportResultVO;
 import com.buukle.agent.insight.module.datasource.entity.Datasource;
 import com.buukle.agent.insight.module.datasource.mapper.DatasourceMapper;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
@@ -27,7 +24,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
-import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,45 +37,26 @@ import java.util.regex.Pattern;
 
 /** Persists a workbook sheet as a dataset version, one JSONB row per Excel row. */
 @Service
+@RequiredArgsConstructor
 public class ExcelImportService {
 
     private static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
     private static final int MAX_ROWS = 20_000;
     private static final int MAX_COLUMNS = 100;
-    private static final int BATCH_SIZE = 500;
     private static final Pattern PERIOD = Pattern.compile("^\\d{4}-\\d{2}$");
 
     private static final String SOURCE_EXCEL = "EXCEL";
     private static final String STATUS_ACTIVE = "ACTIVE";
-    private static final String STATUS_RELEASED = "RELEASED";
+    private static final String DATA_TYPE_NUMBER = "NUMBER";
+    private static final String DATA_TYPE_DATE = "DATE";
     private static final String DATA_TYPE_TEXT = "TEXT";
     private static final String ENTITY_UPLOAD = "upload";
-    private static final String GRAIN_ROW = "row";
 
     private final DatasourceMapper datasourceMapper;
-    private final DatasetMapper datasetMapper;
-    private final DatasetVersionMapper datasetVersionMapper;
-    private final FieldMappingMapper fieldMappingMapper;
-    private final DatasetRowMapper datasetRowMapper;
-    private final ObjectMapper objectMapper;
+    private final DatasetImportService datasetImportService;
+    private final ExcelPreviewService previewService;
     private final SemanticFieldResolver semanticFieldResolver;
     private final DerivedFieldService derivedFieldService;
-
-    public ExcelImportService(DatasourceMapper datasourceMapper, DatasetMapper datasetMapper,
-                              DatasetVersionMapper datasetVersionMapper,
-                              FieldMappingMapper fieldMappingMapper,
-                              DatasetRowMapper datasetRowMapper, ObjectMapper objectMapper,
-                              SemanticFieldResolver semanticFieldResolver,
-                              DerivedFieldService derivedFieldService) {
-        this.datasourceMapper = datasourceMapper;
-        this.datasetMapper = datasetMapper;
-        this.datasetVersionMapper = datasetVersionMapper;
-        this.fieldMappingMapper = fieldMappingMapper;
-        this.datasetRowMapper = datasetRowMapper;
-        this.objectMapper = objectMapper;
-        this.semanticFieldResolver = semanticFieldResolver;
-        this.derivedFieldService = derivedFieldService;
-    }
 
     @Transactional
     public ImportResultVO importWorkbook(MultipartFile file, String datasetName, String sheetName,
@@ -125,53 +102,208 @@ public class ExcelImportService {
         String effectivePeriod = StringUtils.hasText(period) && PERIOD.matcher(period.trim()).matches()
                 ? period.trim() : null;
 
-        ParsedSheet parsed = parse(content, sheetName);
+        ParsedSheet parsed = parse(content, sheetName, effectivePeriod);
         if (parsed.rows().isEmpty()) {
             throw new IllegalArgumentException("sheet has no data rows");
         }
 
+        var fields = fieldMappings(parsed, packCode);
+        parsed.rows().forEach(row -> derivedFieldService.enrich(packCode, parsed.sheetName(), row));
+        var sheet = new DatasetImportService.Sheet(name, ENTITY_UPLOAD,
+                parsed.period() == null ? null : YearMonth.parse(parsed.period()).atDay(1), sha256(content),
+                fields, parsed.rows(), parsed.sourceRows());
+        return persist(sheet, parsed.columns(), tenantId, userId, username);
+    }
+
+    public record SalesImport(ImportResultVO version, SalesSummary summary) {
+    }
+
+    public record MonthlySalesImport(ImportResultVO version, SalesSummary summary) {
+    }
+
+    @Transactional
+    public SalesImport importSales(byte[] content, String fileName, SalesMapping mapping, Long tenantId,
+                                   Long userId, String username) {
+        return importSales(content, fileName, mapping, null, tenantId, userId, username);
+    }
+
+    @Transactional
+    public SalesImport importSales(byte[] content, String fileName, SalesMapping mapping, String importPeriod,
+                                   Long tenantId, Long userId, String username) {
+        List<MonthlySalesImport> imports = importSalesByMonth(content, fileName, mapping, importPeriod,
+                tenantId, userId, username);
+        if (imports.size() != 1) {
+            throw new IllegalArgumentException("sales workbook contains multiple business months; use batch import");
+        }
+        MonthlySalesImport imported = imports.getFirst();
+        return new SalesImport(imported.version(), imported.summary());
+    }
+
+    public List<MonthlySalesImport> importSalesByMonth(byte[] content, String fileName, SalesMapping mapping,
+                                                        Long tenantId, Long userId, String username) {
+        return importSalesByMonth(content, fileName, mapping, null, tenantId, userId, username);
+    }
+
+    @Transactional
+    public List<MonthlySalesImport> importSalesByMonth(byte[] content, String fileName, SalesMapping mapping,
+                                                        String importPeriod, Long tenantId, Long userId,
+                                                        String username) {
+        if (mapping != null && !SalesMapping.SALES.equals(mapping.tableType())) {
+            throw new IllegalArgumentException("expected sales mapping");
+        }
+        var inspection = inspectConfirmed(content, fileName, mapping, importPeriod, tenantId);
+        var review = inspection.preview().sales();
+        var fields = confirmedFields(mapping, inspection);
+        List<SalesSummary> summaries = review.monthlySummaries();
+        if (summaries.isEmpty() && review.summary() != null) {
+            summaries = List.of(review.summary());
+        }
+        String hash = sha256(content);
+        List<MonthlySalesImport> imports = new ArrayList<>();
+        for (SalesSummary summary : summaries) {
+            List<Map<String, String>> rows = inspection.rowsByPeriod().get(summary.period());
+            if (rows == null || rows.isEmpty() || rows.size() != summary.sourceRows().size()) {
+                throw new IllegalArgumentException("sales month rows are incomplete: " + summary.period());
+            }
+            var sheet = new DatasetImportService.Sheet(stripExtension(fileName), mapping.tableType(),
+                    YearMonth.parse(summary.period()).atDay(1), hash, fields, rows, summary.sourceRows());
+            imports.add(new MonthlySalesImport(persist(sheet, List.copyOf(mapping.columns().keySet()),
+                    tenantId, userId, username), summary));
+        }
+        if (imports.isEmpty()) {
+            throw new IllegalArgumentException("sales workbook has no valid business month");
+        }
+        return List.copyOf(imports);
+    }
+
+    public record MonthlyFinanceImport(String period, ImportResultVO version) {}
+
+    @Transactional
+    public List<MonthlyFinanceImport> importFinanceByMonth(byte[] content, String fileName, SalesMapping mapping,
+                                                          String importPeriod, Long tenantId, Long userId, String username) {
+        if (mapping == null || !SalesMapping.finance(mapping.tableType())) {
+            throw new IllegalArgumentException("expected a reviewed finance table");
+        }
+        var inspection = inspectConfirmed(content, fileName, mapping, importPeriod, tenantId);
+        var fields = confirmedFields(mapping, inspection);
+        var hash = sha256(content);
+        var imports = new ArrayList<MonthlyFinanceImport>();
+        for (var month : inspection.preview().financeSummaries()) {
+            var sheet = new DatasetImportService.Sheet(stripExtension(fileName), mapping.tableType(),
+                    YearMonth.parse(month.period()).atDay(1), hash, fields,
+                    inspection.rowsByPeriod().get(month.period()), month.sourceRows());
+            imports.add(new MonthlyFinanceImport(month.period(), persist(sheet, List.copyOf(mapping.columns().keySet()),
+                    tenantId, userId, username)));
+        }
+        if (imports.isEmpty()) throw new IllegalArgumentException("finance workbook has no valid business month");
+        return imports;
+    }
+
+    public record MonthlyFulfillmentImport(ImportResultVO version, String period) {}
+
+    @Transactional
+    public List<MonthlyFulfillmentImport> importFulfillment(byte[] content, String fileName, SalesMapping mapping,
+                                                            String importPeriod, Long tenantId, Long userId,
+                                                            String username) {
+        if (mapping == null || !mapping.fulfillment()) throw new IllegalArgumentException("expected fulfillment mapping");
+        var inspection = inspectConfirmed(content, fileName, mapping, importPeriod, tenantId);
+        var fields = confirmedFields(mapping, inspection);
+        var hash = sha256(content);
+        var months = new ArrayList<MonthlyFulfillmentImport>();
+        for (var summary : inspection.preview().fulfillmentSummaries()) {
+            var sheet = new DatasetImportService.Sheet(stripExtension(fileName), mapping.tableType(),
+                    YearMonth.parse(summary.period()).atDay(1), hash, fields,
+                    inspection.rowsByPeriod().get(summary.period()), summary.sourceRows());
+            var version = persist(sheet, List.copyOf(mapping.columns().keySet()), tenantId, userId, username);
+            months.add(new MonthlyFulfillmentImport(version, summary.period()));
+        }
+        if (months.isEmpty()) throw new IllegalArgumentException("no valid fulfillment month");
+        return months;
+    }
+
+    public List<MonthlyFinanceImport> importBudgetByMonth(byte[] content, String fileName, SalesMapping mapping,
+                                                          String importPeriod, Long tenantId, Long userId,
+                                                          String username) {
+        if (mapping == null || !mapping.budget()) {
+            throw new IllegalArgumentException("expected a reviewed budget table");
+        }
+        var inspection = inspectConfirmed(content, fileName, mapping, importPeriod, tenantId);
+        var fields = confirmedFields(mapping, inspection);
+        var hash = sha256(content);
+        var imports = new ArrayList<MonthlyFinanceImport>();
+        for (var month : inspection.preview().financeSummaries()) {
+            var sheet = new DatasetImportService.Sheet(stripExtension(fileName), mapping.tableType(),
+                    YearMonth.parse(month.period()).atDay(1), hash, fields,
+                    inspection.rowsByPeriod().get(month.period()), month.sourceRows());
+            imports.add(new MonthlyFinanceImport(month.period(), persist(sheet, List.copyOf(mapping.columns().keySet()),
+                    tenantId, userId, username)));
+        }
+        if (imports.isEmpty()) throw new IllegalArgumentException("budget workbook has no valid business month");
+        return imports;
+    }
+
+    @Transactional
+    public ImportResultVO importCost(byte[] content, String fileName, SalesMapping mapping, String importPeriod,
+                                     Long tenantId, Long userId, String username) {
+        if (mapping == null || !mapping.cost()) throw new IllegalArgumentException("expected cost mapping");
+        var inspection = inspectConfirmed(content, fileName, mapping, importPeriod, tenantId);
+        var cost = inspection.preview().costSummary();
+        var sheet = new DatasetImportService.Sheet(stripExtension(fileName), mapping.tableType(),
+                YearMonth.parse(cost.period()).atDay(1), sha256(content), confirmedFields(mapping, inspection),
+                inspection.rows(), cost.sourceRows());
+        return persist(sheet, List.copyOf(mapping.columns().keySet()), tenantId, userId, username);
+    }
+
+    private ExcelPreviewService.Inspection inspectConfirmed(byte[] content, String fileName, SalesMapping mapping,
+                                                            String importPeriod, Long tenantId) {
+        validateContent(content, fileName, tenantId);
+        if (mapping == null || mapping.columns() == null || mapping.headerRow() == null || mapping.layout() == null) {
+            throw new IllegalArgumentException("confirmed workbook mapping is required");
+        }
+        ExcelPreviewService.Inspection inspection;
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(content))) {
+            inspection = previewService.inspect(workbook, fileName, mapping, tenantId, importPeriod);
+        } catch (java.io.IOException ex) {
+            throw new IllegalArgumentException("unable to read workbook", ex);
+        }
+        var review = inspection.preview().sales();
+        if (!review.issues().isEmpty()) {
+            var issue = review.issues().getFirst();
+            throw new IllegalArgumentException("invalid workbook mapping: " + issue.code()
+                    + (issue.field() == null ? "" : " " + issue.field())
+                    + (issue.row() == null ? "" : " row " + issue.row())
+                    + (issue.reason() == null ? "" : " " + issue.reason()));
+        }
+        return inspection;
+    }
+
+    private static List<FieldMappingVO> confirmedFields(SalesMapping mapping, ExcelPreviewService.Inspection inspection) {
+        return mapping.columns().entrySet().stream().map(entry -> {
+            String key = entry.getKey();
+            String label = SemanticFields.label(inspection.headers().get(entry.getValue() - 1));
+            boolean money = FulfillmentFields.BALANCES.contains(key) || FinanceWorkbook.MONEY.contains(key)
+                    || BudgetWorkbook.MONEY.contains(key)
+                    || (mapping.cost() ? CostWorkbook.MONEY : SalesWorkbook.MONEY).contains(key);
+            boolean count = FulfillmentFields.COUNTS.contains(key);
+            String type = money || count ? DATA_TYPE_NUMBER : SalesWorkbook.DATE.equals(key) ? DATA_TYPE_DATE : DATA_TYPE_TEXT;
+            String unit = money ? SalesWorkbook.CNY : count ? FulfillmentFields.LINE_UNIT : null;
+            return new FieldMappingVO(key, key, label, type, unit, SalesWorkbook.USER.equals(key));
+        }).toList();
+    }
+
+    private ImportResultVO persist(DatasetImportService.Sheet sheet, List<String> columns,
+                                   Long tenantId, Long userId, String username) {
         Datasource datasource = new Datasource();
         datasource.setTenantId(tenantId);
-        datasource.setName(name);
+        datasource.setName(sheet.name());
         datasource.setSourceType(SOURCE_EXCEL);
         datasource.setConfig("{}");
         datasource.setStatus(STATUS_ACTIVE);
         datasource.setCreatedBy(userId);
         datasource.setCreatedByName(username);
         datasourceMapper.insert(datasource);
-
-        Dataset dataset = new Dataset();
-        dataset.setTenantId(tenantId);
-        dataset.setDatasourceId(datasource.getId());
-        dataset.setName(name);
-        dataset.setEntity(ENTITY_UPLOAD);
-        dataset.setGrain(GRAIN_ROW);
-        dataset.setStatus(STATUS_ACTIVE);
-        dataset.setCreatedBy(userId);
-        dataset.setCreatedByName(username);
-        datasetMapper.insert(dataset);
-
-        String hash = sha256(content);
-        String version = "v" + hash.substring(0, 12);
-        LocalDate asOf = effectivePeriod == null ? null
-                : YearMonth.parse(effectivePeriod).atDay(1);
-        DatasetVersion datasetVersion = new DatasetVersion();
-        datasetVersion.setTenantId(tenantId);
-        datasetVersion.setDatasetId(dataset.getId());
-        datasetVersion.setVersion(version);
-        datasetVersion.setStatus(STATUS_RELEASED);
-        datasetVersion.setAsOf(asOf);
-        datasetVersion.setRowCount((long) parsed.rows().size());
-        datasetVersion.setFileHash(hash);
-        datasetVersion.setCreatedBy(userId);
-        datasetVersion.setCreatedByName(username);
-        datasetVersionMapper.insert(datasetVersion);
-
-        insertFieldMappings(tenantId, datasetVersion.getId(), parsed, packCode);
-        insertRows(tenantId, datasetVersion.getId(), parsed, packCode);
-
-        return new ImportResultVO(dataset.getId(), datasetVersion.getId(), version,
-                parsed.rows().size(), parsed.columns());
+        var version = datasetImportService.save(tenantId, userId, username, datasource.getId(), sheet);
+        return new ImportResultVO(version.datasetId(), version.id(), version.version(), sheet.rows().size(), columns);
     }
 
     /** Lists visible, non-empty sheet names in workbook order. */
@@ -260,7 +392,7 @@ public class ExcelImportService {
         }
     }
 
-    private ParsedSheet parse(byte[] content, String sheetName) {
+    private ParsedSheet parse(byte[] content, String sheetName, String importPeriod) {
         try (InputStream input = new ByteArrayInputStream(content);
              Workbook workbook = WorkbookFactory.create(input)) {
             Sheet sheet = selectSheet(workbook, sheetName);
@@ -286,6 +418,7 @@ public class ExcelImportService {
             }
 
             List<Map<String, String>> rows = new ArrayList<>();
+            List<Integer> sourceRows = new ArrayList<>();
             int lastRow = Math.min(sheet.getLastRowNum(), headerRowIndex + MAX_ROWS);
             for (int index = headerRowIndex + 1; index <= lastRow; index++) {
                 Row row = sheet.getRow(index);
@@ -303,14 +436,44 @@ public class ExcelImportService {
                 }
                 if (hasValue) {
                     rows.add(values);
+                    sourceRows.add(index + 1);
                 }
             }
-            return new ParsedSheet(sheet.getSheetName(), columns, headers, rows);
+            List<Integer> dateColumns = dateColumns(headers);
+            if (dateColumns.size() > 1) {
+                throw new IllegalArgumentException("business date column requires confirmation");
+            }
+            Integer dateColumn = dateColumns.isEmpty() ? null : dateColumns.getFirst();
+            var dateReview = BusinessDateResolver.resolve(sheet, headerRowIndex + 1, headers,
+                    dateColumn, dateColumn != null, importPeriod);
+            if (!dateReview.issues().isEmpty()) {
+                throw new IllegalArgumentException(formatDateIssues(dateReview.issues()));
+            }
+            return new ParsedSheet(sheet.getSheetName(), columns, headers, rows, dateReview.period(), sourceRows);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
             throw new IllegalArgumentException("unable to read workbook: " + e.getMessage());
         }
+    }
+
+    private static List<Integer> dateColumns(List<String> headers) {
+        List<Integer> columns = new ArrayList<>();
+        for (int index = 0; index < headers.size(); index++) {
+            String header = headers.get(index) == null ? "" : headers.get(index)
+                    .toLowerCase(Locale.ROOT).replace(" ", "");
+            if (header.contains("日期") || header.contains("期间") || header.contains("统计年月")
+                    || header.equals("date") || header.equals("period") || header.equals("年月")) {
+                columns.add(index + 1);
+            }
+        }
+        return columns;
+    }
+
+    private static String formatDateIssues(List<com.buukle.agent.insight.module.datasource.dto.WorkbookPreviewVO.Issue> issues) {
+        return issues.stream().map(issue -> issue.code()
+                        + (issue.row() == null ? "" : " row " + issue.row()))
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static Sheet selectSheet(Workbook workbook, String sheetName) {
@@ -341,9 +504,8 @@ public class ExcelImportService {
         return 0;
     }
 
-    private void insertFieldMappings(Long tenantId, Long versionId, ParsedSheet parsed,
-                                     String packCode) {
-        List<FieldMapping> batch = new ArrayList<>();
+    private List<FieldMappingVO> fieldMappings(ParsedSheet parsed, String packCode) {
+        List<FieldMappingVO> batch = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int index = 0; index < parsed.columns().size(); index++) {
             String physical = parsed.columns().get(index);
@@ -355,64 +517,15 @@ public class ExcelImportService {
             if (semantic == null || !seen.add(semantic)) {
                 semantic = SemanticFields.unmapped(index + 1, seen);
             }
-            FieldMapping mapping = new FieldMapping();
-            mapping.setTenantId(tenantId);
-            mapping.setDatasetVersionId(versionId);
-            mapping.setEntity(ENTITY_UPLOAD);
-            mapping.setSemanticField(semantic);
-            mapping.setPhysicalColumn(physical);
-            mapping.setLabel(label);
-            mapping.setDataType(DATA_TYPE_TEXT);
-            batch.add(mapping);
+            batch.add(new FieldMappingVO(semantic, physical, label, DATA_TYPE_TEXT, null, false));
         }
         for (String code : derivedFieldService.codes(packCode, parsed.sheetName())) {
             if (!seen.add(code)) {
                 continue;
             }
-            FieldMapping mapping = new FieldMapping();
-            mapping.setTenantId(tenantId);
-            mapping.setDatasetVersionId(versionId);
-            mapping.setEntity(ENTITY_UPLOAD);
-            mapping.setSemanticField(code);
-            mapping.setPhysicalColumn(code);
-            mapping.setLabel(code);
-            mapping.setDataType(DATA_TYPE_TEXT);
-            batch.add(mapping);
+            batch.add(new FieldMappingVO(code, code, code, DATA_TYPE_TEXT, null, false));
         }
-        if (!batch.isEmpty()) {
-            fieldMappingMapper.insertBatch(batch);
-        }
-    }
-
-    private void insertRows(Long tenantId, Long versionId, ParsedSheet parsed,
-                            String packCode) {
-        List<DatasetRow> batch = new ArrayList<>();
-        int rowNo = 1;
-        for (Map<String, String> row : parsed.rows()) {
-            try {
-                derivedFieldService.enrich(packCode, parsed.sheetName(), row);
-                DatasetRow entity = new DatasetRow();
-                entity.setTenantId(tenantId);
-                entity.setDatasetVersionId(versionId);
-                entity.setRowNo(rowNo++);
-                entity.setData(objectMapper.writeValueAsString(row));
-                batch.add(entity);
-            } catch (Exception e) {
-                throw new IllegalArgumentException("unable to serialize row " + rowNo);
-            }
-            if (batch.size() >= BATCH_SIZE) {
-                flushRows(batch);
-            }
-        }
-        flushRows(batch);
-    }
-
-    private void flushRows(List<DatasetRow> batch) {
-        if (batch.isEmpty()) {
-            return;
-        }
-        datasetRowMapper.insertBatch(batch);
-        batch.clear();
+        return batch;
     }
 
     private static String sha256(byte[] content) {
@@ -440,6 +553,7 @@ public class ExcelImportService {
     }
 
     private record ParsedSheet(String sheetName, List<String> columns, List<String> headers,
-                               List<Map<String, String>> rows) {
+                               List<Map<String, String>> rows, String period,
+                               List<Integer> sourceRows) {
     }
 }

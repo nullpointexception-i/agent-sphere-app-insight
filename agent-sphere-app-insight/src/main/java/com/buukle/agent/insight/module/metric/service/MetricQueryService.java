@@ -11,7 +11,12 @@ import com.buukle.agent.insight.module.metric.dto.MetricBreakdownVO;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
 import com.buukle.agent.insight.module.metric.dto.MetricSeriesVO;
 import com.buukle.agent.insight.module.metric.entity.Metric;
+import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.mapper.MetricMapper;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.PackBindingStatus;
+import com.buukle.agent.insight.pack.dto.PackBindingVO;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -25,6 +30,9 @@ import java.util.Set;
 public class MetricQueryService {
 
     private static final String AGG_SUM = "SUM";
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String LEGACY_METRIC_MESSAGE =
+            "legacy metric cannot be used for new calculations; select a current metric";
     private static final String AGG_RATIO = "RATIO";
     private static final int RATIO_SCALE = 4;
     private static final int BREAKDOWN_LIMIT = 50;
@@ -34,13 +42,24 @@ public class MetricQueryService {
     private final DatasetVersionMapper datasetVersionMapper;
     private final FieldMappingMapper fieldMappingMapper;
     private final DatasetRowMapper datasetRowMapper;
+    private final MetricDefinitionService packDefinitions;
+    private final PackBindingService packBindings;
 
     public MetricQueryService(MetricMapper metricMapper, DatasetVersionMapper datasetVersionMapper,
                               FieldMappingMapper fieldMappingMapper, DatasetRowMapper datasetRowMapper) {
+        this(metricMapper, datasetVersionMapper, fieldMappingMapper, datasetRowMapper, null, null);
+    }
+
+    @Autowired
+    public MetricQueryService(MetricMapper metricMapper, DatasetVersionMapper datasetVersionMapper,
+                              FieldMappingMapper fieldMappingMapper, DatasetRowMapper datasetRowMapper,
+                              MetricDefinitionService packDefinitions, PackBindingService packBindings) {
         this.metricMapper = metricMapper;
         this.datasetVersionMapper = datasetVersionMapper;
         this.fieldMappingMapper = fieldMappingMapper;
         this.datasetRowMapper = datasetRowMapper;
+        this.packDefinitions = packDefinitions;
+        this.packBindings = packBindings;
     }
 
     public DatasetVersion latestQueryable(Long tenantId) {
@@ -115,9 +134,19 @@ public class MetricQueryService {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
         }
+        if (packDefinitions != null && packBindings != null) {
+            List<PackBindingVO> active = packBindings.list(tenantId).stream()
+                    .filter(binding -> PackBindingStatus.ACTIVE.name().equals(binding.status()))
+                    .toList();
+            if (active.size() == 1) {
+                return packDefinitions.definitions(tenantId, active.getFirst().packCode()).stream()
+                        .map(MetricQueryService::packDefinition)
+                        .toList();
+            }
+        }
         return metricMapper.selectList(Wrappers.<Metric>lambdaQuery()
                         .in(Metric::getTenantId, 0L, tenantId)
-                        .eq(Metric::getStatus, "ACTIVE")
+                        .eq(Metric::getStatus, STATUS_ACTIVE)
                         .eq(Metric::getDeleteFlag, false)
                         .orderByAsc(Metric::getCode))
                 .stream()
@@ -126,6 +155,12 @@ public class MetricQueryService {
                         metric.getSource(), metric.getVersion(), metric.getDefinition(),
                         metric.getLimitations()))
                 .toList();
+    }
+
+    private static MetricDefinitionVO packDefinition(MetricDefinition definition) {
+        return new MetricDefinitionVO(definition.getMetricCode(), definition.getName(),
+                definition.getUnit(), definition.getAggregation(), definition.getFormula(),
+                definition.getVersion(), definition.getDefinition(), definition.getLimitations());
     }
 
     public MetricSeriesVO series(String code, Long datasetVersionId, Long tenantId) {        if (!StringUtils.hasText(code) || datasetVersionId == null || tenantId == null) {
@@ -210,6 +245,9 @@ public class MetricQueryService {
                 .last("LIMIT 1"));
         if (metric == null) {
             throw new IllegalArgumentException("unknown metric: " + code);
+        }
+        if (!STATUS_ACTIVE.equalsIgnoreCase(metric.getStatus())) {
+            throw new IllegalArgumentException(LEGACY_METRIC_MESSAGE);
         }
         return metric;
     }

@@ -7,12 +7,14 @@ import com.buukle.agent.insight.module.job.dto.JobVO;
 import com.buukle.agent.insight.module.job.entity.Job;
 import com.buukle.agent.insight.module.job.mapper.JobMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 /** Durable job queue backed by Postgres and {@code FOR UPDATE SKIP LOCKED}. */
 @Service
@@ -22,13 +24,19 @@ public class JobService {
     private static final int LIST_LIMIT = 50;
     private static final int CLAIM_TTL_SECONDS = 120;
 
+    private final String localOwner = UUID.randomUUID().toString();
     private final JobMapper jobMapper;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher events;
 
-    public JobService(JobMapper jobMapper, ObjectMapper objectMapper) {
+    public JobService(JobMapper jobMapper, ObjectMapper objectMapper,
+                      ApplicationEventPublisher events) {
         this.jobMapper = jobMapper;
         this.objectMapper = objectMapper;
+        this.events = events;
     }
+
+    public record MonthlyReportCancelledEvent(Long tenantId, Long jobId) { }
 
     public JobVO create(JobCreateDTO request, Long tenantId, Long userId, String username) {
         if (request == null || !StringUtils.hasText(request.type())) {
@@ -63,6 +71,23 @@ public class JobService {
         return toVO(job);
     }
 
+    /** Only the verified monthly report entry can enqueue a frozen report. No caller credentials in the queue. */
+    public Long enqueueMonthlyReport(Long reportId, Long tenantId, Long userId, String username) {
+        Job job = new Job();
+        job.setTenantId(tenantId);
+        job.setType(JobTypes.MONTHLY_REPORT);
+        job.setStatus(JobStatuses.QUEUED);
+        job.setPayload(objectMapper.createObjectNode().put("reportId", reportId).toString());
+        job.setMaxAttempts(1);
+        // The submitting process holds a short-lived SSO grant in memory. Other workers only reclaim expired work.
+        job.setLockedBy(localOwner);
+        job.setLockedUntil(LocalDateTime.now().plusSeconds(CLAIM_TTL_SECONDS));
+        job.setCreatedBy(userId);
+        job.setCreatedByName(username);
+        jobMapper.insert(job);
+        return job.getId();
+    }
+
     public List<JobVO> list(Long tenantId, String status) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
@@ -86,6 +111,9 @@ public class JobService {
         if (!JobStatuses.ACTIVE.contains(job.getStatus())) {
             throw new IllegalArgumentException("job is already finished");
         }
+        if (JobTypes.MONTHLY_REPORT.equals(job.getType())) {
+            events.publishEvent(new MonthlyReportCancelledEvent(tenantId, id));
+        }
         job.setStatus(JobStatuses.CANCELLED);
         job.setFinishedAt(LocalDateTime.now());
         jobMapper.updateById(job);
@@ -96,7 +124,7 @@ public class JobService {
     @Transactional
     public List<Job> claim(String workerId, int limit) {
         jobMapper.releaseStale();
-        List<Long> ids = jobMapper.selectClaimableIds(limit);
+        List<Long> ids = jobMapper.selectClaimableIds(limit, localOwner);
         LocalDateTime now = LocalDateTime.now();
         return ids.stream().map(id -> {
             Job job = jobMapper.selectById(id);

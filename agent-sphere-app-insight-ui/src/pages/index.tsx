@@ -14,10 +14,10 @@ import {
 import { useEffect, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
 import { PageShell } from '@/components/PageShell';
-import { usePeriod } from '@/context/PeriodContext';
+import { useMetricPeriod, usePeriod } from '@/context/PeriodContext';
 import {
+  getMetricPerformance,
   getOverview,
-  getPackMetricResults,
   type OverviewFinding,
   type OverviewVO,
   type PackMetricResult,
@@ -33,19 +33,19 @@ interface FindingRow {
 }
 
 const METRIC_LABEL_KEYS: Record<string, string> = {
-  REV: 'pages.overview.metric.revenue',
-  GM: 'pages.overview.metric.grossProfit',
-  CONTRIB: 'pages.overview.metric.contribution',
-  OTD: 'pages.overview.metric.onTimeRate',
-  AR: 'pages.overview.metric.receivable',
+  SALES_REVENUE: 'pages.overview.metric.revenue',
+  DIRECT_COST: 'pages.metrics.summary.breakdown.directCost',
+  GROSS_MARGIN: 'pages.profit.driver.grossMargin',
+  OPERATING_PROFIT: 'pages.profit.metric.operatingProfit',
+  EXPENSE_RATE: 'pages.profit.driver.opexRatio',
 };
 
 const METRIC_UNITS: Record<string, 'CNY' | 'RATIO'> = {
-  REV: 'CNY',
-  GM: 'CNY',
-  CONTRIB: 'CNY',
-  OTD: 'RATIO',
-  AR: 'CNY',
+  SALES_REVENUE: 'CNY',
+  DIRECT_COST: 'CNY',
+  GROSS_MARGIN: 'RATIO',
+  OPERATING_PROFIT: 'CNY',
+  EXPENSE_RATE: 'RATIO',
 };
 
 const DATA_NATURE_IMPORTED = 'IMPORTED';
@@ -58,6 +58,7 @@ export default function OverviewPage() {
   const user = shell.getUser();
   const token = shell.getToken();
   const { datasetVersionId, period } = usePeriod();
+  const { version } = useMetricPeriod();
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const [overview, setOverview] = useState<OverviewVO | null>(null);
   const [packResults, setPackResults] = useState<
@@ -102,17 +103,14 @@ export default function OverviewPage() {
   }, [token, datasetVersionId]);
 
   useEffect(() => {
-    if (!token || !period) return;
+    if (!token || !period || !version) return;
     let active = true;
-    getPackMetricResults(token, packCode, undefined, period)
+    getMetricPerformance(token, packCode, period, version)
       .then((items) => {
         if (!active) return;
         const map: Record<string, PackMetricResult> = {};
         for (const item of items) {
-          const existing = map[item.metricCode];
-          if (!existing || item.id > existing.id) {
-            map[item.metricCode] = item;
-          }
+          map[item.metricCode] = item;
         }
         setPackResults(map);
       })
@@ -122,12 +120,9 @@ export default function OverviewPage() {
     return () => {
       active = false;
     };
-  }, [token, packCode, period]);
+  }, [packCode, period, token, version]);
 
-  const metricValue = (code: string) =>
-    packResults[code]?.value ??
-    overview?.metrics?.find((item) => item.code === code)?.value ??
-    null;
+  const metricValue = (code: string) => packResults[code]?.value ?? null;
 
   const findings = overview?.findings ?? [];
   const rows: FindingRow[] = findings.map((item: OverviewFinding, index) => ({

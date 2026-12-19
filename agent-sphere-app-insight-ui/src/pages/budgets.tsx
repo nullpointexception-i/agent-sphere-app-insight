@@ -27,10 +27,10 @@ const NEXT: Record<string, { status: string; labelKey: string }> = {
   APPROVED: { status: 'CLOSED', labelKey: 'pages.budgets.close' },
 };
 
-const METRICS = ['REV', 'GM', 'CONTRIB', 'OTD', 'AR'].map((value) => ({
-  value,
-  label: value,
-}));
+const METRICS = [
+  { value: 'SALES_REVENUE', label: 'SALES_REVENUE' },
+  { value: 'OPERATING_PROFIT', label: 'OPERATING_PROFIT' },
+];
 
 export default function BudgetsPage() {
   const intl = useIntl();
@@ -43,7 +43,7 @@ export default function BudgetsPage() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    metricCode: 'REV',
+    metricCode: 'SALES_REVENUE',
     department: 'ALL',
     targetValue: 0,
     remark: '',

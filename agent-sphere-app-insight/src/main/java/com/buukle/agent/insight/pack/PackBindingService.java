@@ -21,8 +21,6 @@ import java.util.Map;
 @Service
 public class PackBindingService {
 
-    private static final String STATUS_ACTIVE = "ACTIVE";
-
     private final PackRegistry packRegistry;
     private final PackBindingMapper bindingMapper;
     private final ObjectMapper objectMapper;
@@ -90,8 +88,10 @@ public class PackBindingService {
             binding.setCreatedAt(now);
         }
         binding.setPackVersion(version);
-        binding.setStatus(STATUS_ACTIVE);
-        binding.setConfig(writeConfig(request == null ? null : request.config()));
+        binding.setStatus(PackBindingStatus.ACTIVE.name());
+        String config = request == null || request.config() == null
+                ? binding.getConfig() : writeConfig(request.config());
+        binding.setConfig(config);
         binding.setDeleteFlag(false);
         binding.setUpdatedBy(userId);
         binding.setUpdatedAt(now);

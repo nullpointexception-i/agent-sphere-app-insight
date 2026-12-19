@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.datasource.dto.ImportBatchVO;
 import com.buukle.agent.insight.module.datasource.dto.ImportFileVO;
 import com.buukle.agent.insight.module.datasource.dto.ImportSheetResultVO;
+import com.buukle.agent.insight.module.datasource.dto.SalesMapping;
+import com.buukle.agent.insight.module.datasource.dto.WorkbookPreviewVO.SalesSummary;
 import com.buukle.agent.insight.module.datasource.entity.ImportBatch;
 import com.buukle.agent.insight.module.datasource.entity.ImportFile;
 import com.buukle.agent.insight.module.datasource.entity.ImportResult;
@@ -17,6 +19,8 @@ import com.buukle.agent.insight.module.job.dto.JobVO;
 import com.buukle.agent.insight.module.job.service.JobService;
 import com.buukle.agent.insight.module.job.service.JobStatuses;
 import com.buukle.agent.insight.module.job.service.JobTypes;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -49,13 +53,15 @@ public class BatchImportService {
     private final ImportFileMapper fileMapper;
     private final ImportResultMapper resultMapper;
     private final JobService jobService;
+    private final ObjectMapper json;
 
     public BatchImportService(ImportBatchMapper batchMapper, ImportFileMapper fileMapper,
-                              ImportResultMapper resultMapper, JobService jobService) {
+                              ImportResultMapper resultMapper, JobService jobService, ObjectMapper json) {
         this.batchMapper = batchMapper;
         this.fileMapper = fileMapper;
         this.resultMapper = resultMapper;
         this.jobService = jobService;
+        this.json = json;
     }
 
     @Transactional
@@ -69,6 +75,13 @@ public class BatchImportService {
     public ImportBatchVO create(MultipartFile[] files, String period, boolean importAllSheets,
                                 String packCode, Boolean autoBindPack,
                                 Long tenantId, Long userId, String username) {
+        return create(files, period, importAllSheets, packCode, autoBindPack, tenantId, userId, username, null);
+    }
+
+    @Transactional
+    public ImportBatchVO create(MultipartFile[] files, String period, boolean importAllSheets,
+                                String packCode, Boolean autoBindPack, Long tenantId, Long userId,
+                                String username, SalesMapping[] mappings) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
         }
@@ -77,6 +90,9 @@ public class BatchImportService {
         }
         if (files.length > MAX_FILES) {
             throw new IllegalArgumentException("at most " + MAX_FILES + " files per batch");
+        }
+        if (mappings != null && mappings.length != files.length) {
+            throw new IllegalArgumentException("one review decision is required per file");
         }
         String effectivePeriod = normalizePeriod(period);
 
@@ -104,9 +120,9 @@ public class BatchImportService {
         batch.setUpdatedAt(now);
         batchMapper.insert(batch);
 
-        for (MultipartFile file : files) {
-            createFile(batch, file, effectivePeriod, importAllSheets, packCode,
-                    autoBindPack, userId, username);
+        for (int index = 0; index < files.length; index++) {
+            createFile(batch, files[index], effectivePeriod, importAllSheets, packCode,
+                    autoBindPack, userId, username, mappings == null ? null : mappings[index]);
         }
         refresh(batch.getId());
         return get(batch.getId(), tenantId);
@@ -114,13 +130,20 @@ public class BatchImportService {
 
     private void createFile(ImportBatch batch, MultipartFile source, String period,
                             boolean importAllSheets, String packCode, Boolean autoBindPack,
-                            Long userId, String username) {
+                            Long userId, String username, SalesMapping mapping) {
         String fileName = source.getOriginalFilename() == null
                 ? "workbook.xlsx" : source.getOriginalFilename();
         ImportFile file = new ImportFile();
         file.setBatchId(batch.getId());
         file.setTenantId(batch.getTenantId());
         file.setFileName(fileName);
+        if (mapping != null) {
+            if (mapping.sheet() == null || mapping.headerRow() == null || mapping.columns() == null
+                    || mapping.layout() == null || mapping.units() == null) {
+                throw new IllegalArgumentException("confirmed sales mapping is required");
+            }
+            file.setSalesMapping(encode(mapping));
+        }
         file.setContentType(source.getContentType());
         file.setSizeBytes(source.getSize());
         file.setStatus(ImportFileStatus.PENDING.name());
@@ -284,7 +307,7 @@ public class BatchImportService {
                 .collect(Collectors.groupingBy(ImportResult::getFileId));
     }
 
-    private static ImportBatchVO toVO(ImportBatch batch, List<ImportFile> files,
+    private ImportBatchVO toVO(ImportBatch batch, List<ImportFile> files,
                                       Map<Long, List<ImportResult>> results) {
         List<ImportFileVO> fileVOs = files.stream().map(file -> {
             List<ImportResult> rows = results.getOrDefault(file.getId(), List.of());
@@ -295,13 +318,16 @@ public class BatchImportService {
                             row.getRowCount() == null ? 0 : row.getRowCount(),
                             row.getStatus(), row.getMessage()))
                     .toList();
+            List<SalesSummary> monthlySummaries = decodeSalesSummaries(file.getSalesSummary());
             return new ImportFileVO(file.getId(), file.getFileName(),
                     file.getSizeBytes() == null ? 0 : file.getSizeBytes(),
                     file.getStatus(), file.getMessage(),
                     file.getSheetsTotal() == null ? 0 : file.getSheetsTotal(),
                     file.getSheetsSucceeded() == null ? 0 : file.getSheetsSucceeded(),
                     file.getSheetsFailed() == null ? 0 : file.getSheetsFailed(),
-                    file.getJobId(), sheetVOs);
+                    file.getJobId(), sheetVOs,
+                    monthlySummaries.size() == 1 ? monthlySummaries.getFirst() : null,
+                    monthlySummaries);
         }).toList();
         return new ImportBatchVO(batch.getId(), batch.getStatus(),
                 batch.getTotalFiles() == null ? 0 : batch.getTotalFiles(),
@@ -310,6 +336,51 @@ public class BatchImportService {
                 Boolean.TRUE.equals(batch.getImportAllSheets()),
                 batch.getPeriod(), batch.getMessage(), batch.getCreatedByName(),
                 batch.getCreatedAt(), batch.getFinishedAt(), fileVOs);
+    }
+
+    public SalesMapping salesMapping(ImportFile file) {
+        return decode(file.getSalesMapping(), SalesMapping.class);
+    }
+
+    public void recordSalesSummary(ImportFile file, SalesSummary summary) {
+        recordSalesSummaries(file, summary == null ? Collections.emptyList() : List.of(summary));
+    }
+
+    public void recordSalesSummaries(ImportFile file, List<SalesSummary> summaries) {
+        file.setSalesSummary(encode(summaries == null ? Collections.emptyList() : summaries));
+    }
+
+    private List<SalesSummary> decodeSalesSummaries(String value) {
+        if (value == null) {
+            return Collections.emptyList();
+        }
+        try {
+            if (value.trim().startsWith("[")) {
+                return json.readValue(value, json.getTypeFactory().constructCollectionType(List.class,
+                        SalesSummary.class));
+            }
+            SalesSummary summary = json.readValue(value, SalesSummary.class);
+            return summary == null ? Collections.emptyList() : List.of(summary);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("invalid workbook review", e);
+        }
+    }
+
+    private String encode(Object value) {
+        try {
+            return json.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("invalid workbook review", e);
+        }
+    }
+
+    private <T> T decode(String value, Class<T> type) {
+        if (value == null) return null;
+        try {
+            return json.readValue(value, type);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("invalid workbook review", e);
+        }
     }
 
     private static void validateFile(MultipartFile file) {

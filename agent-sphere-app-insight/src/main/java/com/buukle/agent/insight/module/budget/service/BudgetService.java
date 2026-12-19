@@ -5,10 +5,14 @@ import com.buukle.agent.insight.module.budget.dto.BudgetCreateDTO;
 import com.buukle.agent.insight.module.budget.dto.BudgetVO;
 import com.buukle.agent.insight.module.budget.entity.Budget;
 import com.buukle.agent.insight.module.budget.mapper.BudgetMapper;
+import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
 import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
 import com.buukle.agent.insight.module.dataset.service.DatasetService;
-import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
-import com.buukle.agent.insight.module.metric.service.MetricQueryService;
+import com.buukle.agent.insight.module.metric.entity.MetricResult;
+import com.buukle.agent.insight.module.metric.service.MetricResultService;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.PackBindingStatus;
+import com.buukle.agent.insight.pack.dto.PackBindingVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -34,13 +38,15 @@ public class BudgetService {
 
     private final BudgetMapper budgetMapper;
     private final DatasetService datasetService;
-    private final MetricQueryService metricQueryService;
+    private final MetricResultService metricResults;
+    private final PackBindingService packBindings;
 
     public BudgetService(BudgetMapper budgetMapper, DatasetService datasetService,
-                         MetricQueryService metricQueryService) {
+                         MetricResultService metricResults, PackBindingService packBindings) {
         this.budgetMapper = budgetMapper;
         this.datasetService = datasetService;
-        this.metricQueryService = metricQueryService;
+        this.metricResults = metricResults;
+        this.packBindings = packBindings;
     }
 
     public List<BudgetVO> list(Integer year, Long datasetVersionId, Long tenantId) {
@@ -108,21 +114,35 @@ public class BudgetService {
     }
 
     private BudgetVO toVO(Budget budget, Long datasetVersionId, Long tenantId) {
-        BigDecimal actual = null;
-        if (datasetVersionId != null) {
-            try {
-                MetricResultVO result = metricQueryService.query(
-                        budget.getMetricCode(), datasetVersionId, tenantId);
-                actual = result.value();
-            } catch (IllegalArgumentException ignored) {
-                // The metric is not mapped for this dataset version yet.
-            }
-        }
+        BigDecimal actual = currentActual(budget.getMetricCode(), datasetVersionId, tenantId);
         BigDecimal variance = actual == null || budget.getTargetValue() == null ? null
                 : actual.subtract(budget.getTargetValue());
         return new BudgetVO(budget.getId(), budget.getBudgetYear(), budget.getDepartment(),
                 budget.getMetricCode(), budget.getTargetValue(), actual, variance,
                 budget.getVersion(), budget.getStatus(), budget.getRemark(),
                 budget.getCreatedAt());
+    }
+
+    private BigDecimal currentActual(String metricCode, Long datasetVersionId, Long tenantId) {
+        if (datasetVersionId == null) {
+            return null;
+        }
+        DatasetVersionVO version;
+        try {
+            version = datasetService.version(datasetVersionId, tenantId);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+        List<PackBindingVO> active = packBindings.list(tenantId).stream()
+                .filter(binding -> PackBindingStatus.ACTIVE.name().equals(binding.status()))
+                .toList();
+        if (active.size() != 1) {
+            return null;
+        }
+        return metricResults.list(tenantId, active.getFirst().packCode(), metricCode,
+                        datasetVersionId, version.businessMonth()).stream()
+                .map(MetricResult::getValue)
+                .findFirst()
+                .orElse(null);
     }
 }

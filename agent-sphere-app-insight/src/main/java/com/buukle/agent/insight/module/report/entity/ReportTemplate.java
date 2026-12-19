@@ -17,11 +17,19 @@ public class ReportTemplate {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long tenantId;
+    private String templateKey;
     private String name;
+    private String perspective;
     private String scope;
 
     @TableField(typeHandler = JsonbTypeHandler.class)
     private String sections;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String sectionTitles;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String displayParams;
 
     private String status;
     private Integer version;

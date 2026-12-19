@@ -13,5 +13,7 @@ public record ImportFileVO(
         int sheetsSucceeded,
         int sheetsFailed,
         Long jobId,
-        List<ImportSheetResultVO> results) {
+        List<ImportSheetResultVO> results,
+        WorkbookPreviewVO.SalesSummary salesSummary,
+        List<WorkbookPreviewVO.SalesSummary> monthlySummaries) {
 }

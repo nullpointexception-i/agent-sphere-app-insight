@@ -10,6 +10,6 @@ public record PackMetricSeriesVO(
         String unit,
         List<Point> points) {
 
-    public record Point(String period, BigDecimal value, Long datasetVersionId) {
+    public record Point(String period, BigDecimal value, Long datasetVersionId, Long resultId) {
     }
 }

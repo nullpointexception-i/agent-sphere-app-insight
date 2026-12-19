@@ -10,7 +10,15 @@ public record JobPayload(
         Long importFileId,
         Boolean importAllSheets,
         String packCode,
-        Boolean autoBindPack) {
+        Boolean autoBindPack,
+        Long reportId) {
+
+    public JobPayload(Long datasetVersionId, String period, String scope, Long datasourceId,
+                      Long batchId, Long importFileId, Boolean importAllSheets, String packCode,
+                      Boolean autoBindPack) {
+        this(datasetVersionId, period, scope, datasourceId, batchId, importFileId,
+                importAllSheets, packCode, autoBindPack, null);
+    }
 
     public JobPayload(Long datasetVersionId, String period, String scope, Long datasourceId,
                       Long batchId, Long importFileId, Boolean importAllSheets) {

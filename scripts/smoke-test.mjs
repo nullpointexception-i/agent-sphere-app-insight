@@ -7,6 +7,10 @@
 //   INSIGHT_BASE_URL  default http://localhost:8082
 //   AS_TOKEN          optional AS access token; enables authenticated checks
 //   DATASET_VERSION_ID optional dataset version for data-dependent checks
+//   AS_BASE_URL       default http://localhost:8080 (direct introspect contract check)
+//   AS_SERVICE_TOKEN  default dev-service-token
+//   AS_HMAC_SECRET    default dev-hmac-secret
+import { createHash, createHmac } from 'node:crypto';
 
 const baseUrl = (process.env.INSIGHT_BASE_URL ?? 'http://localhost:8082').replace(
   /\/+$/,
@@ -84,6 +88,64 @@ if (!token) {
   } else {
     console.log('SKIP dataset checks (set DATASET_VERSION_ID to enable)');
   }
+}
+
+// Identity contract checks against the REAL AS (not fixtures).
+// Contract source: backend AGENTS.md "Identity" — required claims active,
+// userId, tenantId, tenantStatus, roles, expiresAt. A reachable endpoint that
+// drops a contracted field (e.g. expiresAt=null) must fail here, not in
+// late acceptance.
+function assertContract(name, ok, detail) {
+  if (ok) {
+    console.log(`PASS contract:${name}`);
+  } else {
+    failures += 1;
+    console.log(`FAIL contract:${name} ${detail}`);
+  }
+}
+
+if (token) {
+  const asBaseUrl = (process.env.AS_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '');
+  const serviceToken = process.env.AS_SERVICE_TOKEN ?? 'dev-service-token';
+  const hmacSecret = process.env.AS_HMAC_SECRET ?? 'dev-hmac-secret';
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const timestamp = Math.floor(Date.now() / 1000);
+  // Signature encoding mirrors AsIntrospectClient: hex sha256(token), base64 HMAC.
+  const signature = createHmac('sha256', hmacSecret)
+    .update(`${tokenHash}:${timestamp}`)
+    .digest('base64');
+  try {
+    const response = await fetch(`${asBaseUrl}/api/v1/auth/introspect`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-AS-Service': 'insight',
+        'X-AS-Service-Token': serviceToken,
+        'X-AS-Ts': String(timestamp),
+        'X-AS-Signature': signature,
+      },
+    });
+    const claims = await response.json().catch(() => null);
+    assertContract('introspect reachable', response.ok && claims, `HTTP ${response.status}`);
+    if (claims) {
+      assertContract('active', claims.active === true, `active=${claims.active}`);
+      assertContract('userId', Boolean(claims.userId), 'userId missing');
+      assertContract('tenantId', Boolean(claims.tenantId), 'tenantId missing');
+      assertContract('tenantStatus', claims.tenantStatus === 'ACTIVE', `tenantStatus=${claims.tenantStatus}`);
+      assertContract('roles array', Array.isArray(claims.roles), 'roles missing or not an array');
+      const expiry = claims.expiresAt ? Date.parse(claims.expiresAt) : NaN;
+      assertContract(
+        'expiresAt future',
+        Number.isFinite(expiry) && expiry > Date.now(),
+        `expiresAt=${claims.expiresAt ?? 'null'} (contract requires a non-null future expiry)`,
+      );
+    }
+  } catch (error) {
+    failures += 1;
+    console.log(`FAIL contract:introspect ${error.message}`);
+  }
+} else {
+  console.log('SKIP contract checks (set AS_TOKEN to enable)');
 }
 
 if (failures > 0) {

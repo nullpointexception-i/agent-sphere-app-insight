@@ -9,6 +9,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -18,23 +21,45 @@ import static org.mockito.Mockito.when;
 class MetricDefinitionServiceTest {
 
     private final MetricDefinitionMapper mapper = mock(MetricDefinitionMapper.class);
-    private final MetricDefinitionService service = new MetricDefinitionService(mapper);
+    private MetricDefinitionService service;
     private PackRegistry registry;
 
     @BeforeEach
     void setUp() {
         registry = new PackRegistry(new DefaultResourceLoader());
         registry.load();
+        service = new MetricDefinitionService(mapper, registry);
     }
 
     @Test
-    void syncsEveryMetricDeclaredByPack() {
-        PackManifest manifest = registry.require("manufacturing");
-        when(mapper.selectOne(any())).thenReturn(null);
+    void hidesLegacyDefinitionsFromTheCurrentMetricCatalog() {
+        MetricDefinition legacy = definition("REV", "LEGACY");
+        MetricDefinition current = definition("SALES_REVENUE", "REGISTERED");
+        current.setStatus("ACTIVE");
+        when(mapper.selectList(any())).thenReturn(List.of(legacy, current));
 
-        service.sync(1L, "manufacturing", manifest);
+        List<MetricDefinition> definitions = service.definitions(1L, "manufacturing");
 
-        verify(mapper, times(manifest.metrics().size()))
-                .insert(any(MetricDefinition.class));
+        assertEquals(List.of("SALES_REVENUE"), definitions.stream()
+                .map(MetricDefinition::getMetricCode).toList());
+    }
+
+    @Test
+    void hidesRetiredRegisteredDefinitionsFromTheCurrentMetricCatalog() {
+        MetricDefinition retired = definition("SALES_REVENUE", "REGISTERED");
+        retired.setStatus("LEGACY");
+        when(mapper.selectList(any())).thenReturn(List.of(retired));
+
+        List<MetricDefinition> definitions = service.definitions(1L, "manufacturing");
+
+        assertEquals(List.of(), definitions);
+    }
+
+    private static MetricDefinition definition(String code, String kind) {
+        MetricDefinition definition = new MetricDefinition();
+        definition.setMetricCode(code);
+        definition.setKind(kind);
+        definition.setDeleteFlag(false);
+        return definition;
     }
 }

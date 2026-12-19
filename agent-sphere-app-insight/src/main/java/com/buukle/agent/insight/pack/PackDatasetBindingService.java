@@ -14,8 +14,6 @@ import java.util.List;
 @Service
 public class PackDatasetBindingService {
 
-    private static final String STATUS_ACTIVE = "ACTIVE";
-
     private final PackDatasetBindingMapper bindingMapper;
 
     public PackDatasetBindingService(PackDatasetBindingMapper bindingMapper) {
@@ -52,7 +50,7 @@ public class PackDatasetBindingService {
         binding.setDatasetVersionId(datasetVersionId);
         binding.setGrain(grain);
         binding.setPeriodField(periodField);
-        binding.setStatus(STATUS_ACTIVE);
+        binding.setStatus(PackBindingStatus.ACTIVE.name());
         binding.setDeleteFlag(false);
         binding.setUpdatedAt(now);
         if (binding.getId() == null) {

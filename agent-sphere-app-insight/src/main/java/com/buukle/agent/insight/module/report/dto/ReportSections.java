@@ -15,7 +15,7 @@ public final class ReportSections {
     }
 
     public static List<String> normalize(List<String> sections) {
-        if (sections == null || sections.isEmpty()) {
+        if (sections == null) {
             return ALL;
         }
         List<String> normalized = sections.stream()
@@ -23,6 +23,9 @@ public final class ReportSections {
                 .map(section -> section.trim().toUpperCase())
                 .distinct()
                 .toList();
-        return normalized.isEmpty() ? ALL : normalized;
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("at least one report section is required");
+        }
+        return normalized;
     }
 }

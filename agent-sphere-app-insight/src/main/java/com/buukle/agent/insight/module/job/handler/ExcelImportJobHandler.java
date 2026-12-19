@@ -81,17 +81,19 @@ public class ExcelImportJobHandler implements JobHandler {
             failFile(file, "uploaded file content is missing");
             return;
         }
+        var sales = batchImportService.salesMapping(file);
         boolean importAllSheets = Boolean.TRUE.equals(payload.importAllSheets());
         PackManifest packManifest;
         try {
-            packManifest = resolvePack(payload);
+            packManifest = sales == null ? resolvePack(payload) : null;
         } catch (RuntimeException e) {
             failFile(file, e.getMessage());
             return;
         }
         List<String> sheets;
         try {
-            sheets = excelImportService.listDataSheets(content, importAllSheets);
+            sheets = sales == null ? excelImportService.listDataSheets(content, importAllSheets)
+                    : List.of(sales.sheet());
         } catch (IllegalArgumentException e) {
             failFile(file, e.getMessage());
             return;
@@ -105,34 +107,96 @@ public class ExcelImportJobHandler implements JobHandler {
         String baseName = stripExtension(file.getFileName());
         int succeeded = 0;
         int failed = 0;
-        for (int index = 0; index < sheets.size(); index++) {
-            String sheet = sheets.get(index);
+        if (sales != null) {
             if (jobService.isCancelled(job.getId())) {
                 failFile(file, "cancelled");
                 return;
             }
-            String datasetName = sheets.size() > 1
-                    ? baseName + " / " + sheet : baseName;
             try {
-                ImportResultVO imported = excelImportService.importWorkbook(
-                        content, file.getFileName(), datasetName, sheet, payload.period(),
-                        file.getTenantId(), file.getCreatedBy(), file.getCreatedByName(),
-                        payload.packCode());
-                bindPackSheet(file, payload.packCode(), packManifest, sheet, imported);
-                recordResult(file, sheet, ImportResultStatus.SUCCEEDED, imported, null);
-                succeeded++;
+                if (sales.fulfillment()) {
+                    var months = excelImportService.importFulfillment(content, file.getFileName(), sales, payload.period(),
+                            file.getTenantId(), file.getCreatedBy(), file.getCreatedByName());
+                    file.setSheetsTotal(months.size());
+                    for (var month : months) {
+                        String label = months.size() == 1 ? sales.sheet() : sales.sheet() + " / " + month.period();
+                        recordResult(file, label, ImportResultStatus.SUCCEEDED, month.version(), null);
+                    }
+                    succeeded = months.size();
+                } else if (sales.cost()) {
+                    var cost = excelImportService.importCost(content, file.getFileName(), sales, payload.period(),
+                            file.getTenantId(), file.getCreatedBy(), file.getCreatedByName());
+                    recordResult(file, sales.sheet(), ImportResultStatus.SUCCEEDED, cost, null);
+                    succeeded = 1;
+                } else if (sales.finance()) {
+                    var imported = excelImportService.importFinanceByMonth(content, file.getFileName(), sales,
+                            payload.period(), file.getTenantId(), file.getCreatedBy(), file.getCreatedByName());
+                    file.setSheetsTotal(imported.size());
+                    for (var monthly : imported) {
+                        String name = imported.size() == 1 ? sales.sheet() : sales.sheet() + " / " + monthly.period();
+                        recordResult(file, name, ImportResultStatus.SUCCEEDED, monthly.version(), null);
+                    }
+                    succeeded = imported.size();
+                } else if (sales.budget()) {
+                    var imported = excelImportService.importBudgetByMonth(content, file.getFileName(), sales,
+                            payload.period(), file.getTenantId(), file.getCreatedBy(), file.getCreatedByName());
+                    file.setSheetsTotal(imported.size());
+                    for (var monthly : imported) {
+                        String name = imported.size() == 1 ? sales.sheet() : sales.sheet() + " / " + monthly.period();
+                        recordResult(file, name, ImportResultStatus.SUCCEEDED, monthly.version(), null);
+                    }
+                    succeeded = imported.size();
+                } else {
+                    List<ExcelImportService.MonthlySalesImport> imported = excelImportService.importSalesByMonth(
+                            content, file.getFileName(), sales, payload.period(), file.getTenantId(),
+                            file.getCreatedBy(), file.getCreatedByName());
+                    file.setSheetsTotal(imported.size());
+                    batchImportService.recordSalesSummaries(file,
+                            imported.stream().map(ExcelImportService.MonthlySalesImport::summary).toList());
+                    for (var monthly : imported) {
+                        String resultSheet = imported.size() == 1
+                                ? sales.sheet() : sales.sheet() + " / " + monthly.summary().period();
+                        recordResult(file, resultSheet,
+                                ImportResultStatus.SUCCEEDED, monthly.version(), null);
+                    }
+                    succeeded = imported.size();
+                }
             } catch (Exception e) {
-                recordResult(file, sheet, ImportResultStatus.FAILED, null, e.getMessage());
-                failed++;
+                recordResult(file, sales.sheet(), ImportResultStatus.FAILED, null, e.getMessage());
+                failed = 1;
             }
-            file.setSheetsSucceeded(succeeded);
-            file.setSheetsFailed(failed);
-            file.setUpdatedAt(LocalDateTime.now());
-            fileMapper.updateById(file);
-            int progress = PROGRESS_START + (index + 1) * PROGRESS_SPAN / sheets.size();
-            jobService.progress(job.getId(), progress,
-                    "processed " + (index + 1) + "/" + sheets.size() + " sheet(s)");
+        } else {
+            for (int index = 0; index < sheets.size(); index++) {
+                String sheet = sheets.get(index);
+                if (jobService.isCancelled(job.getId())) {
+                    failFile(file, "cancelled");
+                    return;
+                }
+                String datasetName = sheets.size() > 1
+                        ? baseName + " / " + sheet : baseName;
+                try {
+                    ImportResultVO imported = excelImportService.importWorkbook(content, file.getFileName(), datasetName,
+                            sheet, payload.period(), file.getTenantId(), file.getCreatedBy(), file.getCreatedByName(),
+                            payload.packCode());
+                    bindPackSheet(file, payload.packCode(), packManifest, sheet, imported);
+                    recordResult(file, sheet, ImportResultStatus.SUCCEEDED, imported, null);
+                    succeeded++;
+                } catch (Exception e) {
+                    recordResult(file, sheet, ImportResultStatus.FAILED, null, e.getMessage());
+                    failed++;
+                }
+                file.setSheetsSucceeded(succeeded);
+                file.setSheetsFailed(failed);
+                file.setUpdatedAt(LocalDateTime.now());
+                fileMapper.updateById(file);
+                int progress = PROGRESS_START + (index + 1) * PROGRESS_SPAN / sheets.size();
+                jobService.progress(job.getId(), progress,
+                        "processed " + (index + 1) + "/" + sheets.size() + " sheet(s)");
+            }
         }
+        file.setSheetsSucceeded(succeeded);
+        file.setSheetsFailed(failed);
+        file.setUpdatedAt(LocalDateTime.now());
+        fileMapper.updateById(file);
 
         String finalStatus;
         if (succeeded == 0) {

@@ -7,6 +7,8 @@ public final class JobTypes {
 
     public static final String FINDING_SCAN = "FINDING_SCAN";
     public static final String REPORT_BUILD = "REPORT_BUILD";
+    // Internal only: never accepted by the generic job submission endpoint.
+    public static final String MONTHLY_REPORT = "MONTHLY_REPORT";
     public static final String JDBC_SYNC = "JDBC_SYNC";
     public static final String EXCEL_IMPORT = "EXCEL_IMPORT";
 

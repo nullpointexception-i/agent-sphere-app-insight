@@ -39,6 +39,32 @@ public class MetricBenchmarkService {
                 .toList();
     }
 
+    /** Resolve only active, tenant-owned benchmarks that cover the report period and scope. */
+    public List<MetricBenchmarkVO> applicable(Long tenantId, String packCode, String metricCode,
+                                              String scopeType, String scopeKey, String period) {
+        if (tenantId == null || !StringUtils.hasText(metricCode) || !StringUtils.hasText(period)) {
+            throw new IllegalArgumentException("tenant, metricCode and period are required");
+        }
+        return mapper.selectList(Wrappers.<MetricBenchmark>lambdaQuery()
+                        .eq(MetricBenchmark::getTenantId, tenantId)
+                        .eq(MetricBenchmark::getMetricCode, metricCode)
+                        .eq(MetricBenchmark::getScopeType, StringUtils.hasText(scopeType) ? scopeType : "ALL")
+                        .eq(scopeKey != null, MetricBenchmark::getScopeKey, scopeKey)
+                        .isNull(scopeKey == null, MetricBenchmark::getScopeKey)
+                        .eq(MetricBenchmark::getStatus, STATUS_ACTIVE)
+                        .eq(MetricBenchmark::getDeleteFlag, false)
+                        .orderByDesc(MetricBenchmark::getId))
+                .stream()
+                .filter(item -> covers(item, period))
+                .map(MetricBenchmarkService::toVO)
+                .toList();
+    }
+
+    private static boolean covers(MetricBenchmark benchmark, String period) {
+        return benchmark.getStartPeriod() != null && benchmark.getStartPeriod().compareTo(period) <= 0
+                && (benchmark.getEndPeriod() == null || benchmark.getEndPeriod().compareTo(period) >= 0);
+    }
+
     @Transactional
     public MetricBenchmarkVO create(MetricBenchmarkCreateDTO request, Long tenantId,
                                     Long userId, String username) {

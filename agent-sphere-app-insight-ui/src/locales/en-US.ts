@@ -1,5 +1,7 @@
 export default {
   'common.unit.yuan': 'CNY',
+  'common.unit.day': 'days',
+  'common.unit.line': 'lines',
   'pages.overview.title': 'Operations Analysis',
   'pages.overview.description':
     'Review key metrics, items to verify, and reports for the imported dataset.',
@@ -155,7 +157,283 @@ export default {
     'Findings, evidence, and status transitions appear once insight-api is connected.',
   'pages.reports.title': 'Operations Reports',
   'pages.reports.description':
-    'Generate, export, and archive reports by period and department.',
+    'Select a business month with data and a perspective, then review the chapter outline.',
+  'pages.reports.outline.title': 'Chapter outline',
+  'pages.reports.outline.month': 'Report month',
+  'pages.reports.outline.noMonths':
+    'No business month has data. Publish a dataset first.',
+  'pages.reports.outline.pickMonth': 'Select a business month with data.',
+  'pages.reports.outline.perspective': 'Report perspective',
+  'pages.reports.outline.ENTERPRISE': 'Enterprise',
+  'pages.reports.outline.SALES': 'Sales',
+  'pages.reports.outline.MANUFACTURING': 'Manufacturing',
+  'pages.reports.outline.scope':
+    'Enterprise figures: the perspective changes the analysis, not which data is included or how it is allocated.',
+  'pages.reports.outline.included.title': 'Metrics queued for this report',
+  'pages.reports.outline.included.result':
+    '{period} · {code} result #{result} · version #{version} · scope {scope} · {value} {unit}',
+  'pages.reports.outline.included.withdraw': 'Withdraw',
+  'pages.reports.outline.included.conflict':
+    'The current month, version or perspective cannot use this result. Return to its selection or withdraw it before choosing another result.',
+  'pages.reports.outline.pickView': 'Select a report perspective.',
+  'pages.reports.outline.loadFailed':
+    'Could not load report perspectives. Reload to try again.',
+  'pages.reports.outline.selected': 'Selected {count} / {total} chapters',
+  'pages.reports.outline.confirm': 'Confirm outline',
+  'pages.reports.outline.confirmed': 'Confirmed outline',
+  'pages.reports.outline.summary': '{period} · {view} · {count} chapters',
+  'pages.reports.outline.notGenerated':
+    'The outline is valid. No monthly report has been generated yet.',
+  'pages.reports.assistant.title': 'Describe an outline change',
+  'pages.reports.assistant.instruction': 'Outline adjustment request',
+  'pages.reports.assistant.example':
+    'Example: Add the top five products by revenue and rename Order Value to Basket performance',
+  'pages.reports.assistant.preview': 'Preview changes',
+  'pages.reports.assistant.cancel': 'Cancel suggestion',
+  'pages.reports.assistant.hint':
+    'AgentSphere can suggest chapters, titles, order and available rankings. Do not enter sensitive data. Applying changes only edits this outline; it does not save a template or generate a report.',
+  'pages.reports.assistant.changes': 'Outline changes',
+  'pages.reports.assistant.summary':
+    '{period} · Data version #{version} · Current: {before} chapters → Suggested: {after}',
+  'pages.reports.assistant.chapter': 'Chapter {position} · {title}',
+  'pages.reports.assistant.none': 'None',
+  'pages.reports.assistant.apply': 'Apply to this outline',
+  'pages.reports.assistant.denied':
+    'You are not authorized to adjust the outline. Your selection is unchanged.',
+  'pages.reports.assistant.outdated':
+    'Check the outline, template and data version, then try again.',
+  'pages.reports.assistant.notConfigured':
+    'The outline assistant has not been configured and approved. You can still edit manually.',
+  'pages.reports.assistant.timeout':
+    'The suggestion timed out. Your outline is unchanged and can be edited manually.',
+  'pages.reports.assistant.unsupported':
+    'No supported change was recognized. Check chapters and rankings or edit manually.',
+  'pages.reports.assistant.failed':
+    'Could not verify the suggestion. Your outline is unchanged and can be edited manually.',
+  'pages.reports.rank.title': 'Sales rankings (optional)',
+  'pages.reports.rank.generationHint':
+    'Rankings confirmed. To generate a report with these rankings, select only Order Value and confirm again.',
+  'pages.reports.rank.product_code': 'Product',
+  'pages.reports.rank.sales_channel': 'Sales channel',
+  'pages.reports.rank.SALES_REVENUE': 'Revenue',
+  'pages.reports.rank.REFUND_RATE': 'Refund rate (amount)',
+  'pages.reports.rank.limit': 'Ranking size',
+  'pages.reports.rank.top': '{period} · {dimension} · {metric} · Top {limit}',
+  'pages.reports.rank.none':
+    'No complete sales fields for ranking in this version.',
+  'pages.reports.rank.loadFailed':
+    'Could not load sales rankings for this version.',
+  'pages.reports.rank.unavailable':
+    'Some selected rankings need fields missing in this version. Switch versions or remove unavailable rankings.',
+  'pages.reports.rank.remove': 'Remove unavailable rankings',
+  'pages.reports.rank.online':
+    'Verify online · Select a product or channel to inspect its paid order lines',
+  'pages.reports.rank.orders': '{key} · Paid orders',
+  'pages.reports.rank.source':
+    '{period} · Monthly version #{release} · Sales table version #{sales}',
+  'pages.reports.rank.denied':
+    'You do not have permission to view order details.',
+  'pages.reports.rank.failed':
+    'Could not verify order details for this report. Reopen the group to try again.',
+  'pages.reports.rank.invalid': 'Could not read the rankings in this report.',
+  'pages.reports.rank.gross': 'Gross GMV (CNY)',
+  'pages.reports.rank.refund': 'Refunds (CNY)',
+  'pages.reports.rank.row': 'Source row',
+  'pages.reports.rank.order': 'Order number',
+  'pages.reports.rank.revenue': 'CNY {value}',
+  'pages.reports.rank.zero': 'Not calculable (zero gross GMV)',
+  'pages.reports.rank.cost.title': 'Direct cost rankings (optional)',
+  'pages.reports.rank.cost.product_code': 'Product',
+  'pages.reports.rank.cost.DIRECT_COST': 'Direct cost',
+  'pages.reports.rank.cost.limit': 'Ranking size',
+  'pages.reports.rank.cost.none':
+    'No complete product cost evidence is available.',
+  'pages.reports.rank.cost.unavailable':
+    'Product cost fields are missing in this version.',
+  'pages.reports.rank.cost.remove': 'Remove unavailable ranking',
+  'pages.reports.rank.cost.online':
+    'Verify online · Select a product or expense account to inspect its source rows',
+  'pages.reports.rank.cost.source':
+    '{period} · Monthly version #{release} · {file} / {sheet} · Source version #{version}',
+  'pages.reports.rank.cost.formula':
+    'Sum materials, labor and manufacturing overhead by product.',
+  'pages.reports.rank.cost.rows': 'Product cost rows',
+  'pages.reports.rank.cost.denied':
+    'You do not have permission to view cost rows.',
+  'pages.reports.rank.cost.failed':
+    'Could not verify cost rows for this report.',
+  'pages.reports.rank.cost.invalid':
+    'Could not read the cost ranking snapshot.',
+  'pages.reports.rank.cost.zero': 'Not calculable',
+  'pages.reports.rank.cost.material': 'Materials',
+  'pages.reports.rank.cost.labor': 'Labor',
+  'pages.reports.rank.cost.overhead': 'Manufacturing overhead',
+  'pages.reports.rank.cost.row': 'Source row',
+  'pages.reports.rank.expense.title': 'Expense structure rankings (optional)',
+  'pages.reports.rank.expense.expense_category': 'Expense account',
+  'pages.reports.rank.expense.VARIABLE_COST': 'Variable cost',
+  'pages.reports.rank.expense.limit': 'Ranking size',
+  'pages.reports.rank.expense.none':
+    'No variable expense composition is available.',
+  'pages.reports.rank.expense.unavailable':
+    'Expense account evidence is missing in this version.',
+  'pages.reports.rank.expense.remove': 'Remove unavailable ranking',
+  'pages.reports.rank.expense.formula':
+    'Includes six variable expenses; excludes management, total and duplicate service rows.',
+  'pages.reports.rank.expense.rows': 'Expense source rows',
+  'pages.reports.rank.expense.denied':
+    'You do not have permission to view expense rows.',
+  'pages.reports.rank.expense.failed':
+    'Could not verify expense rows for this report.',
+  'pages.reports.rank.expense.invalid':
+    'Could not read the expense ranking snapshot.',
+  'pages.reports.rank.expense.row': 'Source row',
+  'pages.reports.rank.expense.subject': 'Expense account',
+  'pages.reports.rank.expense.type': 'Account type',
+  'pages.reports.rank.expense.amount': 'Amount (CNY)',
+  'pages.reports.rank.formula.SALES_REVENUE':
+    '(Group gross GMV − group refunds) ÷ 1.13, rounded to whole CNY.',
+  'pages.reports.rank.formula.REFUND_RATE':
+    'Total group refunds ÷ total group gross GMV.',
+  'pages.reports.monthly.generate': 'Generate order value report',
+  'pages.reports.monthly.generateMulti': 'Generate monthly report',
+  'pages.reports.monthly.calculate': 'Calculate monthly order value',
+  'pages.reports.monthly.facts':
+    'Net GMV incl. tax CNY {net} ÷ {count} distinct paid orders = CNY {value} per order · Result #{result}',
+  'pages.reports.monthly.multiFacts':
+    'This report locks business month {period}, dataset version #{version}, and {count} metric results.',
+  'pages.reports.monthly.version':
+    'Monthly version #{version} · As of {asOf} · Definition {definition}',
+  'pages.reports.monthly.costUnavailable':
+    'This chapter needs verified direct or variable cost results. Check cost and expense data first.',
+  'pages.reports.monthly.calculateCost': 'Calculate cost and expense facts',
+  'pages.reports.monthly.costFacts': 'Verified facts: {facts}',
+  'pages.reports.monthly.generateCost': 'Generate cost and expense report',
+  'pages.reports.monthly.costVerified':
+    'Cost and expense chapter verified and saved.',
+  'pages.reports.monthly.unavailable':
+    'This chapter needs a calculated order value, net GMV and distinct paid orders. Check the sales data.',
+  'pages.reports.monthly.GENERATING': 'Writing and verifying chapter',
+  'pages.reports.monthly.FAILED': 'Chapter failed. Draft only',
+  'pages.reports.monthly.verified': 'Order value chapter verified and saved.',
+  'pages.reports.monthly.multiVerified':
+    'Monthly report chapters verified and saved.',
+  'pages.reports.monthly.chapterProgress': 'Chapter progress',
+  'pages.reports.monthly.chapterNumber': 'Chapter {number}',
+  'pages.reports.monthly.retryChapter': 'Retry chapter',
+  'pages.reports.monthly.chapterStatus.PENDING': 'Waiting',
+  'pages.reports.monthly.chapterStatus.PROCESSING': 'Writing and verifying',
+  'pages.reports.monthly.chapterStatus.VERIFIED': 'Verified',
+  'pages.reports.monthly.chapterStatus.MISSING_INPUT': 'Missing input',
+  'pages.reports.monthly.chapterStatus.FAILED': 'Failed',
+  'pages.reports.comparison.metric': 'Metric',
+  'pages.reports.comparison.kind': 'Comparison',
+  'pages.reports.comparison.value': 'Value',
+  'pages.reports.comparison.source': 'Source/version',
+  'pages.reports.comparison.change': 'Delta/change',
+  'pages.reports.comparison.current': 'Current period',
+  'pages.reports.comparison.previous': 'Prior comparable period',
+  'pages.reports.comparison.yearAgo': 'Same period last year',
+  'pages.reports.comparison.benchmark': 'Formal benchmark',
+  'pages.reports.comparison.target': 'Formal target',
+  'pages.reports.comparison.delta': 'Delta',
+  'pages.reports.comparison.rate': 'Change rate',
+  'pages.reports.comparison.points': 'Percentage points',
+  'pages.reports.comparison.changeReason': 'Change note',
+  'pages.reports.monthly.reload': 'Reload report',
+  'pages.reports.monthly.readFailed':
+    'The report is saved but could not be read. Reload it instead of generating another report.',
+  'pages.reports.monthly.AS_NOT_CONFIGURED':
+    'Report writing is not configured, or identity and non-retention policies are not confirmed.',
+  'pages.reports.monthly.AS_NOT_AUTHORIZED':
+    'This identity or tenant is not authorized to generate reports. Check permissions.',
+  'pages.reports.monthly.AS_TIMEOUT': 'Chapter generation timed out.',
+  'pages.reports.monthly.AS_UNAVAILABLE':
+    'The report writing service is unavailable.',
+  'pages.reports.monthly.AS_EMPTY_BODY': 'No chapter text was returned.',
+  'pages.reports.monthly.AS_INVALID_CITATION':
+    'The chapter citation conflicts with the calculated facts.',
+  'pages.reports.monthly.AS_INVALID_BODY':
+    'The chapter failed content or format verification.',
+  'pages.reports.monthly.CHAPTER_CANCELLED':
+    'Chapter generation was cancelled.',
+  'pages.reports.outline.confirmFailed':
+    'Could not confirm the outline. Check the published month, version and permissions, then try again.',
+  'pages.reports.outline.pickSections': 'Select at least one chapter.',
+  'pages.reports.outline.template': 'Saved template',
+  'pages.reports.outline.templateVersion': 'Template version',
+  'pages.reports.outline.templateCreate': 'Save as template',
+  'pages.reports.outline.templateUpdate': 'Update template',
+  'pages.reports.outline.templateSaveAs': 'Save as new template',
+  'pages.reports.outline.templateHistory': 'Template versions',
+  'pages.reports.outline.templateUseVersion': 'Use this version',
+  'pages.reports.outline.templateSave': 'Save',
+  'pages.reports.outline.templateName': 'Template name',
+  'pages.reports.outline.titleSection': 'Chapter to rename',
+  'pages.reports.outline.chapterTitle': 'Chapter title',
+  'pages.reports.outline.moveUp': 'Move up',
+  'pages.reports.outline.moveDown': 'Move down',
+  'pages.reports.outline.addedSections': 'Added chapters',
+  'pages.reports.outline.removedSections': 'Removed chapters',
+  'pages.reports.outline.orderChanged': 'Chapter order changed',
+  'pages.reports.outline.loading': 'Loading',
+  'pages.reports.outline.templateActionFailed':
+    'The template action failed. Check the name, perspective and latest version.',
+  'pages.reports.outline.templateNameRequired':
+    'Enter a template name and select at least one chapter.',
+  'pages.reports.legacyBuilder':
+    'Legacy report builder and templates (separate from the monthly outline)',
+  'pages.reports.section.OPERATIONS_OVERVIEW': 'Operations overview',
+  'pages.reports.section.PROFIT_BREAKDOWN': 'Revenue and profit breakdown',
+  'pages.reports.section.BUDGET_ATTAINMENT': 'Budget attainment',
+  'pages.reports.section.ORDERS_AND_USERS': 'Orders and customers',
+  'pages.reports.section.INVENTORY_AND_FULFILLMENT':
+    'Inventory and fulfillment',
+  'pages.reports.section.KEY_CHANGES': 'Key changes and recommendations',
+  'pages.reports.section.REVENUE_AND_BUDGET': 'Revenue and budget',
+  'pages.reports.section.ORDER_VALUE': 'Order value',
+  'pages.reports.section.REFUNDS_AND_REPURCHASE':
+    'Refunds and repeat purchases',
+  'pages.reports.section.PRODUCT_CONTRIBUTION': 'Product contribution',
+  'pages.reports.section.SALES_REVIEW':
+    'Monthly comparisons and recommendations',
+  'pages.reports.section.COST_OVERVIEW': 'Cost overview',
+  'pages.reports.section.COST_COMPONENTS': 'Materials, labor and overhead',
+  'pages.reports.section.COST_AND_MARGIN': 'Cost and gross margin',
+  'pages.reports.section.INVENTORY_AND_PICKING': 'Inventory and picking',
+  'pages.reports.section.EXCEPTION_REVIEW': 'Exceptions and recommendations',
+  'pages.reports.basis.OPERATIONS_OVERVIEW':
+    'Revenue, operating profit, gross margin and expense ratio',
+  'pages.reports.basis.PROFIT_BREAKDOWN':
+    'Reconcile operating profit after direct costs, variable costs and administrative expenses',
+  'pages.reports.basis.BUDGET_ATTAINMENT':
+    'Sales and operating profit against budget',
+  'pages.reports.basis.ORDERS_AND_USERS':
+    'Average order value, refunds, repeat purchases and average contribution per SKU',
+  'pages.reports.basis.INVENTORY_AND_FULFILLMENT':
+    'Inventory turnover days and picking accuracy',
+  'pages.reports.basis.KEY_CHANGES':
+    'Recommendations based only on verified facts from selected chapters',
+  'pages.reports.basis.REVENUE_AND_BUDGET':
+    'Revenue and sales target attainment',
+  'pages.reports.basis.ORDER_VALUE':
+    'Average order value from net sales including tax and distinct paid orders',
+  'pages.reports.basis.REFUNDS_AND_REPURCHASE':
+    'Refund rate by amount and repeat purchase rate by customer',
+  'pages.reports.basis.PRODUCT_CONTRIBUTION':
+    'Average contribution per selling SKU, not individual product profit',
+  'pages.reports.basis.SALES_REVIEW':
+    'Compare like-for-like verified results or summarize this month if history is unavailable',
+  'pages.reports.basis.COST_OVERVIEW':
+    'Direct costs this month and comparable changes',
+  'pages.reports.basis.COST_COMPONENTS':
+    'Direct costs split by materials, labor and manufacturing overhead',
+  'pages.reports.basis.COST_AND_MARGIN':
+    'Direct costs and enterprise gross margin, not department performance',
+  'pages.reports.basis.INVENTORY_AND_PICKING':
+    'Inventory days and picking accuracy without attributing warehouse discrepancies to manufacturing',
+  'pages.reports.basis.EXCEPTION_REVIEW':
+    'Follow-up questions based on verified costs, margins and fulfillment',
   'pages.reports.period': 'Period',
   'pages.reports.scope': 'Scope',
   'pages.reports.scopeAll': 'Company',
@@ -167,6 +445,16 @@ export default {
   'pages.reports.view': 'View',
   'pages.reports.download': 'Export HTML',
   'pages.reports.downloadFailed': 'Unable to export the report',
+  'pages.reports.export.title': 'Export offline HTML',
+  'pages.reports.export.description':
+    'The file opens offline and retains the saved report’s publication status and data gaps.',
+  'pages.reports.export.reporter': 'Reporter for this export',
+  'pages.reports.export.reporterPlaceholder':
+    'Optional; applies only to this download',
+  'pages.reports.export.offlineHint':
+    'The file excludes order, customer, and work-order rows and does not change the saved report.',
+  'pages.reports.export.confirm': 'Download HTML',
+  'pages.reports.export.cancel': 'Cancel',
   'pages.reports.create': 'Generate report',
   'pages.reports.errorTitle': 'Report action failed',
   'pages.reports.createFailed':
@@ -186,6 +474,172 @@ export default {
   'pages.datasources.upload': 'Upload an Excel file',
   'pages.datasources.uploadHint':
     'Parses headers and the first 20 rows so column types can be confirmed.',
+  'pages.datasources.monthly.title': 'Monthly data release',
+  'pages.datasources.monthly.period': 'Business month to release',
+  'pages.datasources.monthly.empty':
+    'No validated business tables yet. Confirm a workbook mapping and import it first.',
+  'pages.datasources.monthly.explain':
+    'Choose one complete version per table. Unchecked tables are missing. Sales shows tax-inclusive GMV less refunds; costs include materials, labor and manufacturing overhead. The expense ledger shows all detail lines, not just variable costs. Service fees are for reconciliation only.',
+  'pages.datasources.monthly.none': 'No release for this month yet',
+  'pages.datasources.monthly.current': 'Current release: {version} #{id}',
+  'pages.datasources.monthly.history': 'View previous release',
+  'pages.datasources.monthly.historical': 'Previous release: {version} #{id}',
+  'pages.datasources.monthly.missing': 'Missing in this selection: {tables}',
+  'pages.datasources.monthly.complete': 'All monthly tables selected',
+  'pages.datasources.monthly.carried': 'Carry forward ',
+  'pages.datasources.monthly.selected': 'Choose ',
+  'pages.datasources.monthly.source': 'Batch #{batch} · {file} / {sheet}',
+  'pages.datasources.monthly.amount': '{rows} rows · CNY {amount}',
+  'pages.datasources.monthly.averageInventory':
+    '{rows} rows · Average inventory CNY {amount}',
+  'pages.datasources.monthly.inventoryDelta':
+    'Change: {rows} rows · Average inventory CNY {amount}',
+  'pages.datasources.monthly.pickingLines':
+    '{rows} records · {amount} picking lines',
+  'pages.datasources.monthly.pickingDelta':
+    'Change: {rows} records · {amount} picking lines',
+  'pages.datasources.monthly.delta': 'Change: {rows} rows · CNY {amount}',
+  'pages.datasources.monthly.new': 'New table',
+  'pages.datasources.monthly.confirm': 'Confirm monthly release',
+  'pages.datasources.monthly.cancel': 'Clear selection',
+  'pages.datasources.monthly.reload': 'Review again',
+  'pages.datasources.monthly.failed':
+    'Release not confirmed. Review the current release and candidates again before retrying.',
+  'pages.datasources.monthly.readFailed':
+    'Could not read monthly versions. Review again.',
+  'pages.datasources.monthly.done': 'Monthly release {version} published',
+  'pages.datasources.monthly.review':
+    'Review and confirm in Monthly data release',
+  'pages.datasources.sales.summary':
+    '{sheet} · {period} · {rows} valid rows · Tax-inclusive GMV CNY {gross} · Refunds CNY {refund}',
+  'pages.datasources.sales.sourceRows': 'Source rows: {rows}',
+  'pages.datasources.sales.periodEvidence':
+    'Business period {period}: {rows} rows · source rows {sourceRows}',
+  'pages.datasources.sales.dateSource': 'Period source: {source}',
+  'pages.datasources.sales.dateSource.ROW_DATE':
+    'selected business-date column',
+  'pages.datasources.sales.dateSource.INTERNAL_PERIOD':
+    'explicit statistical period in workbook',
+  'pages.datasources.sales.dateSource.IMPORT_PERIOD': 'import-page period',
+  'pages.datasources.sales.dateSource.NONE': 'not available',
+  'pages.datasources.sales.type': 'Business table',
+  'pages.datasources.sales.sales': 'Sales details',
+  'pages.datasources.sales.cost': 'Manufacturing costs',
+  'pages.datasources.sales.expense': 'Expense ledger',
+  'pages.datasources.sales.after_sales': 'After-sales service',
+  'pages.datasources.sales.budget': 'Budget targets',
+  'pages.datasources.sales.expenseHint':
+    'Check each account, type and amount. Variable costs include only platform fees, promotion, packaging, logistics, after-sales and selling expenses. Management expenses are separate; total rows are excluded.',
+  'pages.datasources.sales.after_salesHint':
+    'Choose service fees, not refunds. These records only reconcile booked expenses and are not added to variable costs.',
+  'pages.datasources.sales.budgetHint':
+    'Confirm each target item and amount. Budget targets are selected by business month and release version; total rows are excluded.',
+  'pages.datasources.sales.financeSummary':
+    '{period} · {rows} rows · Ledger total CNY {amount}',
+  'pages.datasources.sales.financeEmpty':
+    'No valid expense records on this sheet.',
+  'pages.datasources.sales.field.expense_subject': 'Expense account',
+  'pages.datasources.sales.field.expense_type': 'Account type',
+  'pages.datasources.sales.field.expense_amount': 'Expense amount',
+  'pages.datasources.sales.field.service_no': 'Service ticket (optional)',
+  'pages.datasources.sales.field.after_sales_fee': 'After-sales fee',
+  'pages.datasources.sales.field.budget_metric': 'Budget target item',
+  'pages.datasources.sales.field.budget_target': 'Target amount',
+  'pages.datasources.sales.issue.UNKNOWN_EXPENSE':
+    'Check the account and its classification, such as variable or management expense.',
+  'pages.datasources.sales.issue.INVALID_BUDGET_METRIC':
+    'The target item must be sales revenue or operating profit.',
+  'pages.datasources.sales.inventory': 'Inventory',
+  'pages.datasources.sales.picking': 'Warehouse picking',
+  'pages.datasources.sales.field.opening_inventory': 'Opening inventory',
+  'pages.datasources.sales.field.closing_inventory': 'Closing inventory',
+  'pages.datasources.sales.field.picking_lines': 'Total picking lines',
+  'pages.datasources.sales.field.picking_error_lines': 'Error lines',
+  'pages.datasources.sales.inventoryHint':
+    'Confirm opening and closing balances and source units. Values are converted to CNY. Averages and total rows are excluded.',
+  'pages.datasources.sales.pickingHint':
+    'Select total and incorrect lines for each period, not percentages or totals. Enter the import month if only week numbers are available.',
+  'pages.datasources.sales.inventorySummary':
+    '{period} · Opening inventory CNY {opening_inventory} · Closing inventory CNY {closing_inventory}',
+  'pages.datasources.sales.pickingSummary':
+    '{period} · Total picking lines {picking_lines} · Error lines {picking_error_lines}',
+  'pages.datasources.sales.fulfillmentEmpty':
+    'No valid inventory or picking records on this worksheet.',
+  'pages.datasources.sales.pickingInvalid':
+    'Use nonnegative whole counts. Error lines cannot exceed total picking lines.',
+  'pages.datasources.sales.costHint':
+    'Check the product code and source units for all three components. Amounts are converted to CNY; total rows and columns are excluded.',
+  'pages.datasources.sales.costSummary':
+    '{period} · {rows} rows · Materials CNY {material} · Labor CNY {labor} · Manufacturing overhead CNY {overhead}',
+  'pages.datasources.sales.costProduct': 'Product code',
+  'pages.datasources.sales.field.material_cost': 'Material cost',
+  'pages.datasources.sales.field.labor_cost': 'Labor cost',
+  'pages.datasources.sales.field.manufacturing_overhead':
+    'Manufacturing overhead',
+  'pages.datasources.sales.field.period': 'Business month',
+  'pages.datasources.sales.costEmpty':
+    'No valid cost records on this worksheet.',
+  'pages.datasources.sales.costMonths':
+    'Select a single-month manufacturing cost workbook.',
+  'pages.datasources.sales.generic': 'Other (generic import)',
+  'pages.datasources.sales.genericHint':
+    'Generic import uses the worksheet and pack settings below. It does not create sales actuals.',
+  'pages.datasources.sales.sheet': 'Worksheet',
+  'pages.datasources.sales.header': 'Header row',
+  'pages.datasources.sales.reused': 'Filled from a confirmed layout',
+  'pages.datasources.sales.hint':
+    'Only paid orders from this sheet will be imported. Without a payment status column, confirm that all orders are paid. Use tax-inclusive GMV before refunds. All amounts are converted to CNY.',
+  'pages.datasources.sales.field': 'Field',
+  'pages.datasources.sales.column': 'Source column',
+  'pages.datasources.sales.unit': 'Source unit',
+  'pages.datasources.sales.example': 'Sample',
+  'pages.datasources.sales.unmapped': 'Choose a column',
+  'pages.datasources.sales.fieldUnit': 'Unit for {field}',
+  'pages.datasources.sales.field.order_no': 'Order number',
+  'pages.datasources.sales.field.business_date': 'Business date',
+  'pages.datasources.sales.field.user_id': 'User ID',
+  'pages.datasources.sales.field.product_code': 'Product code',
+  'pages.datasources.sales.field.sales_channel': 'Channel (optional)',
+  'pages.datasources.sales.field.gross_gmv': 'Tax-inclusive GMV',
+  'pages.datasources.sales.field.refund_amount': 'Refunds',
+  'pages.datasources.sales.field.payment_status': 'Payment status (if present)',
+  'pages.datasources.sales.unit.CNY': 'CNY',
+  'pages.datasources.sales.unit.FEN': 'Fen',
+  'pages.datasources.sales.unit.WAN_CNY': '10,000 CNY',
+  'pages.datasources.sales.problems': 'Check {count} issues',
+  'pages.datasources.sales.row': 'Row {row} · ',
+  'pages.datasources.sales.problemField': '{field}: ',
+  'pages.datasources.sales.issue.MISSING':
+    'Required field missing. Select a source column.',
+  'pages.datasources.sales.issue.AMBIGUOUS_AMOUNT':
+    'Select separate gross and refund columns. Do not use net or tax-exclusive amounts.',
+  'pages.datasources.sales.issue.AMBIGUOUS_UNIT':
+    'Choose the original unit to clarify the amount.',
+  'pages.datasources.sales.issue.DUPLICATE':
+    'Duplicate mapping. Select a distinct column for each field.',
+  'pages.datasources.sales.issue.INVALID_COLUMN': 'Choose an available column.',
+  'pages.datasources.sales.issue.INVALID_DATE_COLUMN':
+    'Choose one valid business-date column.',
+  'pages.datasources.sales.issue.INVALID_DATE':
+    'The business date is blank or invalid. Check the original row.',
+  'pages.datasources.sales.issue.MISSING_PERIOD':
+    'No business date or statistical period was found. Enter the import period.',
+  'pages.datasources.sales.issue.PERIOD_CONFLICT':
+    'The selected business date conflicts with the explicit statistical period.',
+  'pages.datasources.sales.issue.LAYOUT_CHANGED':
+    'Headers changed. Review the new layout.',
+  'pages.datasources.sales.issue.INVALID':
+    'Missing or invalid value. Check the original row or mapping.',
+  'pages.datasources.sales.issue.MULTIPLE_MONTHS':
+    'Monthly candidates are ready; confirm publication separately.',
+  'pages.datasources.sales.issue.EMPTY': 'No paid orders found on this sheet.',
+  'pages.datasources.sales.issue.TOO_MANY_ROWS':
+    'The row limit was exceeded. Split the workbook.',
+  'pages.datasources.sales.retry': 'Detect again',
+  'pages.datasources.sales.previewFailed':
+    'Unable to preview this workbook. Check the file and header row and try again.',
+  'pages.datasources.sales.cancel': 'Cancel import',
+  'pages.datasources.sales.confirm': 'Confirm mapping and import',
   'pages.datasources.batch.upload': 'Batch upload Excel',
   'pages.datasources.batch.uploadHint':
     'Select multiple .xlsx / .xls files; import runs asynchronously and can include every worksheet.',
@@ -210,7 +664,7 @@ export default {
   'pages.datasources.batch.sheet': 'Worksheet',
   'pages.datasources.batch.error': 'Error',
   'pages.datasources.batch.noSheets': 'No worksheet results yet',
-  'pages.datasources.batch.useVersion': 'Use as current dataset',
+  'pages.datasources.batch.useVersion': 'Inspect mappings',
   'pages.datasources.batch.singleImport': 'Import first file only (legacy)',
   'pages.datasources.batch.status.PENDING': 'Queued',
   'pages.datasources.batch.status.RUNNING': 'Importing',
@@ -428,7 +882,7 @@ export default {
   'guide.metrics.text':
     'Metrics use the effective definition for the period and selected objects; ratios use numerator and denominator. Open details, add to a report, or continue asking.',
   'guide.reports.text':
-    'Choose period and sections by business unit or department. Generated reports keep the template and data snapshot; history does not change when templates update.',
+    'Select a business month and an enterprise, sales or manufacturing perspective. Confirming the outline updates the workspace month; it does not generate a report.',
   'guide.knowledge.text':
     'Search reviewed experience by category, department, and keyword. Details keep applicable conditions and sources, and can be brought into a question.',
   'guide.trusted.text':
@@ -457,13 +911,91 @@ export default {
   'pages.metrics.description':
     'Find metrics, review definitions and trends, and trace dependencies.',
   'pages.metrics.code': 'Code',
+  'pages.metrics.resultId': 'Result ID',
+  'pages.metrics.resultVersion': 'Published dataset version',
+  'pages.metrics.pickVersion': 'Select a published version for this month',
+  'pages.metrics.asOf': 'As of',
+  'pages.metrics.scope': 'Analysis scope',
+  'pages.metrics.rowCount': 'Source rows',
+  'pages.metrics.inputs': 'Calculation basis',
+  'pages.metrics.expense.breakdown': 'Revenue to operating profit',
+  'pages.metrics.expense.variable': 'Variable costs',
+  'pages.metrics.expense.profit': 'Operating profit',
+  'pages.metrics.expense.platform_fee': 'Platform fees',
+  'pages.metrics.expense.promotion_fee': 'Promotion',
+  'pages.metrics.expense.packaging_fee': 'Packaging',
+  'pages.metrics.expense.logistics_fee': 'Logistics',
+  'pages.metrics.expense.after_sales_expense': 'Booked after-sales costs',
+  'pages.metrics.expense.selling_expense': 'Selling expenses',
+  'pages.metrics.expense.management_expense': 'Management expenses',
+  'pages.metrics.expense.after_sales_fee': 'After-sales service',
+  'pages.metrics.expense.after_sales_difference':
+    'Difference (ledger − service)',
+  'pages.metrics.expense.compare':
+    'Service fees are for reconciliation only and are not deducted again.',
+  'pages.metrics.expense.notSelected':
+    'No service ledger selected. The difference is unavailable; variable costs still use booked expenses.',
+  'pages.metrics.expense.details': 'View details: {component}',
+  'pages.metrics.expense.denied':
+    'You do not have permission to view these records.',
+  'pages.metrics.expense.unavailable':
+    'Could not load the records. Check the result and data version.',
+  'pages.metrics.expense.ticket': 'Service ticket',
+  'pages.metrics.expense.source':
+    '{file} · {sheet} · {month} · Table version #{version}',
+  'pages.metrics.cost.revenue': 'Operating revenue (rounded, excluding tax)',
+  'pages.metrics.fulfillment.averageInventory': 'Average inventory',
+  'pages.metrics.fulfillment.monthDays': 'Calendar days in the business month',
+  'pages.metrics.fulfillment.turnoverRule':
+    'Divide the mean opening and closing inventory by daily direct cost. Daily cost is direct cost for this month divided by its calendar days.',
+  'pages.metrics.fulfillment.pickingRule':
+    'Picking accuracy = 1 − total error lines ÷ total picking lines. Counts are summed across the month; weekly rates are not averaged.',
+  'pages.metrics.cost.direct': 'Direct cost',
+  'pages.metrics.cost.rows': 'View manufacturing cost details',
+  'pages.metrics.cost.rowNo': 'Source row',
+  'pages.metrics.cost.sheet':
+    '{file} · {sheet} · {month} · Cost version #{version} · Amounts in CNY',
+  'pages.metrics.cost.unavailable':
+    'Cannot read this cost version. Check detail permissions and source data.',
+  'pages.metrics.cost.denied':
+    'You do not have permission to view manufacturing cost details.',
+  'pages.metrics.sales.paidRows': 'Paid lines',
+  'pages.metrics.sales.orders': 'Distinct paid orders',
+  'pages.metrics.sales.users': 'Paying users',
+  'pages.metrics.sales.repeatBuyers': 'Repeat buyers',
+  'pages.metrics.sales.skus': 'Distinct sold SKUs',
+  'pages.metrics.sales.unitPerSku': 'CNY/SKU',
+  'pages.metrics.sales.skuRule':
+    'Net GMV including tax per distinct product code on paid orders, not profit per item. Listed but unsold products are excluded.',
+  'pages.metrics.sales.buyerRule':
+    'Multiple lines on one order count once, including fully refunded orders. Each user with at least two distinct paid orders this month counts as one repeat buyer.',
+  'pages.metrics.numerator': 'Numerator',
+  'pages.metrics.denominator': 'Denominator',
+  'pages.metrics.missingInput': 'Missing input',
+  'pages.metrics.zeroDenominator': 'Cannot calculate: zero denominator',
+  'pages.metrics.budget.missing':
+    'Missing input: no budget target table was confirmed for this month',
+  'pages.metrics.budget.targetMissing':
+    'Missing input: this budget target is absent',
+  'pages.metrics.budget.targetConflict':
+    'Cannot calculate: conflicting budget targets',
+  'pages.metrics.budget.targetNonPositive':
+    'Cannot calculate: the budget target must be positive',
+  'pages.metrics.budget.salesTarget': 'Budget revenue target',
+  'pages.metrics.budget.profitTarget': 'Budget profit target',
+  'pages.metrics.notExecuted': 'No result for the selected version',
+  'pages.metrics.conflict':
+    'The period, cutoff, version, scope or definition differs from the result. Select and verify it again.',
+  'pages.metrics.evidenceFailed':
+    'Cannot read the original result. Check your access and try again.',
+  'pages.metrics.noReportFacts':
+    'No computed results for the selected sections. Run and verify the metrics first.',
   'pages.metrics.name': 'Metric',
   'pages.metrics.unit': 'Unit',
   'pages.metrics.value': 'Current value',
   'pages.metrics.definition': 'Definition',
   'pages.metrics.tableTitle': 'Metric list',
   'pages.metrics.seriesTitle': 'Version history',
-  'pages.metrics.seriesEmpty': 'No comparable versions for this dataset',
   'pages.metrics.loadFailed': 'Unable to load metrics',
   'pages.metrics.detail': 'Definition',
   'pages.metrics.detailTitle': 'Metric definition',
@@ -488,20 +1020,83 @@ export default {
   'pages.metrics.definition.otd': 'On-time orders / delivered orders',
   'pages.metrics.definition.ar': 'Closing accounts receivable balance',
   'pages.metrics.search': 'Search name, code or definition',
+  'pages.metrics.categories': 'Category',
+  'pages.metrics.allCategories': 'All categories',
   'pages.metrics.department': 'Owner department',
   'pages.metrics.allDepartments': 'All departments',
   'pages.metrics.favorites': 'Favorites',
   'pages.metrics.allMetrics': 'All metrics',
+  'pages.metrics.belowGoal': 'Below target',
+  'pages.metrics.cardView': 'Cards',
+  'pages.metrics.listView': 'List',
+  'pages.metrics.favorite': 'Add to favorites',
+  'pages.metrics.unfavorite': 'Remove from favorites',
+  'pages.metrics.filterEmpty': 'No metrics match the current filters',
+  'pages.metrics.legacyFavorites':
+    'Some saved favorites use retired definitions ({codes}). Choose a current metric again; they were not remapped.',
   'pages.metrics.mom': 'MoM',
   'pages.metrics.tab.performance': 'Performance',
   'pages.metrics.tab.management': 'Management',
   'pages.metrics.noData': 'No computed value',
   'pages.metrics.series': 'Trend',
+  'pages.metrics.seriesEmpty':
+    'No comparable published results for this period',
+  'pages.metrics.trendWindow': 'Trend window',
+  'pages.metrics.months3': '3 months',
+  'pages.metrics.months6': '6 months',
+  'pages.metrics.months12': '12 months',
+  'pages.metrics.openPeriod': 'Open {period} result',
+  'pages.metrics.historicalResult': 'Historical result: {period}',
+  'pages.metrics.backToPeriod': 'Back to {period}',
   'pages.metrics.detailOpen': 'View performance & evidence',
+  'pages.metrics.summary.title': 'Performance summary',
+  'pages.metrics.summary.period':
+    'Business month: {period} · four core metrics and key changes',
+  'pages.metrics.summary.mom': 'MoM',
+  'pages.metrics.summary.openEvidence': 'View evidence',
+  'pages.metrics.summary.status.computed': 'Calculated',
+  'pages.metrics.summary.status.missing': 'Missing input',
+  'pages.metrics.summary.status.notCalculable': 'Not calculable',
+  'pages.metrics.summary.status.notExecuted': 'Not calculated',
+  'pages.metrics.summary.breakdown.title': 'Revenue and profit breakdown',
+  'pages.metrics.summary.breakdown.revenue': 'Operating revenue',
+  'pages.metrics.summary.breakdown.directCost': 'Direct costs',
+  'pages.metrics.summary.breakdown.variableCost': 'Variable costs',
+  'pages.metrics.summary.breakdown.managementExpense': 'Management expenses',
+  'pages.metrics.summary.breakdown.operatingProfit': 'Operating profit',
+  'pages.metrics.summary.breakdown.formula':
+    'Revenue {revenue} − direct costs {directCost} − variable costs {variableCost} − management expenses {managementExpense} = operating profit {operatingProfit}',
+  'pages.metrics.summary.breakdown.reconciled': 'The breakdown reconciles.',
+  'pages.metrics.summary.breakdown.notReconciled':
+    'The breakdown does not reconcile. Open the evidence and review each result.',
+  'pages.metrics.summary.breakdown.incomplete':
+    'The breakdown is incomplete. Missing items are not treated as zero.',
+  'pages.metrics.summary.breakdown.reasonPending':
+    'See the result evidence for the reason.',
+  'pages.metrics.summary.attention.title': 'Key attention',
+  'pages.metrics.summary.attention.empty':
+    'No calculated formal-target alerts yet.',
+  'pages.metrics.summary.attention.metric': 'Core metric',
+  'pages.metrics.summary.attention.deviation': 'Formal target variance',
+  'pages.metrics.summary.attention.met': 'Formal target met',
+  'pages.metrics.summary.attention.realZero': 'Actual is zero',
+  'pages.metrics.summary.attention.missing': 'Target input missing',
+  'pages.metrics.summary.attention.notCalculable': 'Target not calculable',
+  'pages.metrics.summary.attention.notExecuted': 'Target not calculated',
+  'pages.metrics.summary.attention.actual': 'Actual {value}',
+  'pages.metrics.summary.attention.actualUnavailable': 'Actual unavailable',
+  'pages.metrics.summary.attention.target': 'Target {value}',
+  'pages.metrics.summary.attention.targetUnavailable': 'Target unavailable',
+  'pages.metrics.summary.attention.attainment': 'Attainment {value}',
+  'pages.metrics.includeReport': 'Add to monthly report',
+  'pages.metrics.includeReportFor': 'Add to {view} report',
   'pages.metrics.tab.goals': 'Goals',
   'pages.metrics.goalCreate': 'Create goal',
   'pages.metrics.goalMetric': 'Metric',
   'pages.metrics.goalTarget': 'Target',
+  'pages.metrics.approvedTarget': 'Approved target: {value}',
+  'pages.metrics.personalComparison': 'Personal comparison (this view only)',
+  'pages.metrics.personalDifference': 'Difference: {value}',
   'pages.metrics.goalSource': 'Source',
   'pages.metrics.goalStatus': 'Status',
   'pages.metrics.goalApprove': 'Approve',
@@ -656,16 +1251,95 @@ export default {
   'pages.reports.review': 'Review status',
   'pages.reports.reviewSubmit': 'Submit for review',
   'pages.reports.reviewPublish': 'Publish',
+  'pages.reports.reviewCheck.open': 'Review release conditions',
+  'pages.reports.reviewCheck.title': 'Review and release conditions',
+  'pages.reports.reviewCheck.report': 'Report {period} · #{id}',
+  'pages.reports.reviewCheck.decision': 'Decision',
+  'pages.reports.reviewCheck.decision.ready': 'Ready for review',
+  'pages.reports.reviewCheck.decision.draftOnly': 'Draft only',
+  'pages.reports.reviewCheck.decision.processing': 'Chapters in progress',
+  'pages.reports.reviewCheck.decision.blocked': 'Generation or release blocked',
+  'pages.reports.reviewCheck.validFacts': 'Usable facts: {value}',
+  'pages.reports.reviewCheck.yes': 'yes',
+  'pages.reports.reviewCheck.no': 'no',
+  'pages.reports.reviewCheck.blocked': 'Review or release is not available',
+  'pages.reports.reviewCheck.chapters': 'Chapter facts and recovery',
+  'pages.reports.reviewCheck.missing': 'Missing required facts: {metrics}',
+  'pages.reports.reviewCheck.reasonLabel': 'Reason: {reason}',
+  'pages.reports.reviewCheck.remediation': 'Recovery: {action}',
+  'pages.reports.reviewCheck.failed':
+    'Unable to read review conditions. Try again.',
+  'pages.reports.reviewCheck.status.verified': 'Verified',
+  'pages.reports.reviewCheck.status.missingInput': 'Missing required input',
+  'pages.reports.reviewCheck.status.failed': 'Verification failed',
+  'pages.reports.reviewCheck.status.pending': 'In progress',
+  'pages.reports.reviewCheck.status.unknown': 'Unknown status',
+  'pages.reports.reviewCheck.reason.missingRequiredFact':
+    'A selected chapter is missing required facts.',
+  'pages.reports.reviewCheck.reason.chapterInProgress':
+    'A chapter is still generating or waiting for a result.',
+  'pages.reports.reviewCheck.reason.chapterFailed':
+    'A chapter failed generation or citation verification.',
+  'pages.reports.reviewCheck.reason.citationInvalid':
+    'A chapter citation does not match the verified facts.',
+  'pages.reports.reviewCheck.reason.noValidFact':
+    'This report has no verifiable usable fact.',
+  'pages.reports.reviewCheck.reason.noPerspective':
+    'No valid monthly-report perspective is selected.',
+  'pages.reports.reviewCheck.reason.noChapters': 'No chapter is selected.',
+  'pages.reports.reviewCheck.reason.periodConflict':
+    'The report period conflicts with the frozen snapshot.',
+  'pages.reports.reviewCheck.reason.snapshotConflict':
+    'The report snapshot conflicts with its chapters or facts.',
+  'pages.reports.reviewCheck.reason.reportNotGenerated':
+    'The report has not finished generating.',
+  'pages.reports.reviewCheck.reason.reviewStateInvalid':
+    'The report review state is not available.',
+  'pages.reports.reviewCheck.reason.invalidChapterStatus':
+    'A chapter has an unrecognized status.',
+  'pages.reports.reviewCheck.reason.missingInput':
+    'The chapter input is incomplete.',
+  'pages.reports.reviewCheck.reason.unknown':
+    'An unrecognized release blocker is present.',
+  'pages.reports.reviewCheck.remediation.calculateOrSelectRequiredFacts':
+    'Complete and select the required metric results.',
+  'pages.reports.reviewCheck.remediation.retryFailedChapter':
+    'Retry only the failed chapter and verify it again.',
+  'pages.reports.reviewCheck.remediation.waitForGeneration':
+    'Wait for the chapter, then read the conditions again.',
+  'pages.reports.reviewCheck.remediation.regenerateReport':
+    'Generate a new report from the current frozen facts.',
+  'pages.reports.reviewCheck.remediation.unknown':
+    'Generate again and verify the frozen facts.',
   'pages.reports.section.SUMMARY': 'Summary',
   'pages.reports.section.METRICS': 'Metrics',
   'pages.reports.section.FINDINGS': 'Findings',
   'pages.reports.section.ACTIONS': 'Actions',
+  'pages.reports.history.title': 'Report history',
+  'pages.reports.history.month': 'History month',
+  'pages.reports.history.perspective': 'History perspective',
+  'pages.reports.history.number': 'Report number',
+  'pages.reports.history.legacy': 'Legacy · no perspective recorded',
+  'pages.reports.history.openFailed': 'Unable to open report',
+  'pages.reports.history.switch': 'Open another report',
+  'pages.reports.history.loadFailed': 'Unable to load report history',
+  'pages.reports.history.retry': 'Retry',
+  'pages.reports.history.more': 'Load older reports',
   'pages.reports.compare': 'Compare',
   'pages.reports.compareTitle': 'Report comparison',
-  'pages.reports.compareBase': 'Base report',
-  'pages.reports.compareTarget': 'Target report',
+  'pages.reports.compareBase': 'Left report',
+  'pages.reports.compareTarget': 'Right report',
   'pages.reports.compareMetric': 'Metric',
-  'pages.reports.compareDelta': 'Delta',
+  'pages.reports.compareDelta': 'Change (right − left)',
+  'pages.reports.history.notIncluded': 'Not included',
+  'pages.reports.history.MISSING_METRIC': 'Missing metric',
+  'pages.reports.history.MISSING_VALUE': 'No comparable value',
+  'pages.reports.history.INCOMPARABLE_DEFINITION':
+    'Not comparable: different or unknown definition, unit or scope',
+  'pages.reports.history.points': 'percentage points',
+  'pages.reports.history.revision': 'Same month · different data versions',
+  'pages.reports.history.sameMonth': 'Same month',
+  'pages.reports.history.crossMonth': 'Different business months',
   'pages.reports.compareFindings': 'Findings',
   'pages.reports.compareFailed': 'Unable to compare reports',
   'pages.reports.templateFailed': 'Unable to load templates',

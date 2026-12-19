@@ -16,12 +16,33 @@ No separate worker: background jobs run inside `insight-api`.
 | `AS_BASE_URL` | AgentSphere base URL for token introspection |
 | `AS_SERVICE_TOKEN` / `AS_HMAC_SECRET` | Service identity when calling AS introspect |
 | `INSIGHT_SERVICE_TOKEN` / `INSIGHT_HMAC_SECRET` | Expected AS credentials on `/mcp` |
+| `INSIGHT_COST_DETAIL_ROLES` | Comma-separated AS roles authorized to inspect cost worksheet rows. Empty by default; confirm the role grant before enabling. Aggregate review does not grant row access. |
 | `INSIGHT_JOB_POLL_MS` | Job poll interval (default 3000) |
 | `INSIGHT_WRITE_ROLES` | AS role codes allowed to write (default `ADMIN,TENANT_ADMIN,ANALYST`) |
+| `INSIGHT_ORDER_DETAIL_ROLES` | Comma-separated AS role codes approved for online order lines. Empty denies all, including report authors. Configure only after confirming access with the environment owner. |
 | `SOURCE_DB_PASSWORD` (example) | Password referenced by a JDBC data source |
 
 Secrets live in the `insight-secrets` Kubernetes Secret or a local `.env` file.
 Never put secrets in `insight_datasource.config`; only the environment variable name is stored.
+
+## Monthly report writing (off by default)
+
+Only a **confirmed non-retaining AS deployment** may receive the aggregate facts. The inspected AS completions implementation records input and output, and `/sso/me` may return a display subject while completions expects the raw subject. **Do not enable this integration on that deployment.** Verify the following with the environment owner first:
+
+- The approved `AS_BASE_URL` uses a protected transport. AS authorizes this tenant and each current SSO caller for a dedicated, active chapter resource, prompt version, route and input/output schema. AS, model routes, interaction logs and traces must not retain Insight business data. Identity lookup, processing and access policies must be approved for background calls.
+- Set Spring properties under `insight.as.chapter`: `tenant-id` (one approved tenant), `provider-code` (must match the user's AS identity), `business-type` (resource configured by AS), `identity-confirmed=true` **only** if `GET /api/v1/sso/me` returns the unambiguous, raw caller subject for this provider and tenant, and `no-retention-confirmed=true` **only** after verifying the policy above. `timeout` defaults to `45s`, maximum `90s`. Missing configuration fails closed before any chapter request. Never put caller credentials into these settings.
+- The server uses the incoming Bearer only for AS identity lookup. An expiring, single-use SSO binding stays in memory on the submitting worker; restart or expiry requires a new authorized submission. The queued payload contains only the report ID. The worker sends `POST /api/v1/api/completions` with `code`, `subject`, `businessType` and `input`. Configure the AS user prompt to consume `{{input}}`. Insight supplies `instructions` plus a chapter-shaped citation payload of string fields: a `citation` object for the single Order Value chapter (`section`, `metricCode`, `resultId`, `metricVersion`, `datasetVersionId`, `period`, `asOf`, `scope`, `status`, `numerator`, `denominator`, `value`, `unit`), a `citations` array for narrative chapters, or a `citation` array for cost/expense chapters (each entry carries the identity, period, scope, status, value and unit fields, with `section` for cost/expense and `reason` for narrative). No raw records, free-form titles or physical columns are sent.
+- The required resource-specific output is a **string** in AS `content` containing exactly one JSON object with four fields: the unchanged citation payload under the same name and shape as the input (`citation` object, `citation` array, or `citations` array), Chinese `analysis`, `verification` beginning with “需核实”, and `recommendation` beginning with “建议”. The `analysis` markers follow the chapter `instructions`: `[[netGmv]]`, `[[paidOrders]]`, `[[orderValue]]` once each in that order for Order Value, one `[[METRIC_CODE]]` per computable metric for narrative chapters, and no markers for cost/expense. The AS chapter resource prompt must defer to the input `instructions` and echo the citation payload verbatim in its input shape, not hardcode one chapter's markers; its input/output schema must accept all three shapes. No other fields, numbers, executable markup, invented comparisons or causal claims. Insight verifies the citation and constrained prose before replacing the markers and escaping the HTML. The AS envelope alone does not guarantee this schema.
+
+To validate locally, run `INSIGHT_IT=true mvn -o -Dtest=MonthlyReportIT test` in the backend against a disposable PostgreSQL database with all `INSIGHT_DB_*` connection settings supplied. This test replaces AS HTTP endpoints only. For independent authorized acceptance, use the workspace to publish a redacted paid-sales month, calculate AOV, select Sales → Order Value only, confirm, generate, and reopen by report ID. Check the response body, fact, cutoff, evidence and HTML against the same calculation. Record approved resource/prompt version and sanitized evidence separately; a local fixture is not AS acceptance.
+
+## Outline suggestions (off by default)
+
+The same deployment restriction applies: **do not enable suggestions on an AS deployment that records inputs or outputs or cannot guarantee raw SSO subjects**. Verify caller and tenant authorization, protected transport, prompt version, schema and end-to-end non-retention for this separate resource. Reuse `insight.as.chapter.tenant-id`, `provider-code`, `identity-confirmed`, `no-retention-confirmed` and `timeout` above. In addition set `insight.as.outline.business-type` to the AS-approved outline resource (different from chapter writing) and `insight.as.outline.no-retention-confirmed=true` only after that resource is approved. A chapter resource alone never enables suggestions.
+
+The synchronous call uses the same SSO lookup and completions contract. The resource must consume `{{input}}`: `instruction` and `current` (including the user's titles) are untrusted data, `perspective`, `period`, `catalog`, `metrics`, `dimensions`, `maxLimit` constrain the request, and `instructions` defines the output. Do not enter sensitive data. Insight does not attach result values, source rows, report history or template contents beyond the current draft. No queued job or stored conversation is needed.
+
+Require AS `content` to be a string containing just the complete proposed `sections`, `sectionTitles` and `salesRankings` object described in [the API](api.md), retaining all unrequested settings. Reject unsupported requests with `{}`. Unknown fields, unchanged drafts, malformed titles, unavailable combinations or empty selections cannot be applied. In an approved workspace, verify a title change and a top-five product revenue rule together: preview, cancel, repeat, apply and confirm; check that editing or switching month, version, perspective or template invalidates the preview. Check the manual path after a failure. Record the AS resource and prompt versions and redacted results separately from the `MonthlyReportIT` HTTP fixtures and UI test responses.
 
 ## Deploy
 
@@ -114,5 +135,48 @@ The UI runs standalone with a mock shell; data calls need a valid AS token.
    (`capabilityType=mcp`, `capabilityId=<mcp id>`, `status=ENABLED`).
 4. Ask the Agent to call `insight_query_metric`; verify a
    `agent_tool_call_record` row named `mcp_<id>_<index>` with `SUCCEEDED`.
+
+## Controlled acceptance environment
+
+Rules for multi-agent acceptance runs in the local workspace (learned from the
+2026-12-19 ticket-27 acceptance; see `docs/agents/environment.md` for toolchain).
+
+### Process ownership
+
+1. Start long-lived services **detached from the agent session** (Windows:
+   `Win32_Process.Create` via WMI, pattern in
+   `insight-delivery-notes/as-remediation-20261219/start-as-detached.ps1`);
+   session-bound background tasks get reaped under memory pressure and their
+   owners wake up to "recover" them.
+2. Tee every service log to a fixed path and record PID, owner, build SHA and
+   config in a state file (e.g. `environment-state.json` in the evidence dir)
+   before handing work to another agent.
+3. Operate only processes you own. Before any restart, read the state file and
+   probe health; a port conflict means another agent owns it — yield and record,
+   never kill by guesswork. Ownership transfers are written to the state file
+   and the evidence log.
+
+### Memory budget
+
+- Run heavy steps sequentially: backend tests, jest, builds, and browser
+  generations never overlap.
+- Stop services the current phase does not need (e.g. UI dev server during
+  backend-only test runs).
+- Known pre-existing jsdom failures on this machine are listed in
+  `docs/agents/environment.md`; compare against that baseline instead of
+  re-diagnosing them each run.
+
+### Gate sentinels and evidence
+
+- Gate sentinels use **production-shaped payloads** (full citation objects, real
+  metric names). A simplified sentinel masked the F6 citation defect during
+  AS remediation.
+- Prove non-retention with a positive control: a retention-enabled resource
+  must record the same marker, or the zero-hit assertion is uncalibrated.
+- Evidence: one file per round plus a top-level index (round, verdict, SHA);
+  mark superseded statements explicitly instead of relying on later corrections.
+- Contract drift is caught early by `node scripts/smoke-test.mjs` with
+  `AS_TOKEN` set (asserts the identity contract against the real AS, including
+  `expiresAt`); tracker consistency by `node scripts/check-tracker.mjs`.
 
 

@@ -1,18 +1,24 @@
 package com.buukle.agent.insight.module.metric.controller;
 
 import com.buukle.agent.insight.common.dto.ApiResponse;
+import com.buukle.agent.insight.module.metric.dto.CostRowsVO;
+import com.buukle.agent.insight.module.metric.dto.ExpenseRowsVO;
 import com.buukle.agent.insight.module.metric.dto.PackMetricDefinitionVO;
 import com.buukle.agent.insight.module.metric.dto.PackMetricResultVO;
 import com.buukle.agent.insight.module.metric.dto.PackMetricSeriesRequest;
 import com.buukle.agent.insight.module.metric.dto.PackMetricSeriesVO;
 import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.entity.MetricResult;
+import com.buukle.agent.insight.module.metric.service.CostEvidenceService;
+import com.buukle.agent.insight.module.metric.service.ExpenseEvidenceService;
 import com.buukle.agent.insight.module.metric.service.MetricDefinitionService;
 import com.buukle.agent.insight.module.metric.service.MetricExecutionService;
 import com.buukle.agent.insight.module.metric.service.MetricResultService;
 import com.buukle.agent.insight.security.dto.AsClaims;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,10 +42,15 @@ public class PackMetricController {
     private final MetricDefinitionService definitionService;
     private final MetricExecutionService executionService;
     private final MetricResultService resultService;
+    private final CostEvidenceService costEvidence;
+    private final ExpenseEvidenceService expenseEvidence;
 
     public PackMetricController(MetricDefinitionService definitionService,
                                 MetricExecutionService executionService,
-                                MetricResultService resultService) {
+                                MetricResultService resultService, CostEvidenceService costEvidence,
+                                ExpenseEvidenceService expenseEvidence) {
+        this.expenseEvidence = expenseEvidence;
+        this.costEvidence = costEvidence;
         this.definitionService = definitionService;
         this.executionService = executionService;
         this.resultService = resultService;
@@ -102,11 +113,68 @@ public class PackMetricController {
                     .body(ApiResponse.error(BAD_REQUEST, "packCode and 1-36 periods are required"));
         }
         try {
-            return ResponseEntity.ok(ApiResponse.ok(executionService.series(
-                    claims.tenantId(), request.packCode(), code, request.periods())));
+            return ResponseEntity.ok(ApiResponse.ok(resultService.series(
+                    claims.tenantId(), request.packCode(), code, request.periods(), request.resultId())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/performance")
+    public ResponseEntity<ApiResponse<List<PackMetricResultVO>>> performance(
+            @RequestParam String packCode,
+            @RequestParam Long datasetVersionId,
+            @RequestParam String period,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(resultService.performance(claims.tenantId(),
+                    packCode, datasetVersionId, period, MetricResultService.SCOPE_ALL, null)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/results/{id}")
+    public ResponseEntity<ApiResponse<PackMetricResultVO>> detail(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(resultService.detail(id, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/results/{id}/cost-rows")
+    public ResponseEntity<ApiResponse<CostRowsVO>> costRows(
+            @PathVariable Long id, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(ApiResponse.ok(costEvidence.rows(claims, id, page, size)));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error(HttpStatus.FORBIDDEN.value(), e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/results/{id}/expense-rows")
+    public ResponseEntity<ApiResponse<ExpenseRowsVO>> expenseRows(
+            @PathVariable Long id, @RequestParam String component, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(ApiResponse.ok(expenseEvidence.rows(claims, id, component, page, size)));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error(HttpStatus.FORBIDDEN.value(), e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
         }
     }
 
@@ -148,9 +216,6 @@ public class PackMetricController {
     }
 
     private static PackMetricResultVO result(MetricResult result) {
-        return new PackMetricResultVO(result.getId(), result.getMetricCode(),
-                result.getMetricVersion(), result.getDatasetVersionId(), result.getPeriod(),
-                result.getAsOf(), result.getScopeType(), result.getScopeKey(), result.getValue(),
-                result.getUnit(), result.getStatus(), result.getCreatedAt());
+        return PackMetricResultVO.from(result);
     }
 }

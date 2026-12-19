@@ -32,8 +32,8 @@ import {
   Typography,
 } from 'antd';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { findPage, PAGES } from '@/constants/pages';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { findPage, PAGES, REPORT_HISTORY_ID } from '@/constants/pages';
 import { PeriodProvider, usePeriod } from '@/context/PeriodContext';
 import {
   type AnalysisItem,
@@ -81,6 +81,8 @@ function InsightLayoutInner() {
   const [actionCount, setActionCount] = useState(0);
   const [packName, setPackName] = useState('');
   const current = findPage(location.pathname);
+  const content = useRef<HTMLDivElement>(null);
+  const reportsPage = current.key === 'reports';
   const t = (id: string) => intl.formatMessage({ id });
   const appName = shell.appName?.trim() || t('menu.brand');
   const token = shell.getToken();
@@ -345,9 +347,16 @@ function InsightLayoutInner() {
           <Button
             size="small"
             icon={<HistoryOutlined />}
-            onClick={() => setHistoryOpen(true)}
+            onClick={() => {
+              if (!reportsPage) return setHistoryOpen(true);
+              const history = content.current?.querySelector<HTMLElement>(
+                `#${REPORT_HISTORY_ID}`,
+              );
+              history?.focus();
+              history?.scrollIntoView({ block: 'start' });
+            }}
           >
-            {t('menu.history')}
+            {t(reportsPage ? 'pages.reports.history.title' : 'menu.history')}
           </Button>
           <Dropdown menu={{ items: accountItems }}>
             <Button size="small">{user.name || user.tenantId}</Button>
@@ -355,6 +364,7 @@ function InsightLayoutInner() {
         </Layout.Header>
 
         <Layout.Content
+          ref={content}
           style={{
             flex: '1 1 auto',
             minHeight: 0,

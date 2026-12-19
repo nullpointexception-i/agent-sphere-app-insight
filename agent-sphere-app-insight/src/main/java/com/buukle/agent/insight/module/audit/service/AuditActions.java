@@ -11,6 +11,7 @@ public final class AuditActions {
     public static final String ACTION_CREATE = "ACTION_CREATE";
     public static final String ACTION_STATUS = "ACTION_STATUS";
     public static final String REPORT_CREATE = "REPORT_CREATE";
+    public static final String REPORT_RETRY = "REPORT_RETRY";
     public static final String QUALITY_CHECK = "QUALITY_CHECK";
     public static final String JDBC_REGISTER = "JDBC_REGISTER";
     public static final String JDBC_SYNC = "JDBC_SYNC";
@@ -23,7 +24,7 @@ public final class AuditActions {
 
     public static final Set<String> ALL = Set.of(IMPORT, RULE_SCAN, FINDING_STATUS,
             ACTION_CREATE, ACTION_STATUS,
-            REPORT_CREATE, QUALITY_CHECK, JDBC_REGISTER, JDBC_SYNC, JOB_CREATE, JOB_CANCEL,
+            REPORT_CREATE, REPORT_RETRY, QUALITY_CHECK, JDBC_REGISTER, JDBC_SYNC, JOB_CREATE, JOB_CANCEL,
             DATASET_PUBLISH, SCENARIO_SAVE, BUDGET_SAVE, BUDGET_STATUS);
 
     private AuditActions() {

@@ -5,6 +5,7 @@ import com.buukle.agent.insight.module.metric.dto.MetricDefinitionCreateDTO;
 import com.buukle.agent.insight.module.metric.entity.MetricDefinition;
 import com.buukle.agent.insight.module.metric.mapper.MetricDefinitionMapper;
 import com.buukle.agent.insight.pack.PackManifest;
+import com.buukle.agent.insight.pack.PackRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 /** Persists the metric definitions declared by an industry pack. */
 @Service
@@ -19,12 +21,28 @@ public class MetricDefinitionService {
 
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String KIND_REGISTERED = "REGISTERED";
+    private static final String KIND_LEGACY = "LEGACY";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final MetricDefinitionMapper definitionMapper;
+    private final PackRegistry packs;
 
-    public MetricDefinitionService(MetricDefinitionMapper definitionMapper) {
+    public MetricDefinitionService(MetricDefinitionMapper definitionMapper, PackRegistry packs) {
         this.definitionMapper = definitionMapper;
+        this.packs = packs;
+    }
+
+    /** A tenant override must not silently change a registered dependency under the same result version. */
+    void requirePackFormula(MetricDefinition definition) {
+        var pack = packs.get(definition.getPackCode());
+        if (pack == null || !STATUS_ACTIVE.equals(definition.getStatus())
+                || !pack.version().equals(definition.getVersion())
+                || pack.metrics().stream().noneMatch(item -> item.code().equals(definition.getMetricCode())
+                        && Objects.equals(item.unit(), definition.getUnit())
+                        && Objects.equals(item.formula(), definition.getFormula()))) {
+            throw new IllegalArgumentException(
+                    "metric conflicts with approved pack definition: " + definition.getMetricCode());
+        }
     }
 
     @Transactional
@@ -78,10 +96,16 @@ public class MetricDefinitionService {
             throw new IllegalArgumentException("tenant and packCode are required");
         }
         return definitionMapper.selectList(Wrappers.<MetricDefinition>lambdaQuery()
-                .eq(MetricDefinition::getTenantId, tenantId)
-                .eq(MetricDefinition::getPackCode, packCode)
-                .eq(MetricDefinition::getDeleteFlag, false)
-                .orderByAsc(MetricDefinition::getMetricCode));
+                        .eq(MetricDefinition::getTenantId, tenantId)
+                        .eq(MetricDefinition::getPackCode, packCode)
+                        .ne(MetricDefinition::getKind, KIND_LEGACY)
+                        .eq(MetricDefinition::getStatus, STATUS_ACTIVE)
+                        .eq(MetricDefinition::getDeleteFlag, false)
+                        .orderByAsc(MetricDefinition::getMetricCode))
+                .stream()
+                .filter(definition -> !KIND_LEGACY.equalsIgnoreCase(definition.getKind())
+                        && STATUS_ACTIVE.equalsIgnoreCase(definition.getStatus()))
+                .toList();
     }
 
     public MetricDefinition require(Long tenantId, String packCode, String metricCode,
@@ -111,6 +135,7 @@ public class MetricDefinitionService {
             throw new IllegalArgumentException("code, name and formula are required");
         }
         String code = request.code().trim().toUpperCase();
+        requireCurrentMetric(packCode, code);
         MetricDefinition existing = definitionMapper.selectOne(
                 Wrappers.<MetricDefinition>lambdaQuery()
                         .eq(MetricDefinition::getTenantId, tenantId)
@@ -149,6 +174,7 @@ public class MetricDefinitionService {
         if (definition == null) {
             throw new IllegalArgumentException("metric definition not found");
         }
+        requireCurrentMetric(packCode, definition.getMetricCode());
         apply(definition, request);
         definition.setUpdatedAt(LocalDateTime.now());
         definitionMapper.updateById(definition);
@@ -166,10 +192,22 @@ public class MetricDefinitionService {
         if (definition == null) {
             throw new IllegalArgumentException("metric definition not found");
         }
+        requireCurrentMetric(packCode, definition.getMetricCode());
         definition.setStatus(STATUS_ACTIVE);
         definition.setUpdatedAt(LocalDateTime.now());
         definitionMapper.updateById(definition);
         return definition;
+    }
+
+    private void requireCurrentMetric(String packCode, String metricCode) {
+        PackManifest manifest = packs.get(packCode);
+        boolean current = manifest != null && manifest.metrics().stream()
+                .anyMatch(metric -> metricCode.equals(metric.code())
+                        && !KIND_LEGACY.equalsIgnoreCase(metric.kind()));
+        if (!current) {
+            throw new IllegalArgumentException(
+                    "legacy metric cannot be registered or edited: " + metricCode);
+        }
     }
 
     private static void apply(MetricDefinition definition, MetricDefinitionCreateDTO request) {

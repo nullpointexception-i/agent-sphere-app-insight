@@ -9,8 +9,13 @@ import com.buukle.agent.insight.module.dataset.service.DatasetService;
 import com.buukle.agent.insight.module.dataset.service.FieldMappingService;
 import com.buukle.agent.insight.module.dataset.service.QualityCheckService;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
+import com.buukle.agent.insight.module.metric.entity.MetricResult;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
+import com.buukle.agent.insight.module.metric.service.MetricResultService;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.dto.PackBindingVO;
 import com.buukle.agent.insight.module.release.dto.ReleaseCheckVO;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -29,22 +34,39 @@ public class ReleaseCheckService {
     private static final String CHECK_MAPPING = "MAPPING";
     private static final String CHECK_QUALITY = "QUALITY";
     private static final String CHECK_RECONCILIATION = "RECONCILIATION";
-    private static final List<String> IMPACT_METRICS = List.of("REV", "GM", "CONTRIB");
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final List<String> IMPACT_METRICS = List.of(
+            "SALES_REVENUE", "DIRECT_COST", "OPERATING_PROFIT");
     private static final long MIN_ROWS = 1L;
 
     private final DatasetVersionMapper datasetVersionMapper;
     private final FieldMappingService fieldMappingService;
     private final QualityCheckService qualityCheckService;
     private final MetricQueryService metricQueryService;
+    private final MetricResultService metricResultService;
+    private final PackBindingService packBindingService;
 
     public ReleaseCheckService(DatasetVersionMapper datasetVersionMapper,
                                FieldMappingService fieldMappingService,
                                QualityCheckService qualityCheckService,
                                MetricQueryService metricQueryService) {
+        this(datasetVersionMapper, fieldMappingService, qualityCheckService,
+                metricQueryService, null, null);
+    }
+
+    @Autowired
+    public ReleaseCheckService(DatasetVersionMapper datasetVersionMapper,
+                               FieldMappingService fieldMappingService,
+                               QualityCheckService qualityCheckService,
+                               MetricQueryService metricQueryService,
+                               MetricResultService metricResultService,
+                               PackBindingService packBindingService) {
         this.datasetVersionMapper = datasetVersionMapper;
         this.fieldMappingService = fieldMappingService;
         this.qualityCheckService = qualityCheckService;
         this.metricQueryService = metricQueryService;
+        this.metricResultService = metricResultService;
+        this.packBindingService = packBindingService;
     }
 
     public ReleaseCheckVO check(Long versionId, Long tenantId) {
@@ -93,22 +115,27 @@ public class ReleaseCheckService {
         List<ReleaseCheckVO.Impact> impacts = new ArrayList<>();
         for (String code : IMPACT_METRICS) {
             impacts.add(new ReleaseCheckVO.Impact(period(candidate), code,
-                    value(code, baseline == null ? null : baseline.getId(), tenantId),
-                    value(code, candidate.getId(), tenantId)));
+                    value(code, baseline == null ? null : baseline.getId(), tenantId, period(candidate)),
+                    value(code, candidate.getId(), tenantId, period(candidate))));
         }
         return impacts;
     }
 
-    private BigDecimal value(String code, Long versionId, Long tenantId) {
-        if (versionId == null) {
+    private BigDecimal value(String code, Long versionId, Long tenantId, String period) {
+        if (versionId == null || metricResultService == null || packBindingService == null) {
             return null;
         }
-        try {
-            MetricResultVO result = metricQueryService.query(code, versionId, tenantId);
-            return result.value();
-        } catch (IllegalArgumentException e) {
+        List<PackBindingVO> active = packBindingService.list(tenantId).stream()
+                .filter(binding -> STATUS_ACTIVE.equals(binding.status()))
+                .toList();
+        if (active.size() != 1) {
             return null;
         }
+        return metricResultService.list(tenantId, active.getFirst().packCode(), code,
+                        versionId, period).stream()
+                .map(MetricResult::getValue)
+                .findFirst()
+                .orElse(null);
     }
 
     private DatasetVersion baseline(DatasetVersion candidate, Long tenantId) {

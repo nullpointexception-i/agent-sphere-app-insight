@@ -1,26 +1,34 @@
 import { useIntl } from '@umijs/max';
 import type { TableColumnsType } from 'antd';
 import { Alert, Card, Col, Row, Table, Tag, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MetricCard } from '@/components/MetricCard';
 import { PageShell } from '@/components/PageShell';
-import { usePeriod } from '@/context/PeriodContext';
+import { useMetricPeriod, usePeriod } from '@/context/PeriodContext';
 import {
-  executePackMetricAuto,
   type FindingItem,
   getFindings,
-  getMetricBreakdown,
-  type MetricBreakdownItem,
+  getMetricPerformance,
   type PackMetricResult,
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-const METRIC_CODES = ['REV', 'GM', 'CONTRIB', 'OP'] as const;
+const METRIC_CODES = [
+  'SALES_REVENUE',
+  'DIRECT_COST',
+  'GROSS_MARGIN',
+  'VARIABLE_COST',
+  'EXPENSE_RATE',
+  'OPERATING_PROFIT',
+] as const;
+
 const METRIC_LABEL_KEYS: Record<string, string> = {
-  REV: 'pages.profit.metric.revenue',
-  GM: 'pages.profit.metric.grossProfit',
-  CONTRIB: 'pages.profit.metric.contribution',
-  OP: 'pages.profit.metric.operatingProfit',
+  SALES_REVENUE: 'pages.profit.metric.revenue',
+  DIRECT_COST: 'pages.metrics.summary.breakdown.directCost',
+  GROSS_MARGIN: 'pages.profit.driver.grossMargin',
+  VARIABLE_COST: 'pages.metrics.summary.breakdown.variableCost',
+  EXPENSE_RATE: 'pages.profit.driver.opexRatio',
+  OPERATING_PROFIT: 'pages.profit.metric.operatingProfit',
 };
 
 interface ProfitMetricRow {
@@ -31,12 +39,13 @@ interface ProfitMetricRow {
   datasetVersionId?: number;
 }
 
-const CONTRIBUTION_LIMIT = 10;
-
-function topRows(items: MetricBreakdownItem[]) {
-  return [...items]
-    .sort((left, right) => (right.value ?? 0) - (left.value ?? 0))
-    .slice(0, CONTRIBUTION_LIMIT);
+function resultValue(
+  metrics: PackMetricResult[],
+  code: string,
+  numerator = false,
+) {
+  const metric = metrics.find((item) => item.metricCode === code);
+  return (numerator ? metric?.numerator : metric?.value) ?? null;
 }
 
 export default function ProfitPage() {
@@ -45,34 +54,30 @@ export default function ProfitPage() {
   const token = shell.getToken();
   const [metrics, setMetrics] = useState<PackMetricResult[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
-  const [productRows, setProductRows] = useState<MetricBreakdownItem[]>([]);
-  const [customerRows, setCustomerRows] = useState<MetricBreakdownItem[]>([]);
   const [failed, setFailed] = useState(false);
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
   const t = (id: string) => intl.formatMessage({ id });
   const { period, datasetVersionId } = usePeriod();
+  const { version } = useMetricPeriod();
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !period || !version) {
+      setMetrics([]);
+      return;
+    }
     let active = true;
-    Promise.allSettled(
-      METRIC_CODES.map((code) =>
-        executePackMetricAuto(token, code, packCode, period),
-      ),
-    )
-      .then((results) => {
-        if (!active) return;
-        const values = results
-          .filter(
-            (result): result is PromiseFulfilledResult<PackMetricResult> =>
-              result.status === 'fulfilled',
-          )
-          .map((result) => result.value);
-        setMetrics(values);
-        setFailed(values.length === 0);
+    getMetricPerformance(token, packCode, period, version)
+      .then((items) => {
+        if (active) {
+          setMetrics(items);
+          setFailed(false);
+        }
       })
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) {
+          setMetrics([]);
+          setFailed(true);
+        }
       });
     if (datasetVersionId > 0) {
       getFindings(token, datasetVersionId)
@@ -82,25 +87,11 @@ export default function ProfitPage() {
         .catch(() => {
           if (active) setFindings([]);
         });
-      getMetricBreakdown(token, 'REV', datasetVersionId, 'product')
-        .then((data) => {
-          if (active) setProductRows(data.items);
-        })
-        .catch(() => {
-          if (active) setProductRows([]);
-        });
-      getMetricBreakdown(token, 'REV', datasetVersionId, 'customer')
-        .then((data) => {
-          if (active) setCustomerRows(data.items);
-        })
-        .catch(() => {
-          if (active) setCustomerRows([]);
-        });
     }
     return () => {
       active = false;
     };
-  }, [token, packCode, period, datasetVersionId]);
+  }, [datasetVersionId, packCode, period, token, version]);
 
   const rows: ProfitMetricRow[] = METRIC_CODES.map((code) => {
     const metric = metrics.find((item) => item.metricCode === code);
@@ -113,86 +104,75 @@ export default function ProfitPage() {
     };
   });
 
-  const metricValue = (code: string) => {
-    const metric = metrics.find((item) => item.metricCode === code);
-    return metric?.value ?? null;
-  };
-  const revenue = metricValue('REV');
-  const grossProfit = metricValue('GM');
-  const operatingProfit = metricValue('OP');
-  const costOfSales =
-    revenue != null && grossProfit != null ? revenue - grossProfit : null;
-  const operatingExpense =
-    grossProfit != null && operatingProfit != null
-      ? grossProfit - operatingProfit
-      : null;
-  const ratio = (value: number | null) =>
-    value != null && revenue ? value / revenue : null;
-  const grossMargin = ratio(grossProfit);
-  const operatingExpenseRatio = ratio(operatingExpense);
-  const operatingMargin = ratio(operatingProfit);
-  const driverRows = [
-    {
-      key: 'GM_RATIO',
-      labelKey: 'pages.profit.driver.grossMargin',
-      formula: 'GM / REV',
-      value: grossMargin,
-    },
-    {
-      key: 'OPEX_RATIO',
-      labelKey: 'pages.profit.driver.opexRatio',
-      formula: '(GM - OP) / REV',
-      value: operatingExpenseRatio,
-    },
-    {
-      key: 'OP_RATIO',
-      labelKey: 'pages.profit.driver.operatingMargin',
-      formula: 'GM / REV - (GM - OP) / REV',
-      value: operatingMargin,
-    },
-  ];
-  const bridgeRows = [
-    {
-      key: 'REV',
-      labelKey: 'pages.profit.metric.revenue',
-      value: revenue,
-      negative: false,
-    },
-    {
-      key: 'COGS',
-      labelKey: 'pages.profit.bridge.cogs',
-      value: costOfSales,
-      negative: true,
-    },
-    {
-      key: 'GM',
-      labelKey: 'pages.profit.metric.grossProfit',
-      value: grossProfit,
-      negative: false,
-    },
-    {
-      key: 'OPEX',
-      labelKey: 'pages.profit.bridge.opex',
-      value: operatingExpense,
-      negative: true,
-    },
-    {
-      key: 'OP',
-      labelKey: 'pages.profit.metric.operatingProfit',
-      value: operatingProfit,
-      negative: false,
-    },
-  ];
+  const revenue = resultValue(metrics, 'SALES_REVENUE');
+  const directCost = resultValue(metrics, 'DIRECT_COST');
+  const grossProfit = resultValue(metrics, 'GROSS_MARGIN', true);
+  const variableCost = resultValue(metrics, 'VARIABLE_COST');
+  const operatingProfit = resultValue(metrics, 'OPERATING_PROFIT');
+  const grossMargin = resultValue(metrics, 'GROSS_MARGIN');
+  const expenseRate = resultValue(metrics, 'EXPENSE_RATE');
+  const managementExpense =
+    metrics.find((item) => item.metricCode === 'OPERATING_PROFIT')?.basis
+      ?.inputs?.management_expense ?? null;
+
+  const bridgeRows = useMemo(
+    () => [
+      {
+        key: 'SALES_REVENUE',
+        labelKey: 'pages.profit.metric.revenue',
+        value: revenue,
+        negative: false,
+      },
+      {
+        key: 'DIRECT_COST',
+        labelKey: 'pages.metrics.summary.breakdown.directCost',
+        value: directCost,
+        negative: true,
+      },
+      {
+        key: 'GROSS_PROFIT',
+        labelKey: 'pages.profit.metric.grossProfit',
+        value: grossProfit,
+        negative: false,
+      },
+      {
+        key: 'VARIABLE_COST',
+        labelKey: 'pages.metrics.summary.breakdown.variableCost',
+        value: variableCost,
+        negative: true,
+      },
+      {
+        key: 'MANAGEMENT_EXPENSE',
+        labelKey: 'pages.metrics.summary.breakdown.managementExpense',
+        value: managementExpense,
+        negative: true,
+      },
+      {
+        key: 'OPERATING_PROFIT',
+        labelKey: 'pages.profit.metric.operatingProfit',
+        value: operatingProfit,
+        negative: false,
+      },
+    ],
+    [
+      directCost,
+      grossProfit,
+      managementExpense,
+      operatingProfit,
+      revenue,
+      variableCost,
+    ],
+  );
 
   const columns: TableColumnsType<ProfitMetricRow> = [
-    { title: t('pages.metrics.code'), dataIndex: 'code', width: 100 },
+    { title: t('pages.metrics.code'), dataIndex: 'code', width: 180 },
     {
       title: t('pages.metrics.name'),
       dataIndex: 'code',
       render: (code: string) =>
         t(METRIC_LABEL_KEYS[code] ?? 'pages.metrics.name'),
     },
-    { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 90 },
+    { title: t('pages.metrics.unit'), dataIndex: 'unit', width: 100 },
     {
       title: t('pages.metrics.value'),
       dataIndex: 'value',
@@ -224,7 +204,7 @@ export default function ProfitPage() {
         {METRIC_CODES.map((code) => {
           const metric = metrics.find((item) => item.metricCode === code);
           return (
-            <Col span={6} key={code}>
+            <Col span={8} key={code}>
               <MetricCard
                 title={t(METRIC_LABEL_KEYS[code])}
                 value={metric?.value ?? null}
@@ -265,7 +245,8 @@ export default function ProfitPage() {
               key: 'ratio',
               width: 120,
               render: (_: unknown, row) => {
-                const percent = ratio(row.value);
+                const percent =
+                  row.value != null && revenue ? row.value / revenue : null;
                 return percent == null ? '-' : `${(percent * 100).toFixed(1)}%`;
               },
             },
@@ -281,7 +262,29 @@ export default function ProfitPage() {
           size="small"
           rowKey="key"
           pagination={false}
-          dataSource={driverRows}
+          dataSource={[
+            {
+              key: 'GROSS_MARGIN',
+              labelKey: 'pages.profit.driver.grossMargin',
+              formula: 'GROSS_MARGIN',
+              value: grossMargin,
+            },
+            {
+              key: 'EXPENSE_RATE',
+              labelKey: 'pages.profit.driver.opexRatio',
+              formula: 'EXPENSE_RATE',
+              value: expenseRate,
+            },
+            {
+              key: 'OPERATING_PROFIT',
+              labelKey: 'pages.profit.driver.operatingMargin',
+              formula: 'OPERATING_PROFIT / SALES_REVENUE',
+              value:
+                revenue && operatingProfit != null
+                  ? operatingProfit / revenue
+                  : null,
+            },
+          ]}
           columns={[
             {
               title: t('pages.profit.driver.name'),
@@ -312,56 +315,6 @@ export default function ProfitPage() {
           pagination={false}
         />
       </Card>
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col span={12}>
-          <Card size="small" title={t('pages.profit.productContribution')}>
-            <Table
-              size="small"
-              rowKey="objectKey"
-              pagination={false}
-              dataSource={topRows(productRows)}
-              locale={{ emptyText: t('pages.profit.contributionEmpty') }}
-              columns={[
-                {
-                  title: t('pages.profit.contributionName'),
-                  dataIndex: 'objectKey',
-                },
-                {
-                  title: t('pages.profit.contributionValue'),
-                  dataIndex: 'value',
-                  width: 160,
-                  render: (value: number | null) =>
-                    value == null ? '-' : value.toLocaleString(),
-                },
-              ]}
-            />
-          </Card>
-        </Col>
-        <Col span={12}>
-          <Card size="small" title={t('pages.profit.customerContribution')}>
-            <Table
-              size="small"
-              rowKey="objectKey"
-              pagination={false}
-              dataSource={topRows(customerRows)}
-              locale={{ emptyText: t('pages.profit.contributionEmpty') }}
-              columns={[
-                {
-                  title: t('pages.profit.contributionName'),
-                  dataIndex: 'objectKey',
-                },
-                {
-                  title: t('pages.profit.contributionValue'),
-                  dataIndex: 'value',
-                  width: 160,
-                  render: (value: number | null) =>
-                    value == null ? '-' : value.toLocaleString(),
-                },
-              ]}
-            />
-          </Card>
-        </Col>
-      </Row>
       <Card
         size="small"
         style={{ marginTop: 16 }}

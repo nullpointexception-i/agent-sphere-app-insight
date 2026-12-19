@@ -7,9 +7,11 @@ import java.math.RoundingMode;
 /**
  * Small, closed expression evaluator for pack metric formulas.
  *
- * <p>Supported grammar: numbers, {@code sum(field)}, {@code metric(CODE)},
- * {@code ratio(a, b)}, parentheses, unary minus, and {@code + - * /}. It is deliberately not a
- * general SQL/script engine: unknown functions, identifiers or operators fail fast.
+ * <p>Supported grammar: numbers, {@code sum(field)}, {@code sumPaid(field)},
+ * {@code countDistinctPaid(field)}, {@code countRepeatBuyers()}, {@code daysInMonth()},
+ * {@code metric(CODE)}, {@code target(CODE)}, {@code ratio(a, b[, scale])},
+ * {@code round(value, scale)}, parentheses, unary minus, and {@code + - * /}. It is deliberately
+ * not a general SQL/script engine: unknown functions, identifiers or operators fail fast.
  */
 public final class MetricFormulaEngine {
 
@@ -33,7 +35,36 @@ public final class MetricFormulaEngine {
     public interface MetricValueProvider {
         BigDecimal sum(String field);
 
+        /** Returns an aggregate over rows that represent paid orders. */
+        default BigDecimal sumPaid(String field) {
+            return sum(field);
+        }
+
+        /** Returns the number of distinct paid-order keys. */
+        default BigDecimal countDistinctPaid(String field) {
+            return null;
+        }
+
+        /** Buyers with at least two distinct paid order numbers in the selected month. */
+        default BigDecimal countRepeatBuyers() {
+            return null;
+        }
+
+        /** Calendar days in the selected release's business month. */
+        default BigDecimal daysInMonth() {
+            return null;
+        }
+
         BigDecimal metric(String code);
+
+        /** Returns the confirmed target for one metric in the selected monthly release. */
+        default BigDecimal target(String code) {
+            return null;
+        }
+
+        default void ratioOperands(BigDecimal numerator, BigDecimal denominator) {
+            // Only snapshot providers need the operands of a top-level ratio.
+        }
 
         default BigDecimal sumWhere(String field, String flagField, BigDecimal threshold) {
             return null;
@@ -103,10 +134,15 @@ public final class MetricFormulaEngine {
         }
 
         private BigDecimal function() {
+            boolean root = source.substring(0, index).isBlank();
             String name = identifier();
             expect('(');
             BigDecimal value = switch (name) {
                 case "sum" -> sumArgument();
+                case "sumPaid" -> provider.sumPaid(identifier());
+                case "countDistinctPaid" -> provider.countDistinctPaid(identifier());
+                case "countRepeatBuyers" -> provider.countRepeatBuyers();
+                case "daysInMonth" -> provider.daysInMonth();
                 case "sumWhere" -> {
                     String field = identifier();
                     expect(',');
@@ -116,11 +152,22 @@ public final class MetricFormulaEngine {
                     yield provider.sumWhere(field, flagField, threshold);
                 }
                 case "metric" -> provider.metric(identifier());
+                case "target" -> provider.target(identifier());
                 case "ratio" -> {
                     BigDecimal numerator = expression();
                     expect(',');
                     BigDecimal denominator = expression();
-                    yield ratio(numerator, denominator);
+                    int scale = consume(',') ? ratioScale() : RATIO_SCALE;
+                    if (root && source.substring(index).trim().equals(")")) {
+                        provider.ratioOperands(numerator, denominator);
+                    }
+                    yield ratio(numerator, denominator, scale);
+                }
+                case "round" -> {
+                    BigDecimal valueToRound = expression();
+                    expect(',');
+                    BigDecimal scale = expression();
+                    yield round(valueToRound, scale);
                 }
                 default -> throw new IllegalArgumentException(
                         "unsupported metric function: " + name);
@@ -198,12 +245,36 @@ public final class MetricFormulaEngine {
             }
         }
 
-        private static BigDecimal ratio(BigDecimal numerator, BigDecimal denominator) {
+        /** Divide directly at the selected precision; rounding a six-place ratio again can change cents. */
+        private int ratioScale() {
+            skipWhitespace();
+            BigDecimal scale = number();
+            if (scale.scale() != 0 || scale.compareTo(BigDecimal.valueOf(RATIO_SCALE)) > 0) {
+                throw new IllegalArgumentException("invalid ratio scale");
+            }
+            return scale.intValueExact();
+        }
+
+        private static BigDecimal ratio(BigDecimal numerator, BigDecimal denominator, int scale) {
             if (numerator == null || denominator == null
                     || denominator.compareTo(BigDecimal.ZERO) == 0) {
                 return null;
             }
-            return numerator.divide(denominator, RATIO_SCALE, RoundingMode.HALF_UP);
+            return numerator.divide(denominator, scale, RoundingMode.HALF_UP);
+        }
+
+        private static BigDecimal round(BigDecimal value, BigDecimal scale) {
+            if (value == null) {
+                return null;
+            }
+            if (scale == null) {
+                throw new IllegalArgumentException("round scale is required");
+            }
+            try {
+                return value.setScale(scale.intValueExact(), RoundingMode.HALF_UP);
+            } catch (ArithmeticException e) {
+                throw new IllegalArgumentException("round scale must be an integer", e);
+            }
         }
 
         private static BigDecimal add(BigDecimal left, BigDecimal right) {

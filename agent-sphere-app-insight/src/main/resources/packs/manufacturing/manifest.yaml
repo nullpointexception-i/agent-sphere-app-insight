@@ -145,246 +145,174 @@ relations:
     cardinality: N:1
 
 metrics:
-  - code: REV
-    name: 净收入
+  - code: SALES_REVENUE
+    name: 营业收入
     unit: CNY
     aggregation: SUM
-    formula: "sum(net_revenue)"
+    formula: "round((sumPaid(gross_gmv) - sumPaid(refund_amount)) / 1.13, 0)"
     grain: order_line
-    timeBasis: signed_month
+    timeBasis: business_date
     kind: REGISTERED
-    department: "老板综合视角"
-    definition: "订单净收入汇总（不含税）"
-    limitations: "按签收月归集；不含税"
-    tags: [收入, 核心]
-  - code: GM
-    name: 毛利
+    department: "销售板块"
+    definition: "支付订单含税 GMV 减退款后合计去税并四舍五入到元"
+    limitations: "仅采用支付订单；按业务日期归属业务月"
+    tags: [收入, 销售]
+  - code: DIRECT_COST
+    name: 直接成本 COGS
     unit: CNY
     aggregation: SUM
-    formula: "sum(gross_profit)"
-    grain: order_line
-    timeBasis: signed_month
+    formula: "sum(material_cost) + sum(labor_cost) + sum(manufacturing_overhead)"
+    grain: product
+    timeBasis: business_month
     kind: REGISTERED
-    department: "老板综合视角"
-    definition: "订单毛利汇总"
-    limitations: "不含税；按签收月归集"
-    tags: [毛利, 核心]
-  - code: GMR
+    department: "制造部"
+    definition: "按业务月汇总制造成本表中的材料成本、人工成本和制造费用"
+    limitations: "仅取已选版本的明细，不累计合计行或合计列，不采用销售成本"
+    tags: [成本, 制造]
+  - code: GROSS_MARGIN
     name: 毛利率
     unit: RATIO
     aggregation: RATIO
-    formula: "ratio(metric(REV) - sum(cost_of_sales), metric(REV))"
-    grain: summary
-    timeBasis: signed_month
-    kind: REGISTERED
-    department: "老板综合视角"
-    definition: "毛利÷净收入"
-    limitations: "分母为0返回空"
-    tags: [毛利率, 核心]
-  - code: CONTRIB
-    name: 订单贡献
+    formula: "ratio(metric(SALES_REVENUE) - metric(DIRECT_COST), metric(SALES_REVENUE))"
+    grain: enterprise_month
+    timeBasis: business_month
+    kind: DERIVED
+    department: "财务部"
+    definition: "营业收入减直接成本后除以营业收入，收入按支付订单去税取整到元"
+    limitations: "企业口径；仅使用同一月度数据版本，营业收入为零时不可计算"
+    tags: [毛利率, 成本]
+  - code: VARIABLE_COST
+    name: 可变成本
     unit: CNY
     aggregation: SUM
-    formula: "sum(contribution)"
-    grain: order_line
-    timeBasis: signed_month
+    formula: "sum(platform_fee) + sum(promotion_fee) + sum(packaging_fee) + sum(logistics_fee) + sum(after_sales_expense) + sum(selling_expense)"
+    grain: expense_subject
+    timeBasis: business_month
     kind: REGISTERED
-    department: "老板综合视角"
-    definition: "订单贡献汇总"
-    limitations: "已扣渠道与履约费用"
-    tags: [贡献, 核心]
-  - code: OP
+    department: "财务部"
+    definition: "费用明细中的平台扣费、推广投流、包装、物流、售后和销售费用合计"
+    limitations: "不含管理费用和合计行；售后服务表仅用于核对，不参与加总"
+    tags: [可变成本, 费用]
+  - code: EXPENSE_RATE
+    name: 费用率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(metric(VARIABLE_COST), metric(SALES_REVENUE))"
+    grain: enterprise_month
+    timeBasis: business_month
+    kind: DERIVED
+    department: "财务部"
+    definition: "可变成本除以营业收入"
+    limitations: "收入按支付订单去税取整到元；收入为零时不可计算"
+    tags: [费用率, 费用]
+  - code: OPERATING_PROFIT
     name: 经营利润
     unit: CNY
     aggregation: SUM
-    formula: "sum(operating_profit)"
+    formula: "metric(SALES_REVENUE) - metric(DIRECT_COST) - metric(VARIABLE_COST) - sum(management_expense)"
     grain: enterprise_month
-    timeBasis: period
-    kind: REGISTERED
-    department: "老板综合视角"
-    definition: "订单贡献合计－管理费－研发费"
-    limitations: "企业月口径；不默认分摊到产品"
-    tags: [利润, 核心]
-  - code: OTD
-    name: 按时签收率
-    unit: RATIO
-    aggregation: RATIO
-    formula: "ratio(sum(on_time), sum(delivered))"
-    grain: delivery
-    timeBasis: signed_month
-    kind: REGISTERED
-    department: "销售部"
-    definition: "按时签收单数/已签收单数"
-    limitations: "取消单不入分母"
-    tags: [交付, 核心]
-  - code: FPY
-    name: 首次合格率
-    unit: RATIO
-    aggregation: RATIO
-    formula: "ratio(sum(first_pass_qty), sum(inspected_qty))"
-    grain: production_batch
-    timeBasis: inspection_month
-    kind: REGISTERED
-    department: "质量售后部"
-    definition: "首次合格数量/投检数量"
-    limitations: "返工后合格不可回填"
-    tags: [质量]
-  - code: AR
-    name: 期末应收
-    unit: CNY
-    aggregation: BALANCE
-    formula: "sum(receivable_balance)"
-    grain: receivable_snapshot
-    timeBasis: snapshot_period
-    kind: REGISTERED
-    department: "财务部"
-    definition: "期末应收余额"
-    limitations: "月末时点；不可跨月累加"
-    tags: [应收, 现金]
-  - code: AR_OVER
-    name: 逾期应收
-    unit: CNY
-    aggregation: BALANCE
-    formula: "sumWhere(receivable_balance, overdue_days, 0)"
-    grain: receivable_snapshot
-    timeBasis: snapshot_period
-    kind: REGISTERED
-    department: "财务部"
-    definition: "逾期应收余额"
-    limitations: "月末时点；按逾期天数过滤"
-    tags: [应收, 风险]
-  - code: AP
-    name: 期末应付
-    unit: CNY
-    aggregation: BALANCE
-    formula: "sum(payable_balance)"
-    grain: payable_snapshot
-    timeBasis: snapshot_period
-    kind: REGISTERED
-    department: "财务部"
-    definition: "期末应付余额"
-    limitations: "月末时点；不可跨月累加"
-    tags: [应付, 现金]
-  - code: INV
-    name: 期末库存
-    unit: CNY
-    aggregation: BALANCE
-    formula: "sum(inventory_balance)"
-    grain: inventory_snapshot
-    timeBasis: snapshot_period
-    kind: REGISTERED
-    department: "仓储物流部"
-    definition: "期末库存余额"
-    limitations: "月末时点；不可跨月累加"
-    tags: [库存]
-  - code: CASH
-    name: 期末现金
-    unit: CNY
-    aggregation: BALANCE
-    formula: "sum(cash_balance)"
-    grain: enterprise_month
-    timeBasis: snapshot_period
-    kind: REGISTERED
-    department: "财务部"
-    definition: "期末现金余额"
-    limitations: "月末时点；不可跨月累加"
-    tags: [现金]
-  - code: PAYROLL
-    name: 部门薪酬
-    unit: CNY
-    aggregation: SUM
-    formula: "sum(payroll)"
-    grain: employee_month
-    timeBasis: period
-    kind: REGISTERED
-    department: "人力资源部"
-    definition: "部门薪酬合计"
-    limitations: "按发生月归集"
-    tags: [人力, 成本]
-  - code: FERR
-    name: 预测偏差
-    unit: QTY
-    aggregation: DIFF
-    formula: "sum(forecast_qty) - sum(actual_qty)"
-    grain: customer_product_month
-    timeBasis: target_period
-    kind: REGISTERED
-    department: "计划物控部"
-    definition: "预测数量与实际数量差异"
-    limitations: "预测版本需可追溯"
-    tags: [预测]
-  - code: REWORK
-    name: 返工成本项
-    unit: CNY
-    aggregation: SUM
-    formula: "sum(rework_labor)"
-    grain: work_order
-    timeBasis: occurrence_month
-    kind: REGISTERED
-    department: "质量售后部"
-    definition: "返工人工成本"
-    limitations: "已含在实际人工成本中"
-    tags: [质量, 成本]
-  - code: COGS
-    name: 销售成本
-    unit: CNY
-    aggregation: SUM
-    formula: "sum(cost_of_sales)"
-    grain: order_line
-    timeBasis: signed_month
+    timeBasis: business_month
     kind: DERIVED
     department: "财务部"
-    definition: "销售成本汇总"
-    limitations: "按签收月归集"
-    tags: [成本]
-  - code: CONTRIB_RATE
-    name: 订单贡献率
-    unit: RATIO
+    definition: "营业收入减直接成本、可变成本和管理费用"
+    limitations: "只采用同月已确认组合，不额外扣除研发费用；管理费用缺失时待取数"
+    tags: [经营利润, 费用]
+  - code: AOV
+    name: 客单价
+    unit: CNY/ORDER
     aggregation: RATIO
-    formula: "ratio(metric(CONTRIB), metric(REV))"
-    grain: summary
-    timeBasis: signed_month
-    kind: DERIVED
-    department: "老板综合视角"
-    definition: "订单贡献÷净收入"
-    limitations: "分母为0返回空"
-    tags: [贡献率]
-  - code: OP_RATE
-    name: 经营利润率
-    unit: RATIO
-    aggregation: RATIO
-    formula: "ratio(metric(OP), metric(REV))"
-    grain: enterprise_month
-    timeBasis: period
-    kind: DERIVED
-    department: "老板综合视角"
-    definition: "经营利润÷净收入"
-    limitations: "分母为0返回空"
-    tags: [利润率]
-  - code: DUE_LINE_OTIF
-    name: 到期行按时足量率
-    unit: RATIO
-    aggregation: RATIO
-    formula: "ratio(sum(on_time_full_qty), sum(due_qty))"
-    grain: delivery_line
-    timeBasis: signed_month
-    kind: DERIVED
-    department: "销售部"
-    definition: "到期订单行按时足量率"
-    limitations: "无分母返回空"
-    tags: [交付, 履约]
-  - code: DUE_ORDER_OTIF
-    name: 到期整单按时足量率
-    unit: RATIO
-    aggregation: RATIO
-    formula: "ratio(sum(on_time_full_orders), sum(due_orders))"
+    formula: "ratio((sumPaid(gross_gmv) - sumPaid(refund_amount)), countDistinctPaid(order_no))"
     grain: order
-    timeBasis: signed_month
+    timeBasis: business_date
+    kind: REGISTERED
+    department: "销售板块"
+    definition: "含税净 GMV 除以去重支付订单数"
+    limitations: "同一订单多行只计一单；全额退款仍计一次支付"
+    tags: [销售, 订单]
+  - code: REFUND_RATE
+    name: 退款率（金额）
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(sumPaid(refund_amount), sumPaid(gross_gmv))"
+    grain: summary
+    timeBasis: business_date
+    kind: REGISTERED
+    department: "销售板块"
+    definition: "退款金额合计除以含税 GMV 合计"
+    limitations: "含税 GMV 为零时不可计算；不按退款订单数计算"
+    tags: [退款, 销售]
+  - code: REPURCHASE_RATE
+    name: 复购率（用户）
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(countRepeatBuyers(), countDistinctPaid(user_id))"
+    grain: user
+    timeBasis: business_date
+    kind: REGISTERED
+    department: "销售板块"
+    definition: "当月至少有两笔不同支付订单的用户数除以当月去重付费用户数"
+    limitations: "同一订单多个商品行只计一单；全额退款仍计一次支付"
+    tags: [复购, 销售]
+  - code: INVENTORY_TURNOVER_DAYS
+    name: 库存周转天数
+    unit: DAY
+    aggregation: RATIO
+    formula: "ratio((sum(opening_inventory) + sum(closing_inventory)) * daysInMonth() / 2, metric(DIRECT_COST), 1)"
+    grain: enterprise_month
+    timeBasis: business_month
     kind: DERIVED
-    department: "销售部"
-    definition: "到期整单按时足量率"
-    limitations: "整单按最晚承诺日聚合"
-    tags: [交付, 履约]
+    department: "仓储部"
+    definition: "期初与期末存货均值除以当月日均直接成本，按业务月自然日数折算"
+    limitations: "企业口径；仅使用同一月度数据版本，直接成本为零时不可计算"
+    tags: [库存, 履约]
+  - code: PICKING_ACCURACY
+    name: 拣货准确率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(sum(picking_lines) - sum(picking_error_lines), sum(picking_lines))"
+    grain: enterprise_month
+    timeBasis: business_month
+    kind: REGISTERED
+    department: "仓储部"
+    definition: "1 减当月错误行数合计除以拣货行数合计，不平均各周准确率"
+    limitations: "仅使用已选拣货明细，不重复累计总计行，拣货总行数为零时不可计算"
+    tags: [拣货, 履约]
+  - code: SKU_AVG_CONTRIBUTION
+    name: SKU 平均贡献
+    unit: CNY/SKU
+    aggregation: RATIO
+    formula: "ratio(sumPaid(gross_gmv) - sumPaid(refund_amount), countDistinctPaid(product_code), 2)"
+    grain: product
+    timeBasis: business_date
+    kind: REGISTERED
+    department: "销售板块"
+    definition: "含税 GMV 扣减退款后除以当月支付订单中按产品编码去重的动销 SKU 数"
+    limitations: "不计仅上架未成交商品；平均贡献不是单品利润"
+    tags: [动销, 销售]
+  - code: SALES_REVENUE_ATTAINMENT
+    name: 销售业绩达成率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(metric(SALES_REVENUE), target(SALES_REVENUE))"
+    grain: enterprise_month
+    timeBasis: business_month
+    kind: DERIVED
+    department: "财务部"
+    definition: "营业收入除以同月预算收入目标"
+    limitations: "预算目标缺失、冲突或非正时不可计算；正目标下实际为零正常显示 0%"
+    tags: [预算, 收入]
+  - code: OPERATING_PROFIT_ATTAINMENT
+    name: 经营利润达成率
+    unit: RATIO
+    aggregation: RATIO
+    formula: "ratio(metric(OPERATING_PROFIT), target(OPERATING_PROFIT))"
+    grain: enterprise_month
+    timeBasis: business_month
+    kind: DERIVED
+    department: "财务部"
+    definition: "经营利润除以同月预算利润目标"
+    limitations: "预算目标缺失、冲突或非正时不可计算；正目标下实际为零正常显示 0%"
+    tags: [预算, 利润]
 
 rules:
   - code: D01
@@ -555,6 +483,26 @@ semanticFields:
     unit: CNY
     dataType: NUMBER
     aliases: [应付原额_元]
+  - code: opening_inventory
+    label: 期初存货
+    unit: CNY
+    dataType: NUMBER
+    aliases: [期初存货, 期初库存, opening_inventory]
+  - code: closing_inventory
+    label: 期末存货
+    unit: CNY
+    dataType: NUMBER
+    aliases: [期末存货, 期末库存, closing_inventory]
+  - code: picking_lines
+    label: 拣货总行数
+    unit: LINE
+    dataType: NUMBER
+    aliases: [拣货总行数, 总拣货行数, picking_lines]
+  - code: picking_error_lines
+    label: 拣货错误行数
+    unit: LINE
+    dataType: NUMBER
+    aliases: [拣货错误行数, 错拣行数, picking_error_lines]
   - code: inventory_balance
     label: 期末库存金额
     unit: CNY
@@ -595,6 +543,16 @@ semanticFields:
     unit: CNY
     dataType: NUMBER
     aliases: [材料成本_元]
+  - code: labor_cost
+    label: 人工成本
+    unit: CNY
+    dataType: NUMBER
+    aliases: [人工成本_元, 人工成本, labor_cost]
+  - code: manufacturing_overhead
+    label: 制造费用
+    unit: CNY
+    dataType: NUMBER
+    aliases: [制造费用_元, 制造费用, manufacturing_overhead]
   - code: standard_material_cost
     label: 标准材料成本
     unit: CNY
@@ -615,6 +573,55 @@ semanticFields:
     unit: ""
     dataType: TEXT
     aliases: [生产批次编码]
+
+  - code: order_no
+    objectType: order_line
+    label: 订单号
+    unit: ""
+    dataType: TEXT
+    aliases: [订单号, 订单编号, 订单id, order_no, orderid]
+  - code: business_date
+    objectType: order_line
+    label: 业务日期
+    unit: ""
+    dataType: DATE
+    aliases: [业务日期, 订单日期, 支付日期, business_date, orderdate]
+  - code: user_id
+    objectType: order_line
+    label: 用户
+    unit: ""
+    dataType: TEXT
+    aliases: [用户ID, 用户, 客户ID, user_id, userid]
+  - code: product_code
+    objectType: order_line
+    label: 产品编码
+    unit: ""
+    dataType: TEXT
+    aliases: [产品编码, 商品编码, SKU, product_code, sku]
+  - code: sales_channel
+    objectType: order_line
+    label: 销售渠道
+    unit: ""
+    dataType: TEXT
+    aliases: [销售渠道, 渠道, 平台, sales_channel, channel]
+  - code: gross_gmv
+    objectType: order_line
+    label: 含税 GMV
+    unit: CNY
+    dataType: NUMBER
+    aliases: [含税GMV, 含税成交额, 含税销售额, gross_gmv, grossgmv]
+  - code: refund_amount
+    objectType: order_line
+    label: 退款金额
+    unit: CNY
+    dataType: NUMBER
+    aliases: [退款金额, 退款额, refund_amount, refundamount]
+  - code: payment_status
+    objectType: order_line
+    label: 支付状态
+    unit: ""
+    dataType: TEXT
+    aliases: [支付状态, 付款状态, payment_status, paymentstatus]
 
 datasets:
   - objectType: department
@@ -687,9 +694,9 @@ reportChapters:
     sort: 10
   - code: METRICS
     title: 核心指标
-    description: 收入、毛利、贡献与履约
+    description: 收入、成本、费用、订单、履约与预算
     renderer: metrics
-    metricCodes: [REV, GM, GMR, CONTRIB, OTD, AR_OVER]
+    metricCodes: [SALES_REVENUE, DIRECT_COST, GROSS_MARGIN, VARIABLE_COST, EXPENSE_RATE, OPERATING_PROFIT, AOV, REFUND_RATE, REPURCHASE_RATE, INVENTORY_TURNOVER_DAYS, PICKING_ACCURACY, SKU_AVG_CONTRIBUTION, SALES_REVENUE_ATTAINMENT, OPERATING_PROFIT_ATTAINMENT]
     defaultSelected: true
     sort: 20
   - code: FINDINGS

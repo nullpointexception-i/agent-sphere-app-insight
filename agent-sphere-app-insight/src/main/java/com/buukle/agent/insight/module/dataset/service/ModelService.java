@@ -17,6 +17,11 @@ public class ModelService {
     private static final String ENTITY_METRIC = "metric_result";
     private static final String ENTITY_FINDING = "finding";
     private static final String ENTITY_EVIDENCE = "evidence";
+    private static final List<String> CURRENT_METRIC_CODES = List.of(
+            "SALES_REVENUE", "DIRECT_COST", "GROSS_MARGIN", "VARIABLE_COST",
+            "EXPENSE_RATE", "OPERATING_PROFIT", "AOV", "REFUND_RATE", "REPURCHASE_RATE",
+            "INVENTORY_TURNOVER_DAYS", "PICKING_ACCURACY", "SKU_AVG_CONTRIBUTION",
+            "SALES_REVENUE_ATTAINMENT", "OPERATING_PROFIT_ATTAINMENT");
 
     private final DatasetService datasetService;
     private final FieldMappingService fieldMappingService;
@@ -47,7 +52,7 @@ public class ModelService {
         List<ModelSummaryVO.ModelEntityVO> entities = List.of(
                 new ModelSummaryVO.ModelEntityVO(ENTITY_ORDER, KEY_ORDER_LINE, semanticFields),
                 new ModelSummaryVO.ModelEntityVO(ENTITY_METRIC, "code",
-                        List.of("REV", "GM", "CONTRIB", "OTD", "AR")),
+                        CURRENT_METRIC_CODES),
                 new ModelSummaryVO.ModelEntityVO(ENTITY_FINDING, "object_key",
                         List.of("rule_id", "object_key", "amount_at_risk", "status")),
                 new ModelSummaryVO.ModelEntityVO(ENTITY_EVIDENCE, "finding_id",

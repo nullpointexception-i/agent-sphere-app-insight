@@ -1,24 +1,13 @@
 import { request } from '@umijs/max';
 import { insightApiBase } from '@/shell/runtimeConfig';
+import { api } from './apiClient';
+import type { PublishedVersion } from './monthlyReleaseApi';
 
-/**
- * Unwraps the insight-api {@code {code,message,data}} envelope so pages keep
- * working with the payload type.
- */
-interface ApiOptions {
-  method?: string;
-  params?: Record<string, unknown>;
-  data?: unknown;
-  headers?: Record<string, string>;
-  responseType?: 'text' | 'blob' | 'json';
-  skipErrorHandler?: boolean;
-  onUploadProgress?: (event: { loaded: number; total?: number }) => void;
-}
-
-async function api<T>(url: string, options?: ApiOptions) {
-  const response = await request<{ data: T }>(url, options as never);
-  return response?.data as T;
-}
+// Domain clients live in sibling modules; re-exports keep existing callers unchanged.
+export * from './monthlyReleaseApi';
+export * from './outlineApi';
+export * from './rankingApi';
+export * from './reportTemplateApi';
 
 export interface OverviewMetric {
   code: string;
@@ -54,9 +43,73 @@ export interface PreviewSheet {
   columns: PreviewColumn[];
 }
 
+export type SalesUnit = 'CNY' | 'FEN' | 'WAN_CNY';
+
+export const BUSINESS_TABLES = [
+  'sales',
+  'cost',
+  'expense',
+  'after_sales',
+  'budget',
+  'inventory',
+  'picking',
+] as const;
+export type BusinessTable = (typeof BUSINESS_TABLES)[number];
+
+export interface SalesMapping {
+  tableType?: BusinessTable;
+  sheet: string;
+  headerRow: number;
+  columns: Record<string, number>;
+  units: Record<string, SalesUnit>;
+  layout: string;
+}
+
+export interface SalesSummary {
+  period: string;
+  rowCount: number;
+  grossGmv: number;
+  refundAmount: number;
+  sourceRows: number[];
+}
+
+export interface BusinessDatePeriod {
+  period: string;
+  rowCount: number;
+  sourceRows: number[];
+}
+
+export interface BusinessDateReview {
+  source: string;
+  column?: number | null;
+  period?: string | null;
+  candidatePeriods: string[];
+  periods: BusinessDatePeriod[];
+  issues: { code: string; field?: string | null; row?: number | null }[];
+}
+
 export interface WorkbookPreview {
+  financeSummaries?: (BusinessDatePeriod & { amount: number })[];
+  fulfillmentSummaries?: (BusinessDatePeriod & {
+    totals: Record<string, number>;
+  })[];
+  costSummary?: BusinessDatePeriod & {
+    materialCost: number;
+    laborCost: number;
+    manufacturingOverhead: number;
+  };
   fileName: string;
   sheets: PreviewSheet[];
+  sales: {
+    suggested: boolean;
+    reused: boolean;
+    sheetNames: string[];
+    mapping: SalesMapping;
+    issues: { code: string; field?: string | null; row?: number | null }[];
+    summary?: SalesSummary | null;
+    monthlySummaries?: SalesSummary[];
+    businessDate?: BusinessDateReview | null;
+  };
 }
 
 export interface ImportResult {
@@ -90,11 +143,59 @@ export interface EvidenceItem {
   createdAt?: string | null;
 }
 
+export interface ReportComparisonPoint {
+  period?: string | null;
+  status?: string | null;
+  reason?: string | null;
+  value?: number | null;
+  unit?: string | null;
+  resultId?: number | null;
+  datasetVersionId?: number | null;
+  datasetVersion?: string | null;
+  asOf?: string | null;
+  metricVersion?: string | null;
+  formulaSnapshot?: string | null;
+  scopeType?: string | null;
+  scopeKey?: string | null;
+  sourceVersionIds?: Record<string, number> | null;
+  benchmarkId?: number | null;
+  benchmarkType?: string | null;
+  name?: string | null;
+  source?: string | null;
+  version?: string | null;
+  delta?: number | null;
+  relativeChange?: number | null;
+  percentagePoints?: number | null;
+  changeReason?: string | null;
+}
+
+export interface ReportMetricComparison {
+  previous?: ReportComparisonPoint | null;
+  yearAgo?: ReportComparisonPoint | null;
+  benchmark?: ReportComparisonPoint | null;
+  benchmarks?: ReportComparisonPoint[];
+  target?: ReportComparisonPoint | null;
+}
+
+export interface ReportMetricSnapshot {
+  code: string;
+  unit?: string | null;
+  value?: number | null;
+  status?: string | null;
+  reason?: string | null;
+  resultId?: number | null;
+  comparison?: ReportMetricComparison | null;
+}
+
 export interface ReportItem {
   id: number;
   period: string;
   scope: string;
   status: string;
+  perspective?: string;
+  datasetVersionId?: number | null;
+  createdByName?: string | null;
+  sectionTitles?: Record<string, string>;
   datasetVersion?: string;
   templateId?: number | null;
   templateName?: string | null;
@@ -107,15 +208,32 @@ export interface ReportItem {
   publishedAt?: string | null;
 }
 
-export interface ReportTemplateItem {
-  id: number;
-  name: string;
-  scope: string;
-  sections: string[];
+export interface ReportChapterReview {
+  section: string;
   status: string;
-  version: number;
-  remark?: string | null;
-  createdAt?: string;
+  requiredMetricCodes: string[];
+  missingMetricCodes: string[];
+  reason?: string | null;
+  remediation?: string | null;
+}
+
+export interface ReportReview {
+  reportId: number;
+  generationStatus: string;
+  reviewStatus: string;
+  decision: 'READY' | 'DRAFT_ONLY' | 'PROCESSING' | 'BLOCKED';
+  hasValidFacts: boolean;
+  canSubmitReview: boolean;
+  canPublish: boolean;
+  chapters: ReportChapterReview[];
+  blockingReasons: string[];
+}
+
+export interface ReportMetricReference {
+  resultId?: number | null;
+  status?: string | null;
+  unit?: string | null;
+  metricVersion?: string | null;
 }
 
 export interface ReportMetricDelta {
@@ -123,25 +241,32 @@ export interface ReportMetricDelta {
   base: number | null;
   target: number | null;
   delta: number | null;
+  percentagePoints?: number | null;
+  baseMetric?: ReportMetricReference | null;
+  targetMetric?: ReportMetricReference | null;
+  reason?:
+    | 'MISSING_METRIC'
+    | 'MISSING_VALUE'
+    | 'INCOMPARABLE_DEFINITION'
+    | null;
 }
 
+export type ReportSummary = Pick<
+  ReportItem,
+  | 'id'
+  | 'period'
+  | 'perspective'
+  | 'templateName'
+  | 'templateVersion'
+  | 'datasetVersion'
+  | 'datasetVersionId'
+  | 'sections'
+  | 'sectionTitles'
+>;
+
 export interface ReportCompare {
-  base: {
-    id: number;
-    period: string;
-    templateName?: string | null;
-    templateVersion?: number | null;
-    datasetVersion?: string | null;
-    sections?: string[] | null;
-  };
-  target: {
-    id: number;
-    period: string;
-    templateName?: string | null;
-    templateVersion?: number | null;
-    datasetVersion?: string | null;
-    sections?: string[] | null;
-  };
+  base: ReportSummary;
+  target: ReportSummary;
   metrics: ReportMetricDelta[];
   baseFindingCount: number;
   targetFindingCount: number;
@@ -302,6 +427,7 @@ export interface DatasetItem {
 }
 
 export interface DatasetVersionItem {
+  tableType?: string | null;
   id: number;
   datasetId: number;
   datasetName?: string | null;
@@ -491,9 +617,16 @@ export function getOverview(
   });
 }
 
-export function previewWorkbook(token: string, file: File) {
+export function previewWorkbook(
+  token: string,
+  file: File,
+  mapping?: SalesMapping | { sheet: string; headerRow?: number },
+  options?: { period?: string },
+) {
   const data = new FormData();
   data.append('file', file);
+  if (mapping) data.append('salesMapping', JSON.stringify(mapping));
+  if (options?.period) data.append('period', options.period);
   return api<WorkbookPreview>(`${insightApiBase()}/datasets/import/preview`, {
     method: 'POST',
     data,
@@ -542,6 +675,8 @@ export interface ImportFileItem {
   sheetsFailed: number;
   jobId?: number | null;
   results: ImportSheetResult[];
+  salesSummary?: SalesSummary | null;
+  monthlySummaries?: SalesSummary[];
 }
 
 export interface ImportBatch {
@@ -567,6 +702,7 @@ export function uploadWorkbookBatch(
     importAllSheets?: boolean;
     packCode?: string;
     autoBindPack?: boolean;
+    salesMappings?: (SalesMapping | null)[];
     onProgress?: (percent: number) => void;
   },
 ) {
@@ -578,6 +714,9 @@ export function uploadWorkbookBatch(
   data.append('importAllSheets', String(options?.importAllSheets ?? true));
   if (options?.packCode) data.append('packCode', options.packCode);
   if (options?.autoBindPack) data.append('autoBindPack', 'true');
+  if (options?.salesMappings) {
+    data.append('salesMappings', JSON.stringify(options.salesMappings));
+  }
   return api<ImportBatch>(`${insightApiBase()}/datasets/import/batch`, {
     method: 'POST',
     data,
@@ -920,10 +1059,18 @@ export function assignFinding(
   );
 }
 
-export function getReports(token: string, period?: string) {
+export const REPORT_HISTORY_LIMIT = 50;
+export type ReportHistoryQuery = {
+  period?: string;
+  perspective?: string;
+  reviewStatus?: string;
+  beforeId?: number;
+};
+
+export function getReports(token: string, query: ReportHistoryQuery = {}) {
   return api<ReportItem[]>(`${insightApiBase()}/reports`, {
     method: 'GET',
-    params: period ? { period } : undefined,
+    params: query,
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
@@ -938,6 +1085,8 @@ export function createReport(
     templateId?: number;
     sections?: string[];
     knowledgeIds?: number[];
+    packCode?: string;
+    metricResultIds?: number[];
   },
 ) {
   return api<ReportItem>(`${insightApiBase()}/reports`, {
@@ -948,40 +1097,55 @@ export function createReport(
   });
 }
 
-export function getReportTemplates(token: string) {
-  return api<ReportTemplateItem[]>(`${insightApiBase()}/report-templates`, {
+export const REPORT_PERSPECTIVES = [
+  'ENTERPRISE',
+  'SALES',
+  'MANUFACTURING',
+] as const;
+
+export interface ReportPerspective {
+  code: (typeof REPORT_PERSPECTIVES)[number];
+  sections: string[];
+}
+
+export async function getReportPerspectives(token: string) {
+  const catalog = await api<ReportPerspective[]>(
+    `${insightApiBase()}/reports/perspectives`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+  return REPORT_PERSPECTIVES.map((code) => {
+    const view = catalog.find((item) => item.code === code);
+    if (
+      !view ||
+      !Array.isArray(view.sections) ||
+      !view.sections.length ||
+      !view.sections.every((item) => typeof item === 'string' && item.trim()) ||
+      new Set(view.sections).size !== view.sections.length
+    ) {
+      throw new Error('Invalid monthly report catalog');
+    }
+    return view;
+  });
+}
+
+export function getReport(token: string, id: number) {
+  return api<ReportItem>(`${insightApiBase()}/reports/${id}`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
 }
 
-export function createReportTemplate(
-  token: string,
-  body: {
-    name: string;
-    scope?: string;
-    sections: string[];
-    remark?: string;
-  },
-) {
-  return api<ReportTemplateItem>(`${insightApiBase()}/report-templates`, {
-    method: 'POST',
-    data: body,
+export function getReportReview(token: string, id: number) {
+  return api<ReportReview>(`${insightApiBase()}/reports/${id}/review`, {
+    method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
-}
-
-export function publishReportTemplate(token: string, id: number) {
-  return api<ReportTemplateItem>(
-    `${insightApiBase()}/report-templates/${id}/publish`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      skipErrorHandler: true,
-    },
-  );
 }
 
 export function compareReport(
@@ -995,21 +1159,6 @@ export function compareReport(
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
-}
-
-export interface DatasetPeriodItem {
-  period: string;
-  asOf?: string | null;
-  datasetVersionId?: number | null;
-  version?: string | null;
-  rowCount?: number | null;
-  datasetCount?: number;
-}
-
-export interface DatasetPeriods {
-  periods: string[];
-  latest?: string | null;
-  items: DatasetPeriodItem[];
 }
 
 export interface PageCapability {
@@ -1074,25 +1223,6 @@ export function getObjectTrace(
   });
 }
 
-export function getDefaultDatasetVersion(token: string) {
-  return api<DatasetVersionItem | null>(
-    `${insightApiBase()}/datasets/default`,
-    {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-      skipErrorHandler: true,
-    },
-  );
-}
-
-export function getDatasetPeriods(token: string) {
-  return api<DatasetPeriods>(`${insightApiBase()}/datasets/periods`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
 export function getDatasets(token: string) {
   return api<DatasetItem[]>(`${insightApiBase()}/datasets`, {
     method: 'GET',
@@ -1108,65 +1238,6 @@ export function getDatasetVersions(token: string, datasetId?: number) {
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });
-}
-
-export interface ReleaseCheck {
-  releaseId: number;
-  period?: string | null;
-  status: string;
-  passed: boolean;
-  checks: Array<{ check: string; passed: boolean; reason: string }>;
-  impacts: Array<{
-    period?: string | null;
-    metric: string;
-    before?: number | null;
-    after?: number | null;
-  }>;
-}
-
-export function getReleaseCheck(token: string, versionId: number) {
-  return api<ReleaseCheck>(`${insightApiBase()}/releases/check`, {
-    method: 'GET',
-    params: { versionId },
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export function publishDatasetVersion(token: string, id: number) {
-  return api<DatasetVersionItem>(
-    `${insightApiBase()}/datasets/versions/${id}/publish`,
-    {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      skipErrorHandler: true,
-    },
-  );
-}
-
-export interface PublishVersionItem {
-  id: number;
-  status: string;
-  message?: string | null;
-}
-
-export interface PublishVersionsResult {
-  published: number;
-  skipped: number;
-  failed: number;
-  items: PublishVersionItem[];
-}
-
-export function publishDatasetVersions(token: string, ids: number[]) {
-  return api<PublishVersionsResult>(
-    `${insightApiBase()}/datasets/versions/publish`,
-    {
-      method: 'POST',
-      data: { ids },
-      headers: { Authorization: `Bearer ${token}` },
-      skipErrorHandler: true,
-    },
-  );
 }
 
 export function getModelSummary(token: string, datasetVersionId?: number) {
@@ -1424,9 +1495,15 @@ export function getReportHtml(token: string, reportId: number) {
   });
 }
 
-export function downloadReportHtml(token: string, reportId: number) {
+export function downloadReportHtml(
+  token: string,
+  reportId: number,
+  reporter?: string,
+) {
+  const name = reporter?.trim();
   return request<Blob>(`${insightApiBase()}/reports/${reportId}/html`, {
     method: 'GET',
+    params: name ? { reporter: name } : undefined,
     responseType: 'blob',
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
@@ -1521,6 +1598,7 @@ export interface PackMetricDefinition {
 }
 
 export interface PackMetricSeriesPoint {
+  resultId?: number | null;
   period: string;
   value: number | null;
   datasetVersionId?: number | null;
@@ -1535,6 +1613,17 @@ export interface PackMetricSeries {
 
 export interface PackMetricResult {
   id: number;
+  packCode: string;
+  formulaSnapshot?: string | null;
+  numerator?: number | null;
+  denominator?: number | null;
+  basis?: {
+    rowCount?: number | null;
+    inputs?: Record<string, number | null> | null;
+    sourceVersionIds?: Record<string, number> | null;
+    source?: { fileName: string; sheetName?: string | null } | null;
+  } | null;
+  reason?: string | null;
   metricCode: string;
   metricVersion: string;
   datasetVersionId: number;
@@ -1558,6 +1647,220 @@ export function getPackMetricDefinitions(token: string, packCode: string) {
       skipErrorHandler: true,
     },
   );
+}
+
+export const COMPANY_SCOPE = 'ALL';
+export class MetricResultConflict extends Error {}
+
+function validatePerformance(
+  results: PackMetricResult[],
+  packCode: string,
+  period: string,
+  version: PublishedVersion,
+) {
+  const codes = new Set<string>();
+  if (!Array.isArray(results)) throw new MetricResultConflict();
+  for (const item of results) {
+    if (
+      !item?.metricCode ||
+      !item.metricVersion ||
+      !Number.isSafeInteger(item.id) ||
+      item.id <= 0 ||
+      item.packCode !== packCode ||
+      item.period !== period ||
+      item.asOf !== version.asOf ||
+      item.datasetVersionId !== version.id ||
+      item.scopeType !== COMPANY_SCOPE ||
+      item.scopeKey != null ||
+      codes.has(item.metricCode)
+    ) {
+      throw new MetricResultConflict();
+    }
+    codes.add(item.metricCode);
+  }
+  return results;
+}
+
+export async function getMetricPerformance(
+  token: string,
+  packCode: string,
+  period: string,
+  version: PublishedVersion,
+) {
+  const results = await api<PackMetricResult[]>(
+    `${insightApiBase()}/pack-metrics/performance`,
+    {
+      method: 'GET',
+      params: { packCode, period, datasetVersionId: version.id },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+  return validatePerformance(results, packCode, period, version);
+}
+
+export interface CostRow {
+  rowNo: number;
+  productCode: string;
+  materialCost: number;
+  laborCost: number;
+  manufacturingOverhead: number;
+}
+
+export interface LedgerPage<Row> {
+  resultId: number;
+  period: string;
+  asOf: string;
+  datasetVersionId: number;
+  source: { fileName: string; sheetName: string };
+  total: number;
+  page: number;
+  size: number;
+  rows: Row[];
+}
+
+export interface CostRows extends LedgerPage<CostRow> {
+  costVersionId: number;
+}
+
+export interface ExpenseRow {
+  rowNo: number;
+  subject?: string | null;
+  type?: string | null;
+  serviceNo?: string | null;
+  amount: number;
+}
+
+export interface ExpenseRows extends LedgerPage<ExpenseRow> {
+  component: string;
+  sourceVersionId: number;
+}
+
+const LEDGER_PAGE_SIZE = 20;
+export const SERVICE_FEE = 'after_sales_fee';
+
+function checkLedgerPage(
+  data: LedgerPage<{ rowNo: number }>,
+  result: PackMetricResult,
+  page: number,
+) {
+  if (
+    data?.resultId !== result.id ||
+    !data.period ||
+    data.period !== result.period ||
+    !data.asOf ||
+    data.asOf !== result.asOf ||
+    data.datasetVersionId !== result.datasetVersionId ||
+    !data.source?.fileName ||
+    !data.source.sheetName ||
+    data.page !== page ||
+    data.size !== LEDGER_PAGE_SIZE ||
+    !Number.isSafeInteger(data.total) ||
+    data.total < 1 ||
+    !Array.isArray(data.rows) ||
+    data.rows.length !==
+      Math.min(data.size, data.total - (page - 1) * data.size) ||
+    data.rows.some((row) => !Number.isSafeInteger(row?.rowNo) || row.rowNo < 1)
+  )
+    throw new MetricResultConflict();
+}
+
+export async function getExpenseRows(
+  token: string,
+  result: PackMetricResult,
+  component: string,
+  page: number,
+) {
+  const service = component === SERVICE_FEE;
+  const expected =
+    result.basis?.sourceVersionIds?.[service ? 'after_sales' : 'expense'];
+  if (!expected || !Number.isFinite(result.basis?.inputs?.[component]))
+    throw new MetricResultConflict();
+  const data = await api<ExpenseRows>(
+    `${insightApiBase()}/pack-metrics/results/${result.id}/expense-rows`,
+    {
+      method: 'GET',
+      params: { component, page, size: LEDGER_PAGE_SIZE },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+  checkLedgerPage(data, result, page);
+  if (
+    data.component !== component ||
+    data.sourceVersionId !== expected ||
+    data.rows.some(
+      (row) =>
+        !Number.isFinite(row.amount) ||
+        (service
+          ? row.serviceNo != null && typeof row.serviceNo !== 'string'
+          : !row.subject?.trim() || !row.type?.trim()),
+    )
+  )
+    throw new MetricResultConflict();
+  return data;
+}
+
+export async function getCostRows(
+  token: string,
+  result: PackMetricResult,
+  page: number,
+) {
+  const data = await api<CostRows>(
+    `${insightApiBase()}/pack-metrics/results/${result.id}/cost-rows`,
+    {
+      method: 'GET',
+      params: { page, size: LEDGER_PAGE_SIZE },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+  checkLedgerPage(data, result, page);
+  if (
+    data.costVersionId !== result.basis?.sourceVersionIds?.cost ||
+    data.rows.some(
+      (row) =>
+        typeof row.productCode !== 'string' ||
+        !row.productCode.trim() ||
+        !Number.isFinite(row.materialCost) ||
+        !Number.isFinite(row.laborCost) ||
+        !Number.isFinite(row.manufacturingOverhead),
+    )
+  )
+    throw new MetricResultConflict();
+  return data;
+}
+
+export function getMetricResult(token: string, resultId: number) {
+  return api<PackMetricResult>(
+    `${insightApiBase()}/pack-metrics/results/${resultId}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+}
+
+export async function executePackMetric(
+  token: string,
+  code: string,
+  packCode: string,
+  period: string,
+  version: PublishedVersion,
+) {
+  const result = await api<PackMetricResult>(
+    `${insightApiBase()}/pack-metrics/${encodeURIComponent(code)}/execute`,
+    {
+      method: 'POST',
+      params: { packCode, period, datasetVersionId: version.id },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
+    },
+  );
+  validatePerformance([result], packCode, period, version);
+  if (result.metricCode !== code) throw new MetricResultConflict();
+  return result;
 }
 
 export function executePackMetricAuto(
@@ -1775,12 +2078,13 @@ export function getPackMetricSeries(
   code: string,
   packCode: string,
   periods: string[],
+  resultId?: number,
 ) {
   return api<PackMetricSeries>(
     `${insightApiBase()}/pack-metrics/${code}/series`,
     {
       method: 'POST',
-      data: { packCode, periods },
+      data: { packCode, periods, resultId },
       headers: { Authorization: `Bearer ${token}` },
       skipErrorHandler: true,
     },

@@ -12,13 +12,18 @@ import com.buukle.agent.insight.module.action.service.ActionService;
 import com.buukle.agent.insight.module.metric.dto.MetricDefinitionVO;
 import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
 import com.buukle.agent.insight.module.metric.dto.OverviewVO;
+import com.buukle.agent.insight.module.metric.dto.PackMetricResultVO;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
+import com.buukle.agent.insight.module.metric.service.MetricResultService;
 import com.buukle.agent.insight.module.metric.service.OverviewService;
 import com.buukle.agent.insight.module.object.dto.ObjectTraceVO;
 import com.buukle.agent.insight.module.object.entity.InsightObjectRef;
 import com.buukle.agent.insight.module.object.service.ObjectTraceService;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.service.ReportService;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.PackBindingStatus;
+import com.buukle.agent.insight.pack.dto.PackBindingVO;
 import io.modelcontextprotocol.common.McpTransportContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,6 +61,8 @@ public class InsightMcpTools {
     private final McpAuthService authService;
     private final DatasetService datasetService;
     private final MetricQueryService metricQueryService;
+    private final MetricResultService metricResultService;
+    private final PackBindingService packBindingService;
     private final OverviewService overviewService;
     private final FindingService findingService;
     private final ActionService actionService;
@@ -106,20 +113,35 @@ public class InsightMcpTools {
     }
 
     @McpTool(name = TOOL_QUERY_METRIC,
-            description = "Execute a registered metric for one dataset version (latest "
+            description = "Read a verified current metric result for one dataset version (latest "
                     + "metric-mapped version by default).",
             annotations = @McpTool.McpAnnotations(
                     readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
     public MetricResultVO queryMetric(
             McpTransportContext context,
-            @McpToolParam(description = "Metric code, for example REV or GM", required = true)
+            @McpToolParam(description = "Current metric code, for example SALES_REVENUE or AOV",
+                    required = true)
             String metricCode,
             @McpToolParam(description = "Dataset version id; omit to use the latest version",
                     required = false) Long datasetVersionId) {
         McpIdentity identity = authService.authenticate(context);
-        return metricQueryService.query(
-                metricCode, resolveVersionId(datasetVersionId, identity), identity.tenantId());
+        Long versionId = resolveVersionId(datasetVersionId, identity);
+        List<PackBindingVO> active = activePacks(identity.tenantId());
+        if (active.size() != 1) {
+            throw new IllegalArgumentException("a single active metric pack is required");
+        }
+        DatasetVersionVO version = datasetService.version(versionId, identity.tenantId());
+        PackMetricResultVO result = metricResultService.performance(identity.tenantId(),
+                        active.getFirst().packCode(), versionId, version.businessMonth(),
+                        MetricResultService.SCOPE_ALL, null, metricCode).stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "verified metric result not found: " + metricCode));
+        return new MetricResultVO(result.metricCode(), result.unit(), result.value(),
+                result.datasetVersionId(), version.version(),
+                result.asOf() == null ? null : result.asOf().toString(),
+                version.rowCount() == null ? 0L : version.rowCount());
     }
 
     @McpTool(name = TOOL_LIST_FINDINGS,
@@ -214,7 +236,12 @@ public class InsightMcpTools {
         return reportService.get(reportId, identity.tenantId());
     }
 
-    /** Defaults to the tenant's latest version that maps at least one metric field. */
+    private List<PackBindingVO> activePacks(Long tenantId) {
+        return packBindingService.list(tenantId).stream()
+                .filter(binding -> PackBindingStatus.ACTIVE.name().equals(binding.status()))
+                .toList();
+    }
+
     private Long resolveVersionId(Long datasetVersionId, McpIdentity identity) {
         if (datasetVersionId != null) {
             return datasetVersionId;

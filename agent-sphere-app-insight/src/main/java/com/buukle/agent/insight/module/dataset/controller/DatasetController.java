@@ -6,6 +6,9 @@ import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.dataset.dto.DatasetPeriodsVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVO;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
+import com.buukle.agent.insight.module.dataset.dto.MonthlyReleaseDTO;
+import com.buukle.agent.insight.module.dataset.dto.MonthlyReleaseVO;
+import com.buukle.agent.insight.module.dataset.service.MonthlyReleaseService;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionItemVO;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionsDTO;
 import com.buukle.agent.insight.module.dataset.dto.PublishVersionsResultVO;
@@ -38,9 +41,44 @@ public class DatasetController {
     private final DatasetService datasetService;
     private final AuditService auditService;
 
-    public DatasetController(DatasetService datasetService, AuditService auditService) {
+    private final MonthlyReleaseService monthly;
+
+    public DatasetController(DatasetService datasetService, AuditService auditService, MonthlyReleaseService monthly) {
         this.datasetService = datasetService;
         this.auditService = auditService;
+        this.monthly = monthly;
+    }
+
+    @GetMapping("/monthly-releases")
+    public ResponseEntity<ApiResponse<MonthlyReleaseVO.Review>> review(
+            @RequestParam(required = false) String period,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(monthly.review(claims.tenantId(), period)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/monthly-releases/{id}")
+    public ResponseEntity<ApiResponse<MonthlyReleaseVO>> release(
+            @PathVariable Long id, @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(monthly.get(claims.tenantId(), id)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/monthly-releases")
+    public ResponseEntity<ApiResponse<MonthlyReleaseVO>> confirm(
+            @RequestBody MonthlyReleaseDTO request, @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(monthly.confirm(claims.tenantId(), claims.userId(),
+                    claims.username(), request)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
     }
 
     @GetMapping
@@ -111,6 +149,10 @@ public class DatasetController {
         if (ids.size() > MAX_PUBLISH_BATCH) {
             return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST,
                     "at most " + MAX_PUBLISH_BATCH + " versions per request"));
+        }
+        if (datasetService.containsBusinessTable(ids, claims.tenantId())) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST,
+                    "review and confirm one monthly selection instead of a partial batch"));
         }
         int published = 0;
         int skipped = 0;
