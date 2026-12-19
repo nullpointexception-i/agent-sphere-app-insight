@@ -14,7 +14,6 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 /** Durable job queue backed by Postgres and {@code FOR UPDATE SKIP LOCKED}. */
 @Service
@@ -24,7 +23,6 @@ public class JobService {
     private static final int LIST_LIMIT = 50;
     private static final int CLAIM_TTL_SECONDS = 120;
 
-    private final String localOwner = UUID.randomUUID().toString();
     private final JobMapper jobMapper;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher events;
@@ -71,7 +69,11 @@ public class JobService {
         return toVO(job);
     }
 
-    /** Only the verified monthly report entry can enqueue a frozen report. No caller credentials in the queue. */
+    /**
+     * Only the verified monthly report entry can enqueue a frozen report. No caller credentials in
+     * the queue: the snapshot carries the SSO subject and task ids, so any worker can claim and
+     * resume the generation after a restart.
+     */
     public Long enqueueMonthlyReport(Long reportId, Long tenantId, Long userId, String username) {
         Job job = new Job();
         job.setTenantId(tenantId);
@@ -79,9 +81,6 @@ public class JobService {
         job.setStatus(JobStatuses.QUEUED);
         job.setPayload(objectMapper.createObjectNode().put("reportId", reportId).toString());
         job.setMaxAttempts(1);
-        // The submitting process holds a short-lived SSO grant in memory. Other workers only reclaim expired work.
-        job.setLockedBy(localOwner);
-        job.setLockedUntil(LocalDateTime.now().plusSeconds(CLAIM_TTL_SECONDS));
         job.setCreatedBy(userId);
         job.setCreatedByName(username);
         jobMapper.insert(job);
@@ -124,7 +123,7 @@ public class JobService {
     @Transactional
     public List<Job> claim(String workerId, int limit) {
         jobMapper.releaseStale();
-        List<Long> ids = jobMapper.selectClaimableIds(limit, localOwner);
+        List<Long> ids = jobMapper.selectClaimableIds(limit);
         LocalDateTime now = LocalDateTime.now();
         return ids.stream().map(id -> {
             Job job = jobMapper.selectById(id);
@@ -142,6 +141,16 @@ public class JobService {
     public boolean isCancelled(Long id) {
         Job job = jobMapper.selectById(id);
         return job == null || JobStatuses.CANCELLED.equals(job.getStatus());
+    }
+
+    /** Extends the claim lock while a long-running handler waits on external work. */
+    public void heartbeat(Long id) {
+        Job job = jobMapper.selectById(id);
+        if (job == null || !JobStatuses.RUNNING.equals(job.getStatus())) {
+            return;
+        }
+        job.setLockedUntil(LocalDateTime.now().plusSeconds(CLAIM_TTL_SECONDS));
+        jobMapper.updateById(job);
     }
 
     public void progress(Long id, int progress, String message) {

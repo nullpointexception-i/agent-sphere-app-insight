@@ -283,7 +283,7 @@ export default {
   'pages.reports.monthly.costVerified': '成本与费用章节已核验并保存。',
   'pages.reports.monthly.unavailable':
     '本章需要已核算的客单价、含税净额和去重支付订单数。请核对销售明细。',
-  'pages.reports.monthly.GENERATING': '正在撰写和核验章节',
+  'pages.reports.monthly.GENERATING': '正在撰写和核验章节，可能需要几分钟',
   'pages.reports.monthly.FAILED': '章节生成失败，仅保留草稿',
   'pages.reports.monthly.verified': '订单价值章已核验并保存。',
   'pages.reports.monthly.multiVerified': '月报章节已核验并保存。',

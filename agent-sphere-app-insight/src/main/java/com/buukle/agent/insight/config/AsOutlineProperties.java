@@ -1,8 +1,12 @@
 package com.buukle.agent.insight.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** A separate AS resource and approval, never inferred from chapter generation. */
+import java.time.Duration;
+
+/** A separate AS resource and retention approval, never inferred from chapter generation. */
 @ConfigurationProperties(prefix = "insight.as.outline")
-public record AsOutlineProperties(String businessType, boolean noRetentionConfirmed) {
+public record AsOutlineProperties(String businessType, boolean retentionAccepted,
+                                  @DefaultValue("45s") Duration timeout) {
 }

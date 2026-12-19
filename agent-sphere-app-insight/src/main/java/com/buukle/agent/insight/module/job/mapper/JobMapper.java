@@ -16,13 +16,12 @@ public interface JobMapper extends BaseMapper<Job> {
     @Select("""
             SELECT id FROM insight_job
             WHERE status = 'QUEUED'
-              AND (locked_until IS NULL OR locked_until < CURRENT_TIMESTAMP
-                   OR (type = 'MONTHLY_REPORT' AND locked_by = #{localOwner}))
+              AND (locked_until IS NULL OR locked_until < CURRENT_TIMESTAMP)
             ORDER BY id
             LIMIT #{limit}
             FOR UPDATE SKIP LOCKED
             """)
-    List<Long> selectClaimableIds(@Param("limit") int limit, @Param("localOwner") String localOwner);
+    List<Long> selectClaimableIds(@Param("limit") int limit);
 
     /** Releases jobs whose worker disappeared before finishing. */
     @Update("""

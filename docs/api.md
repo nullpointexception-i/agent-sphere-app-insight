@@ -80,7 +80,7 @@ Rules:
 | GET | `/api/v1/insight/reports/{id}/rankings/{ranking}/groups/{group}/orders` | Authorized payment lines for one saved group, using 1-based ranking and group positions |
 | POST | `/api/v1/insight/reports/outline/suggest` | Preview an AS-proposed outline edit for the current writer; no persistence or report generation |
 | POST | `/api/v1/insight/reports/outline/confirm` | Validate an explicit published version and ordered selection without generating |
-| POST | `/api/v1/insight/reports/generate` | Revalidate and freeze a confirmed Sales / Order Value outline and enqueue its AS chapter |
+| POST | `/api/v1/insight/reports/generate` | Revalidate and freeze a confirmed outline and enqueue its AS chapter-writing agent tasks |
 | GET | `/api/v1/insight/reports?period=` | List reports |
 | GET | `/api/v1/insight/reports/{id}` | Report JSON snapshot |
 | GET | `/api/v1/insight/reports/{id}/compare?againstId=` | Metric and finding differences between snapshots |
@@ -118,6 +118,10 @@ Read the returned report ID via `GET /reports/{id}`. `GENERATING` has no downloa
 HTML. `DRAFT` with `jsonBody.chapter.status=VERIFIED` has saved HTML. `FAILED` has
 only a draft with a failure reason (`jsonBody.chapter.error`); it cannot be reviewed or
 published. `jsonBody` is a JSON string with a `jobId` and immutable `metrics` references.
+Each chapter is written by one AS agent task; the snapshot persists the submitter's SSO
+`subject` (an identity reference, never a token) and per-chapter `taskId`/`taskSubmittedAt`
+so any worker resumes polling after a restart. Chapters run in parallel under a per-chapter
+wall-clock deadline; cancel, expiry and failure stop the AS tasks best-effort.
 See [the AS deployment prerequisites](runbook.md#monthly-report-writing-off-by-default).
 
 Sales rankings are optional. Send the final ordered `salesRankings` rules to **both**

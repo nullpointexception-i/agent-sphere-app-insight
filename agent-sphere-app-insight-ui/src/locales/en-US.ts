@@ -313,7 +313,8 @@ export default {
     'Cost and expense chapter verified and saved.',
   'pages.reports.monthly.unavailable':
     'This chapter needs a calculated order value, net GMV and distinct paid orders. Check the sales data.',
-  'pages.reports.monthly.GENERATING': 'Writing and verifying chapter',
+  'pages.reports.monthly.GENERATING':
+    'Writing and verifying chapters; this may take a few minutes',
   'pages.reports.monthly.FAILED': 'Chapter failed. Draft only',
   'pages.reports.monthly.verified': 'Order value chapter verified and saved.',
   'pages.reports.monthly.multiVerified':

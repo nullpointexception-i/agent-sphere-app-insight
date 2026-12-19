@@ -1,6 +1,7 @@
 package com.buukle.agent.insight.module.report.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.config.AsChapterProperties;
 import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.dataset.dto.DatasetVersionVO;
@@ -25,7 +26,9 @@ import com.buukle.agent.insight.module.report.service.ReportService.ReportMetric
 import com.buukle.agent.insight.security.dto.AsClaims;
 import com.buukle.agent.insight.pack.PackManifest;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
@@ -81,7 +84,8 @@ public class MonthlyReportService {
     private final MetricResultService results;
     private final MetricComparisonService comparisons;
     private final JobService jobs;
-    private final AsChapterClient as;
+    private final AsTaskClient asTasks;
+    private final AsChapterProperties asConfig;
     private final OrderValueChapter orderValue;
     private final MonthlyNarrativeChapter narrative;
     private final CostExpenseChapter costExpense;
@@ -102,7 +106,7 @@ public class MonthlyReportService {
         var pack = reports.reportPack(tenant, request.packCode());
         var version = datasets.version(outline.datasetVersionId(), tenant);
         List<ReportMetric> selected = selectFacts(request, outline, tenant, pack, version);
-        var grant = as.authorize(claims, authorization);
+        String subject = asTasks.authorize(claims, authorization);
         mapper.lockSubmission(tenant + ":" + claims.userId() + ":" + request.requestId());
         var existing = mapper.selectOne(Wrappers.<Report>lambdaQuery().eq(Report::getTenantId, tenant)
                 .eq(Report::getCreatedBy, claims.userId()).eq(Report::getDeleteFlag, false)
@@ -110,7 +114,7 @@ public class MonthlyReportService {
         if (existing != null) {
             return replayExisting(existing, tenant, outline, template, selected);
         }
-        return createGenerating(request, claims, outline, template, pack, version, selected, grant);
+        return createGenerating(request, claims, outline, template, pack, version, selected, subject);
     }
 
     /** Resolves the pinned results and proves at least one computed fact backs the selected chapters. */
@@ -161,7 +165,7 @@ public class MonthlyReportService {
     private ReportVO createGenerating(MonthlyReportRequest request, AsClaims claims, ReportOutlineVO outline,
                                       MonthlySnapshot.Template template, PackManifest pack,
                                       DatasetVersionVO version, List<ReportMetric> selected,
-                                      AsChapterClient.Grant grant) {
+                                      String subject) {
         Long tenant = claims.tenantId();
         Report report = new Report();
         report.setTenantId(tenant);
@@ -188,14 +192,13 @@ public class MonthlyReportService {
                 : expenseRankings.freeze(tenant, version, findFact(selected, VARIABLE_COST, true), pack,
                 outline.expenseRankings());
         var snapshot = new MonthlySnapshot(request.requestId(), report.getPeriod(), report.getScope(), outline.perspective(),
-                version.version(), template, outline.sections(), selected, jobId, pending.getFirst(),
+                version.version(), subject, template, outline.sections(), selected, jobId, pending.getFirst(),
                 rankings.freeze(tenant, version, rankingFact, pack, outline.salesRankings()), frozenCosts, frozenExpenses,
                 pending);
         report.setJsonBody(write(snapshot));
         mapper.updateById(report);
         audit.record(tenant, claims.userId(), claims.username(), AuditActions.REPORT_CREATE, "REPORT",
                 id.toString(), Map.of("jobId", jobId, "metricResultIds", request.metricResultIds()));
-        as.bind(id, grant);
         return reports.get(id, tenant);
     }
 
@@ -225,7 +228,7 @@ public class MonthlyReportService {
             }
             indexes.add(index);
         }
-        var grant = as.authorize(claims, authorization);
+        String subject = asTasks.authorize(claims, authorization);
         mapper.lockSubmission("retry:" + tenant + ":" + id + ":" + claims.userId());
         report = reports.require(id, tenant);
         if (!GenerationStatus.FAILED.name().equals(report.getStatus())) {
@@ -240,7 +243,7 @@ public class MonthlyReportService {
         List<Chapter> chapters = new ArrayList<>(snapshot.chapters());
         for (Integer index : indexes) chapters.set(index, Chapter.pending());
         MonthlySnapshot next = new MonthlySnapshot(snapshot.requestId(), snapshot.period(), snapshot.scope(),
-                snapshot.perspective(), snapshot.datasetVersion(), snapshot.template(), snapshot.sections(),
+                snapshot.perspective(), snapshot.datasetVersion(), subject, snapshot.template(), snapshot.sections(),
                 snapshot.metrics(), jobId, chapters.getFirst(), snapshot.salesRankings(), snapshot.costRankings(),
                 snapshot.expenseRankings(), chapters);
         Report update = new Report();
@@ -256,7 +259,6 @@ public class MonthlyReportService {
         }
         audit.record(tenant, claims.userId(), claims.username(), AuditActions.REPORT_RETRY, "REPORT",
                 id.toString(), Map.of("jobId", jobId, "sections", sections));
-        as.bind(id, grant);
         return reports.get(id, tenant);
     }
 
@@ -331,7 +333,7 @@ public class MonthlyReportService {
                 displayParams == null ? Collections.emptyMap() : displayParams);
     }
 
-    /** The chapter completion runs outside a transaction; terminal snapshots cannot be overwritten. */
+    /** Chapter tasks run outside a transaction; terminal snapshots cannot be overwritten. */
     public void generate(Long reportId, Long tenant, Long user, Long jobId) {
         Report report = reports.require(reportId, tenant);
         var snapshot = read(report);
@@ -340,20 +342,36 @@ public class MonthlyReportService {
         }
         List<Chapter> chapters = new ArrayList<>(snapshot.chapters());
         if (chapters.isEmpty()) chapters.add(Chapter.failed(CHAPTER_FAILED.name()));
-        if (chapters.stream().noneMatch(item -> item.status() == ChapterStatus.PENDING)) return;
+        if (chapters.stream().noneMatch(item -> item.status() == ChapterStatus.PENDING
+                || (item.status() == ChapterStatus.PROCESSING && item.taskId() != null))) {
+            return;
+        }
         List<ChapterPlan> plans = planChapters(snapshot, chapters, tenant);
         if (plans.isEmpty()) {
             finish(report, snapshot.withChapters(chapters));
             jobs.progress(jobId, 100, "chapter generation completed");
             return;
         }
-        for (ChapterPlan plan : plans) chapters.set(plan.index(), Chapter.processing());
-        MonthlySnapshot processing = snapshot.withChapters(chapters);
-        if (!saveProgress(report, processing)) return;
-        jobs.progress(jobId, 0, "chapter generation started");
-        runPlans(report, snapshot, chapters, plans, reportId, tenant, user, jobId);
-        MonthlySnapshot completed = snapshot.withChapters(chapters);
-        finish(report, completed);
+        if (!StringUtils.hasText(snapshot.subject())) {
+            markFailed(chapters, plans, ChapterFailure.Reason.AS_NOT_CONFIGURED.name());
+            finish(report, snapshot.withChapters(chapters));
+            throw new ChapterFailure(ChapterFailure.Reason.AS_NOT_CONFIGURED);
+        }
+        try {
+            submitTasks(report, snapshot, chapters, plans, jobId);
+            awaitTasks(report, snapshot, chapters, plans, jobId);
+        } catch (ChapterFailure e) {
+            stopActiveTasks(snapshot, chapters, plans);
+            markFailed(chapters, plans, e.getMessage());
+            finish(report, snapshot.withChapters(chapters));
+            throw e;
+        } catch (RuntimeException e) {
+            stopActiveTasks(snapshot, chapters, plans);
+            markFailed(chapters, plans, CHAPTER_FAILED.name());
+            finish(report, snapshot.withChapters(chapters));
+            throw new ChapterFailure(CHAPTER_FAILED);
+        }
+        finish(report, snapshot.withChapters(chapters));
         if (chapters.stream().anyMatch(item -> item.status() == ChapterStatus.FAILED)) {
             jobs.progress(jobId, progress(chapters), "chapter generation failed");
             throw ChapterFailure.fromCode(chapters.stream().filter(item -> item.status() == ChapterStatus.FAILED)
@@ -362,7 +380,7 @@ public class MonthlyReportService {
         jobs.progress(jobId, 100, "chapter generation completed");
     }
 
-    /** Marks missing chapters and builds one plan per pending chapter that has its facts. */
+    /** Marks missing chapters and builds one plan per writable chapter, including resumed tasks. */
     private List<ChapterPlan> planChapters(MonthlySnapshot snapshot, List<Chapter> chapters, Long tenant) {
         List<ChapterPlan> plans = new ArrayList<>();
         boolean rankingOnly = !snapshot.costRankings().isEmpty() || !snapshot.expenseRankings().isEmpty();
@@ -372,14 +390,15 @@ public class MonthlyReportService {
                     chapters.set(index, Chapter.missing("RANKING_ONLY"));
                 }
             }
-            if (chapters.getFirst().status() == ChapterStatus.PENDING) {
+            if (writable(chapters.getFirst())) {
                 var input = costExpense.input(snapshot.metrics());
-                plans.add(new ChapterPlan(0, input, content -> costExpense.verify(input, content)));
+                plans.add(new ChapterPlan(0, input, content -> costExpense.verify(input, content),
+                        chapterSchema("citation", true)));
             }
             return plans;
         }
         for (int index = 0; index < snapshot.sections().size(); index++) {
-            if (chapters.get(index).status() != ChapterStatus.PENDING) continue;
+            if (!writable(chapters.get(index))) continue;
             String section = snapshot.sections().get(index);
             List<String> codes = ReportPerspectiveCatalog.metrics(snapshot.perspective(), section, snapshot.sections());
             Map<String, ReportMetric> byCode = byCode(snapshot.metrics());
@@ -396,48 +415,176 @@ public class MonthlyReportService {
             if (ORDER_VALUE.equals(section) && facts.size() == 1) {
                 var fact = orderValue.requireFact(toResult(facts.getFirst()), reports.reportPack(tenant, null));
                 var input = orderValue.input(fact);
-                plans.add(new ChapterPlan(index, input, content -> orderValue.verify(input, content)));
+                plans.add(new ChapterPlan(index, input, content -> orderValue.verify(input, content),
+                        chapterSchema("citation", false)));
             } else {
                 var input = narrative.input(section, facts);
-                plans.add(new ChapterPlan(index, input, content -> narrative.verify(input, content)));
+                plans.add(new ChapterPlan(index, input, content -> narrative.verify(input, content),
+                        chapterSchema("citations", true)));
             }
         }
         return plans;
     }
 
-    /** Streams chapter completions, persisting progress after each chapter; failures settle the snapshot. */
-    private void runPlans(Report report, MonthlySnapshot snapshot, List<Chapter> chapters,
-                          List<ChapterPlan> plans, Long reportId, Long tenant, Long user, Long jobId) {
-        try {
-            List<Object> inputs = plans.stream().map(ChapterPlan::input).toList();
-            var responses = as.completeAll(reportId, tenant, user, inputs, (offset, response) -> {
-                if (jobs.isCancelled(jobId)) throw new ChapterFailure(CHAPTER_CANCELLED);
-                ChapterPlan plan = plans.get(offset);
-                Chapter result;
-                if (response.failed()) {
-                    result = Chapter.failed(response.error());
-                } else {
-                    try {
-                        result = plan.verifier().verify(response.content());
-                    } catch (ChapterFailure failure) {
-                        result = Chapter.failed(failure.getMessage());
-                    }
-                }
-                chapters.set(plan.index(), result);
-                MonthlySnapshot updated = snapshot.withChapters(chapters);
-                if (!saveProgress(report, updated)) throw new ChapterFailure(CHAPTER_CANCELLED);
-                jobs.progress(jobId, progress(chapters), "chapter " + (plan.index() + 1) + " completed");
-            });
-            if (responses.size() != plans.size()) throw new ChapterFailure(CHAPTER_FAILED);
-        } catch (ChapterFailure e) {
-            markFailed(chapters, plans, e.getMessage());
-            finish(report, snapshot.withChapters(chapters));
-            throw e;
-        } catch (RuntimeException e) {
-            markFailed(chapters, plans, CHAPTER_FAILED.name());
-            finish(report, snapshot.withChapters(chapters));
-            throw new ChapterFailure(CHAPTER_FAILED);
+    /** A chapter is writable when pending, or processing with a persisted task to resume. */
+    private static boolean writable(Chapter chapter) {
+        return chapter.status() == ChapterStatus.PENDING
+                || (chapter.status() == ChapterStatus.PROCESSING && chapter.taskId() != null);
+    }
+
+    /** Fans out one AS task per chapter; each task id is persisted immediately for crash resume. */
+    private void submitTasks(Report report, MonthlySnapshot snapshot, List<Chapter> chapters,
+                             List<ChapterPlan> plans, Long jobId) {
+        for (ChapterPlan plan : plans) {
+            if (chapters.get(plan.index()).taskId() != null) continue;
+            Chapter next;
+            try {
+                long taskId = asTasks.submit(snapshot.subject(), COPY.getString("taskGoal"),
+                        taskContext(snapshot, plan), plan.expectedOutput());
+                next = Chapter.processing(taskId, System.currentTimeMillis());
+            } catch (ChapterFailure failure) {
+                next = Chapter.failed(failure.getMessage());
+            }
+            chapters.set(plan.index(), next);
+            if (!saveProgress(report, snapshot.withChapters(chapters))) throw new ChapterFailure(CHAPTER_CANCELLED);
         }
+        jobs.progress(jobId, progress(chapters), "chapter tasks submitted");
+    }
+
+    /** Polls until every chapter task settles; the wall-clock deadline also covers AS queue wait. */
+    private void awaitTasks(Report report, MonthlySnapshot snapshot, List<Chapter> chapters,
+                            List<ChapterPlan> plans, Long jobId) {
+        while (true) {
+            if (jobs.isCancelled(jobId)) throw new ChapterFailure(CHAPTER_CANCELLED);
+            boolean active = false;
+            for (ChapterPlan plan : plans) {
+                Chapter current = chapters.get(plan.index());
+                if (current.status() != ChapterStatus.PROCESSING || current.taskId() == null) continue;
+                if (expired(current)) {
+                    settle(report, snapshot, chapters, plan, Chapter.failed(ChapterFailure.Reason.AS_TIMEOUT.name())
+                            .withTask(current.taskId(), current.taskSubmittedAt()), jobId);
+                    asTasks.stop(current.taskId(), snapshot.subject());
+                    continue;
+                }
+                AsTaskClient.TaskView view;
+                try {
+                    view = asTasks.get(current.taskId(), snapshot.subject());
+                } catch (ChapterFailure failure) {
+                    if (permanent(failure)) {
+                        settle(report, snapshot, chapters, plan, Chapter.failed(failure.getMessage())
+                                .withTask(current.taskId(), current.taskSubmittedAt()), jobId);
+                    } else {
+                        active = true;
+                    }
+                    continue;
+                }
+                Chapter settled = settled(plan, current, view);
+                if (settled == null) {
+                    active = true;
+                    continue;
+                }
+                settle(report, snapshot, chapters, plan, settled, jobId);
+                if (view.status() == AsTaskClient.TaskStatus.FAILED) {
+                    asTasks.stop(current.taskId(), snapshot.subject());
+                }
+            }
+            if (!active) return;
+            jobs.heartbeat(jobId);
+            pause();
+        }
+    }
+
+    private boolean expired(Chapter chapter) {
+        return chapter.taskSubmittedAt() == null
+                || System.currentTimeMillis() - chapter.taskSubmittedAt() > asConfig.chapterDeadline().toMillis();
+    }
+
+    /** Transient AS outages keep polling until the deadline; identity/config errors never recover. */
+    private static boolean permanent(ChapterFailure failure) {
+        return ChapterFailure.Reason.AS_NOT_AUTHORIZED.name().equals(failure.getMessage())
+                || ChapterFailure.Reason.AS_NOT_CONFIGURED.name().equals(failure.getMessage());
+    }
+
+    /** AS may return COMPLETED with a non-contract payload; local verification stays the judge. */
+    private Chapter settled(ChapterPlan plan, Chapter current, AsTaskClient.TaskView view) {
+        return switch (view.status()) {
+            case COMPLETED -> verified(plan, view.resultJson()).withTask(current.taskId(), current.taskSubmittedAt());
+            case FAILED -> Chapter.failed(taskFailure(view.resultJson()))
+                    .withTask(current.taskId(), current.taskSubmittedAt());
+            case CANCELLED -> Chapter.failed(CHAPTER_CANCELLED.name())
+                    .withTask(current.taskId(), current.taskSubmittedAt());
+            default -> null;
+        };
+    }
+
+    private Chapter verified(ChapterPlan plan, String resultJson) {
+        if (!StringUtils.hasText(resultJson)) return Chapter.failed(ChapterFailure.Reason.AS_EMPTY_BODY.name());
+        try {
+            return plan.verifier().verify(resultJson);
+        } catch (ChapterFailure failure) {
+            return Chapter.failed(failure.getMessage());
+        }
+    }
+
+    /** AS reports its own poll timeout as FAILED with a stable error payload. */
+    private static String taskFailure(String resultJson) {
+        return resultJson != null && resultJson.contains(AsTaskClient.TASK_TIMEOUT_ERROR)
+                ? ChapterFailure.Reason.AS_TIMEOUT.name() : ChapterFailure.Reason.AS_UNAVAILABLE.name();
+    }
+
+    private void settle(Report report, MonthlySnapshot snapshot, List<Chapter> chapters,
+                        ChapterPlan plan, Chapter result, Long jobId) {
+        chapters.set(plan.index(), result);
+        if (!saveProgress(report, snapshot.withChapters(chapters))) throw new ChapterFailure(CHAPTER_CANCELLED);
+        jobs.progress(jobId, progress(chapters), "chapter " + (plan.index() + 1) + " completed");
+    }
+
+    private void stopActiveTasks(MonthlySnapshot snapshot, List<Chapter> chapters, List<ChapterPlan> plans) {
+        for (ChapterPlan plan : plans) {
+            Chapter chapter = chapters.get(plan.index());
+            if (chapter.status() == ChapterStatus.PROCESSING && chapter.taskId() != null) {
+                asTasks.stop(chapter.taskId(), snapshot.subject());
+            }
+        }
+    }
+
+    private void pause() {
+        try {
+            Thread.sleep(asConfig.pollInterval().toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ChapterFailure(CHAPTER_CANCELLED);
+        }
+    }
+
+    /** The frozen facts and the writing contract travel together; the request id aids AS-side tracing. */
+    private JsonNode taskContext(MonthlySnapshot snapshot, ChapterPlan plan) {
+        ObjectNode context = json.createObjectNode();
+        context.put("requestId", snapshot.requestId() == null ? null : snapshot.requestId().toString());
+        context.put("period", snapshot.period());
+        context.put("perspective", snapshot.perspective());
+        context.set("input", json.valueToTree(plan.input()));
+        return context;
+    }
+
+    /** Mirrors the chapter contract loosely; the strict citation and prose checks stay server-side. */
+    private JsonNode chapterSchema(String citationField, boolean array) {
+        ObjectNode schema = json.createObjectNode();
+        schema.put("type", "object");
+        ObjectNode properties = schema.putObject("properties");
+        properties.putObject("analysis").put("type", "string");
+        properties.putObject("verification").put("type", "string");
+        properties.putObject("recommendation").put("type", "string");
+        ObjectNode citation = properties.putObject(citationField);
+        if (array) {
+            citation.put("type", "array");
+            citation.putObject("items").put("type", "object");
+        } else {
+            citation.put("type", "object");
+        }
+        schema.putArray("required").add("analysis").add("verification").add("recommendation").add(citationField);
+        schema.put("additionalProperties", false);
+        return schema;
     }
 
     @EventListener
@@ -451,6 +598,8 @@ public class MonthlyReportService {
         for (int i = 0; i < chapters.size(); i++) {
             if (chapters.get(i).status() == ChapterStatus.PENDING
                     || chapters.get(i).status() == ChapterStatus.PROCESSING) {
+                Chapter current = chapters.get(i);
+                if (current.taskId() != null) asTasks.stop(current.taskId(), snapshot.subject());
                 chapters.set(i, Chapter.failed(CHAPTER_CANCELLED.name()));
                 changed = true;
             }
@@ -713,7 +862,7 @@ public class MonthlyReportService {
     @FunctionalInterface
     private interface ChapterVerifier { Chapter verify(String content); }
 
-    private record ChapterPlan(int index, Object input, ChapterVerifier verifier) { }
+    private record ChapterPlan(int index, Object input, ChapterVerifier verifier, JsonNode expectedOutput) { }
 
     private record RankingContext(MonthlySnapshot snapshot, DatasetVersionVO release) { }
 }

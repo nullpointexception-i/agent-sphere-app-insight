@@ -27,18 +27,75 @@ Never put secrets in `insight_datasource.config`; only the environment variable 
 
 ## Monthly report writing (off by default)
 
-Only a **confirmed non-retaining AS deployment** may receive the aggregate facts. The inspected AS completions implementation records input and output, and `/sso/me` may return a display subject while completions expects the raw subject. **Do not enable this integration on that deployment.** Verify the following with the environment owner first:
+Chapter writing runs as **AS agent tasks** (`POST /api/v1/api/tasks`, one task per chapter,
+polled to completion). AS persists task execution logs and results; the business has
+**accepted this retention** (decision 2026-12-20, ADR 0001). The integration is still
+opt-in and fail-closed: missing configuration rejects every chapter before any request.
+See `docs/adr/0001-chapter-writing-via-as-agent-tasks.md` for the boundary and rejected
+alternatives.
 
-- The approved `AS_BASE_URL` uses a protected transport. AS authorizes this tenant and each current SSO caller for a dedicated, active chapter resource, prompt version, route and input/output schema. AS, model routes, interaction logs and traces must not retain Insight business data. Identity lookup, processing and access policies must be approved for background calls.
-- Set Spring properties under `insight.as.chapter`: `tenant-id` (one approved tenant), `provider-code` (must match the user's AS identity), `business-type` (resource configured by AS), `identity-confirmed=true` **only** if `GET /api/v1/sso/me` returns the unambiguous, raw caller subject for this provider and tenant, and `no-retention-confirmed=true` **only** after verifying the policy above. `timeout` defaults to `45s`, maximum `90s`. Missing configuration fails closed before any chapter request. Never put caller credentials into these settings.
-- The server uses the incoming Bearer only for AS identity lookup. An expiring, single-use SSO binding stays in memory on the submitting worker; restart or expiry requires a new authorized submission. The queued payload contains only the report ID. The worker sends `POST /api/v1/api/completions` with `code`, `subject`, `businessType` and `input`. Configure the AS user prompt to consume `{{input}}`. Insight supplies `instructions` plus a chapter-shaped citation payload of string fields: a `citation` object for the single Order Value chapter (`section`, `metricCode`, `resultId`, `metricVersion`, `datasetVersionId`, `period`, `asOf`, `scope`, `status`, `numerator`, `denominator`, `value`, `unit`), a `citations` array for narrative chapters, or a `citation` array for cost/expense chapters (each entry carries the identity, period, scope, status, value and unit fields, with `section` for cost/expense and `reason` for narrative). No raw records, free-form titles or physical columns are sent.
-- The required resource-specific output is a **string** in AS `content` containing exactly one JSON object with four fields: the unchanged citation payload under the same name and shape as the input (`citation` object, `citation` array, or `citations` array), Chinese `analysis`, `verification` beginning with “需核实”, and `recommendation` beginning with “建议”. The `analysis` markers follow the chapter `instructions`: `[[netGmv]]`, `[[paidOrders]]`, `[[orderValue]]` once each in that order for Order Value, one `[[METRIC_CODE]]` per computable metric for narrative chapters, and no markers for cost/expense. The AS chapter resource prompt must defer to the input `instructions` and echo the citation payload verbatim in its input shape, not hardcode one chapter's markers; its input/output schema must accept all three shapes. No other fields, numbers, executable markup, invented comparisons or causal claims. Insight verifies the citation and constrained prose before replacing the markers and escaping the HTML. The AS envelope alone does not guarantee this schema.
+- The approved `AS_BASE_URL` uses a protected transport. AS authorizes this tenant and each
+  current SSO caller. **AS-side provisioning (data operations, no AS code change):** every
+  user who generates reports must own an enabled agent instance whose `businessType`
+  matches `insight.as.chapter.business-type`; AS picks the newest such instance of the
+  task's SSO user. Keep the instance system prompt minimal ("write the chapter strictly
+  from the task input contract"); the full writing contract travels in the task input.
+  Do **not** bind Insight MCP data tools to this instance — the agent must use only the
+  frozen facts in the task context.
+- Set Spring properties under `insight.as.chapter`: `tenant-id` (one approved tenant),
+  `provider-code` (must match the user's AS identity), `business-type` (the AS instance
+  resource), `identity-confirmed=true` **only** if `GET /api/v1/sso/me` returns the
+  unambiguous, raw caller subject for this provider and tenant, and
+  `retention-accepted=true` **only** after the environment owner confirms the retention
+  stance above. `task-timeout-seconds` defaults to `600` (AS accepts 60–14400);
+  `chapter-deadline` defaults to `15m` and covers AS queue wait as well as execution
+  (AS does not time queued tasks); `poll-interval` defaults to `3s`. Never put caller
+  credentials into these settings.
+- The server uses the incoming Bearer only once per submission, for AS identity lookup.
+  The resolved SSO **subject** (an identity reference, not a token) is persisted in the
+  report snapshot together with each chapter's AS task id and submission time. Any worker
+  can claim the job and resume polling after a restart; a crash between AS task creation
+  and local persistence can duplicate at most one task per chapter (orphan tasks are
+  harmless: the agent has no write tools). The queued payload contains only the report ID.
+- Each task carries `goal`, `context` (`requestId`, `period`, `perspective` and `input`)
+  and `expectedOutput` (a loose JSON Schema of the four-field chapter contract). `input`
+  holds `instructions` plus a chapter-shaped citation payload of string fields: a
+  `citation` object for the single Order Value chapter (`section`, `metricCode`,
+  `resultId`, `metricVersion`, `datasetVersionId`, `period`, `asOf`, `scope`, `status`,
+  `numerator`, `denominator`, `value`, `unit`), a `citations` array for narrative
+  chapters, or a `citation` array for cost/expense chapters (each entry carries the
+  identity, period, scope, status, value and unit fields, with `section` for cost/expense
+  and `reason` for narrative). No raw records, free-form titles or physical columns are
+  sent.
+- The required task result (`resultJson`) is exactly one JSON object with four fields:
+  the unchanged citation payload under the same name and shape as the input (`citation`
+  object, `citation` array, or `citations` array), Chinese `analysis`, `verification`
+  beginning with “需核实”, and `recommendation` beginning with “建议”. The `analysis`
+  markers follow the chapter `instructions`: `[[netGmv]]`, `[[paidOrders]]`,
+  `[[orderValue]]` once each in that order for Order Value, one `[[METRIC_CODE]]` per
+  computable metric for narrative chapters, and no markers for cost/expense. No other
+  fields, numbers, executable markup, invented comparisons or causal claims. **Never
+  trust the AS task status**: AS may report `COMPLETED` with a non-contract
+  `{"reply": ...}` payload when its own refine stage fails. Insight verifies the citation
+  and constrained prose before replacing the markers and escaping the HTML; the HTML is
+  always rendered server-side from the frozen snapshot.
+- Cancellation, chapter deadline expiry and task failure trigger a **best-effort**
+  `POST /api/v1/api/tasks/{id}/stop`: AS marks a timed-out task FAILED but does not stop
+  the underlying run, so Insight stops it explicitly. Stop failures only log; the local
+  chapter state machine never depends on them.
 
-To validate locally, run `INSIGHT_IT=true mvn -o -Dtest=MonthlyReportIT test` in the backend against a disposable PostgreSQL database with all `INSIGHT_DB_*` connection settings supplied. This test replaces AS HTTP endpoints only. For independent authorized acceptance, use the workspace to publish a redacted paid-sales month, calculate AOV, select Sales → Order Value only, confirm, generate, and reopen by report ID. Check the response body, fact, cutoff, evidence and HTML against the same calculation. Record approved resource/prompt version and sanitized evidence separately; a local fixture is not AS acceptance.
+To validate locally, run `INSIGHT_IT=true mvn -o -Dtest=MonthlyReportIT test` in the backend against a disposable PostgreSQL database with all `INSIGHT_DB_*` connection settings supplied (the suite uses fixed months and is not re-runnable against a dirty database). This test replaces AS HTTP endpoints only. For independent authorized acceptance, use the workspace to publish a redacted paid-sales month, calculate AOV, select Sales → Order Value only, confirm, generate, and reopen by report ID. Check the response body, fact, cutoff, evidence and HTML against the same calculation; verify the AS task's `createdBy` is the real submitting user, that a failed chapter retries, and that cancelling stops the AS tasks. Record approved instance/prompt version and sanitized evidence separately; a local fixture is not AS acceptance.
 
 ## Outline suggestions (off by default)
 
-The same deployment restriction applies: **do not enable suggestions on an AS deployment that records inputs or outputs or cannot guarantee raw SSO subjects**. Verify caller and tenant authorization, protected transport, prompt version, schema and end-to-end non-retention for this separate resource. Reuse `insight.as.chapter.tenant-id`, `provider-code`, `identity-confirmed`, `no-retention-confirmed` and `timeout` above. In addition set `insight.as.outline.business-type` to the AS-approved outline resource (different from chapter writing) and `insight.as.outline.no-retention-confirmed=true` only after that resource is approved. A chapter resource alone never enables suggestions.
+Outline suggestions stay on the synchronous completions channel (latency-sensitive
+single-turn preview). AS also retains completions input/output; enable only with the
+same accepted-retention stance. Reuse `insight.as.chapter.tenant-id`, `provider-code`,
+`identity-confirmed` and `retention-accepted` above. In addition set
+`insight.as.outline.business-type` to the AS-approved outline resource (different from
+chapter writing), `insight.as.outline.retention-accepted=true` only after that resource
+is approved, and `insight.as.outline.timeout` (default `45s`, maximum `90s`). A chapter
+resource alone never enables suggestions.
 
 The synchronous call uses the same SSO lookup and completions contract. The resource must consume `{{input}}`: `instruction` and `current` (including the user's titles) are untrusted data, `perspective`, `period`, `catalog`, `metrics`, `dimensions`, `maxLimit` constrain the request, and `instructions` defines the output. Do not enter sensitive data. Insight does not attach result values, source rows, report history or template contents beyond the current draft. No queued job or stored conversation is needed.
 

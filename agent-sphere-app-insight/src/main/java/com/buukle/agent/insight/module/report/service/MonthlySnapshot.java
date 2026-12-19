@@ -11,25 +11,29 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The worker must use this persisted snapshot, never the latest template or dataset. */
+/**
+ * The worker must use this persisted snapshot, never the latest template or dataset. The SSO
+ * subject and per-chapter AS task ids live here so any worker can resume polling after a
+ * restart; the subject is an identity reference, never a token.
+ */
 record MonthlySnapshot(UUID requestId, String period, String scope, String perspective, String datasetVersion,
-                       Template template, List<String> sections, List<ReportMetric> metrics,
+                       String subject, Template template, List<String> sections, List<ReportMetric> metrics,
                        Long jobId, Chapter chapter, List<SalesRanking.Result> salesRankings,
                        List<CostRanking.Result> costRankings, List<ExpenseRanking.Result> expenseRankings,
                        List<Chapter> chapters) {
     MonthlySnapshot(UUID requestId, String period, String scope, String perspective, String datasetVersion,
-                    Template template, List<String> sections, List<ReportMetric> metrics, Long jobId,
-                    Chapter chapter, List<SalesRanking.Result> salesRankings,
+                    String subject, Template template, List<String> sections, List<ReportMetric> metrics,
+                    Long jobId, Chapter chapter, List<SalesRanking.Result> salesRankings,
                     List<CostRanking.Result> costRankings, List<ExpenseRanking.Result> expenseRankings) {
-        this(requestId, period, scope, perspective, datasetVersion, template, sections, metrics, jobId, chapter,
-                salesRankings, costRankings, expenseRankings, null);
+        this(requestId, period, scope, perspective, datasetVersion, subject, template, sections, metrics, jobId,
+                chapter, salesRankings, costRankings, expenseRankings, null);
     }
 
     MonthlySnapshot(UUID requestId, String period, String scope, String perspective, String datasetVersion,
-                    Template template, List<String> sections, List<ReportMetric> metrics, Long jobId,
-                    Chapter chapter, List<SalesRanking.Result> salesRankings) {
-        this(requestId, period, scope, perspective, datasetVersion, template, sections, metrics, jobId, chapter,
-                salesRankings, List.of(), List.of(), null);
+                    String subject, Template template, List<String> sections, List<ReportMetric> metrics,
+                    Long jobId, Chapter chapter, List<SalesRanking.Result> salesRankings) {
+        this(requestId, period, scope, perspective, datasetVersion, subject, template, sections, metrics, jobId,
+                chapter, salesRankings, List.of(), List.of(), null);
     }
 
     MonthlySnapshot {
@@ -90,13 +94,18 @@ record MonthlySnapshot(UUID requestId, String period, String scope, String persp
 
     enum ChapterStatus { PENDING, PROCESSING, VERIFIED, MISSING_INPUT, FAILED }
 
-    record Chapter(ChapterStatus status, String analysis, String verification, String recommendation, String error) {
+    record Chapter(ChapterStatus status, String analysis, String verification, String recommendation, String error,
+                   Long taskId, Long taskSubmittedAt) {
+        Chapter(ChapterStatus status, String analysis, String verification, String recommendation, String error) {
+            this(status, analysis, verification, recommendation, error, null, null);
+        }
+
         static Chapter pending() {
             return new Chapter(ChapterStatus.PENDING, null, null, null, null);
         }
 
-        static Chapter processing() {
-            return new Chapter(ChapterStatus.PROCESSING, null, null, null, null);
+        static Chapter processing(long taskId, long submittedAt) {
+            return new Chapter(ChapterStatus.PROCESSING, null, null, null, null, taskId, submittedAt);
         }
 
         static Chapter missing(String reason) {
@@ -105,6 +114,10 @@ record MonthlySnapshot(UUID requestId, String period, String scope, String persp
 
         static Chapter failed(String code) {
             return new Chapter(ChapterStatus.FAILED, null, null, null, code);
+        }
+
+        Chapter withTask(Long taskId, Long taskSubmittedAt) {
+            return new Chapter(status, analysis, verification, recommendation, error, taskId, taskSubmittedAt);
         }
     }
 
@@ -120,7 +133,7 @@ record MonthlySnapshot(UUID requestId, String period, String scope, String persp
 
     MonthlySnapshot withChapters(List<Chapter> result) {
         List<Chapter> next = result == null ? List.of() : List.copyOf(result);
-        return new MonthlySnapshot(requestId, period, scope, perspective, datasetVersion, template,
+        return new MonthlySnapshot(requestId, period, scope, perspective, datasetVersion, subject, template,
                 sections, metrics, jobId, next.isEmpty() ? null : next.getFirst(), salesRankings,
                 costRankings, expenseRankings, next);
     }

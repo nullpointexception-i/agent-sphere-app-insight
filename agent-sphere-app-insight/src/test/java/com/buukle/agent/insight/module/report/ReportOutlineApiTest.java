@@ -15,7 +15,8 @@ import com.buukle.agent.insight.module.metric.service.MetricResultService;
 import com.buukle.agent.insight.module.report.controller.OutlineSuggestionController;
 import com.buukle.agent.insight.module.report.controller.ReportOutlineController;
 import com.buukle.agent.insight.module.report.mapper.ReportTemplateMapper;
-import com.buukle.agent.insight.module.report.service.AsChapterClient;
+import com.buukle.agent.insight.module.report.service.AsCallerClient;
+import com.buukle.agent.insight.module.report.service.AsOutlineClient;
 import com.buukle.agent.insight.module.report.service.OutlineSuggestionService;
 import com.buukle.agent.insight.module.report.service.ReportOutlineService;
 import com.buukle.agent.insight.module.report.service.ReportTemplateService;
@@ -215,12 +216,15 @@ class ReportOutlineApiTest {
     @CsvSource({",false,true,true", "chapter,true,true,true", "outline,false,true,true",
             "outline,true,false,true", "outline,true,true,false"})
     void outlineAccessDoesNotFollowFromChapterAccessOrFromUnconfirmedCallerOrRetentionPolicies(
-            String resource, boolean approved, boolean identity, boolean noRetention) throws Exception {
+            String resource, boolean approved, boolean identity, boolean retention) throws Exception {
         when(versions.selectList(any())).thenReturn(List.of(publishedMonth()));
         var json = new ObjectMapper();
-        var as = new AsChapterClient(new AsProperties("http://127.0.0.1:1", null, null, 60),
-                new AsChapterProperties(9L, "provider", "chapter", identity, noRetention, java.time.Duration.ofSeconds(1)),
-                new AsOutlineProperties(resource, approved), json);
+        var config = new AsChapterProperties(9L, "provider", "chapter", identity, retention,
+                600, java.time.Duration.ofMinutes(15), java.time.Duration.ofSeconds(3));
+        var asProperties = new AsProperties("http://127.0.0.1:1", null, null, 60);
+        var as = new AsOutlineClient(asProperties, config,
+                new AsOutlineProperties(resource, approved, java.time.Duration.ofSeconds(1)),
+                new AsCallerClient(asProperties, config, json), json);
         var suggestions = new OutlineSuggestionService(new ReportOutlineService(datasets, sales, metricResults),
                 new ReportTemplateService(mock(ReportTemplateMapper.class), json), as, json);
         MockMvcBuilders.standaloneSetup(new OutlineSuggestionController(suggestions))

@@ -33,11 +33,11 @@ public class OutlineSuggestionService {
     private static final Pattern PLAIN_TITLE = Pattern.compile("[\\p{L}\\p{N}\\p{Zs}，。？！、：（）《》【】·—.,:;!?()&'’-]+");
     private final ReportOutlineService outlines;
     private final ReportTemplateService templates;
-    private final AsChapterClient as;
+    private final AsOutlineClient as;
     private final ObjectMapper json;
 
     public OutlineSuggestionService(ReportOutlineService outlines, ReportTemplateService templates,
-                                    AsChapterClient as, ObjectMapper json) {
+                                    AsOutlineClient as, ObjectMapper json) {
         this.outlines = outlines;
         this.templates = templates;
         this.as = as;

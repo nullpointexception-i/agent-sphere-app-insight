@@ -47,10 +47,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "insight.security.order-detail-roles=ANALYST",
         "insight.security.cost-detail-roles=ANALYST,COST_REVIEWER",
         "insight.security.expense-detail-roles=ANALYST,EXPENSE_REVIEWER",
-        "insight.as.outline.business-type=approved-outline", "insight.as.outline.no-retention-confirmed=true",
+        "insight.as.outline.business-type=approved-outline", "insight.as.outline.retention-accepted=true",
+        "insight.as.outline.timeout=2s",
         "insight.as.chapter.tenant-id=916", "insight.as.chapter.provider-code=approved",
         "insight.as.chapter.business-type=approved-chapter", "insight.as.chapter.identity-confirmed=true",
-        "insight.as.chapter.no-retention-confirmed=true", "insight.as.chapter.timeout=2s"})
+        "insight.as.chapter.retention-accepted=true", "insight.as.chapter.chapter-deadline=3s",
+        "insight.as.chapter.poll-interval=200ms"})
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "INSIGHT_IT", matches = "true")
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -77,6 +79,34 @@ class MonthlyReportIT {
     private static volatile java.util.concurrent.CountDownLatch delayed;
     private static volatile java.util.concurrent.CountDownLatch sent;
     private static final java.util.concurrent.ExecutorService AS_POOL = java.util.concurrent.Executors.newCachedThreadPool();
+    private static final java.util.concurrent.atomic.AtomicLong TASK_IDS = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, TaskFixture> TASKS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile int taskSubmissions;
+    private static volatile int taskStops;
+
+    /** One submitted AS task: the frozen input plus the fault state captured at submission time. */
+    private static final class TaskFixture {
+        private final JsonNode input;
+        private final String fault;
+        private final String faultSection;
+        private volatile boolean stopped;
+
+        private TaskFixture(JsonNode input, String fault, String faultSection) {
+            this.input = input;
+            this.fault = fault;
+            this.faultSection = faultSection;
+        }
+
+        private String section() {
+            return input.has("citations") ? input.path("section").asText()
+                    : input.path("citation").path("section").asText();
+        }
+
+        private boolean late() {
+            return "late".equals(fault) && (faultSection == null || faultSection.equals(section()));
+        }
+    }
     @Autowired private PackActivationService activation;
     @Autowired private ExcelPreviewService previews;
     @Autowired private ExcelImportService imports;
@@ -110,105 +140,74 @@ class MonthlyReportIT {
         as.createContext("/api/v1/api/completions", exchange -> {
             var codec = new ObjectMapper();
             submission = codec.readTree(exchange.getRequestBody());
-            if ("approved-outline".equals(submission.path("businessType").asText())) {
-                if ("idOnly".equals(fault)) {
-                    reply(exchange, "{\"id\":80,\"status\":\"COMPLETED\"}");
-                    return;
-                }
-                if ("late".equals(fault)) {
-                    try {
-                        delayed.await(8, java.util.concurrent.TimeUnit.SECONDS);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    }
-                }
-                reply(exchange, codec.createObjectNode().put("content",
-                        "valid".equals(fault) || "late".equals(fault) ? PROPOSED : fault).toString());
+            if ("idOnly".equals(fault)) {
+                reply(exchange, "{\"id\":80,\"status\":\"COMPLETED\"}");
                 return;
             }
-            if (submission.path("input").has("citations")) {
-                var input = submission.path("input");
-                var narrative = codec.createObjectNode();
-                narrative.set("citations", input.path("citations"));
-                StringBuilder analysis = new StringBuilder("本期指标事实已核验。");
-                for (JsonNode citation : input.path("citations")) {
-                    if ("COMPUTED".equals(citation.path("status").asText()) && citation.path("value").isTextual()) {
-                        analysis.append("[[").append(citation.path("metricCode").asText()).append("]] ");
-                    }
+            if ("late".equals(fault)) {
+                try {
+                    delayed.await(8, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
                 }
-                narrative.put("analysis", analysis.toString().strip());
-                narrative.put("verification", "需核实本期指标来源与口径。");
-                narrative.put("recommendation", "建议复核本期指标事实。");
-                if (faultSection != null && !faultSection.equals(input.path("section").asText())) {
-                    reply(exchange, codec.createObjectNode().put("content", narrative.toString()).toString());
+            }
+            reply(exchange, codec.createObjectNode().put("content",
+                    "valid".equals(fault) || "late".equals(fault) ? PROPOSED : fault).toString());
+        });
+        as.createContext("/api/v1/api/tasks", exchange -> {
+            var codec = new ObjectMapper();
+            String path = exchange.getRequestURI().getPath();
+            if ("POST".equals(exchange.getRequestMethod()) && "/api/v1/api/tasks".equals(path)) {
+                JsonNode body = codec.readTree(exchange.getRequestBody());
+                if (!"approved".equals(body.path("code").asText())
+                        || !"confirmed-subject".equals(body.path("subject").asText())
+                        || !"approved-chapter".equals(body.path("businessType").asText())) {
+                    replyStatus(exchange, 403, "{}");
                     return;
                 }
-                if (faultSection != null) {
-                    if ("late".equals(fault)) {
-                        try {
-                            delayed.await(8, java.util.concurrent.TimeUnit.SECONDS);
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                        }
-                    } else if ("empty".equals(fault)) {
-                        narrative.put("analysis", " ");
-                    } else {
-                        ((ObjectNode) narrative.path("citations").path(0)).put(fault, "incorrect");
-                    }
-                    reply(exchange, codec.createObjectNode().put("content", narrative.toString()).toString());
-                    return;
-                }
-                reply(exchange, codec.createObjectNode().put("content", narrative.toString()).toString());
+                long id = TASK_IDS.incrementAndGet();
+                JsonNode input = body.path("context").path("input");
+                var merged = codec.createObjectNode();
+                merged.put("code", body.path("code").asText());
+                merged.put("subject", body.path("subject").asText());
+                merged.put("businessType", body.path("businessType").asText());
+                merged.put("taskTimeoutSeconds", body.path("taskTimeoutSeconds").asInt());
+                merged.put("goal", body.path("goal").asText());
+                merged.set("input", input);
+                merged.set("expectedOutput", body.path("expectedOutput"));
+                submission = merged;
+                taskSubmissions++;
+                TASKS.put(id, new TaskFixture(input, fault, faultSection));
+                reply(exchange, codec.createObjectNode().put("id", id).put("status", "QUEUED").toString());
                 return;
             }
-            var chapter = codec.createObjectNode().put("analysis", ANALYSIS).put("verification", CHECK)
-                    .put("recommendation", ADVICE);
-            chapter.set("citation", submission.path("input").path("citation").deepCopy());
-            if (chapter.path("citation").isArray()) {
-                boolean expenseOnly = "VARIABLE_COST".equals(chapter.at("/citation/0/metricCode").asText());
-                chapter.put("analysis", expenseOnly ? "可变成本按费用科目归集。" : "产品成本归集材料、人工及制造费用。")
-                        .put("verification", "需核实费用科目归属。")
-                        .put("recommendation", "建议核对成本与费用明细。");
-            }
-            String currentSection = submission.path("input").path("citation").path("section").asText();
-            if (faultSection != null && !faultSection.equals(currentSection)) {
-                reply(exchange, codec.createObjectNode().put("content", chapter.toString()).toString());
+            String rest = path.substring("/api/v1/api/tasks/".length());
+            long id = Long.parseLong(rest.split("/")[0]);
+            TaskFixture task = TASKS.get(id);
+            var query = exchange.getRequestURI().getQuery();
+            if (task == null || query == null || !query.contains("code=approved")
+                    || !query.contains("subject=confirmed-subject") || !query.contains("businessType=approved-chapter")) {
+                replyStatus(exchange, 403, "{}");
                 return;
             }
-            switch (fault) {
-                case "late" -> {
-                    var release = delayed;
-                    var attempted = sent;
-                    try {
-                        release.await(8, java.util.concurrent.TimeUnit.SECONDS);
-                        reply(exchange, codec.createObjectNode().put("content", chapter.toString()).toString());
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                    } finally {
-                        attempted.countDown();
-                    }
-                    return;
-                }
-                case "idOnly" -> {
-                    reply(exchange, "{\"id\":80,\"status\":\"COMPLETED\"}");
-                    return;
-                }
-                case "empty" -> chapter.put("analysis", " ");
-                case "script" -> chapter.put("verification", "需核实<script>alert('untrusted')</script>");
-                case "wrongAmount" -> chapter.put("analysis", ANALYSIS + "客单价为９９９９元。");
-                case "wrongUnit" -> chapter.put("analysis", ANALYSIS.replace("[[orderValue]]", "[[orderValue]]万元"));
-                case "wrongPeriod" -> chapter.put("analysis", "去年同期" + ANALYSIS);
-                case "swapped" -> chapter.put("analysis", "[[orderValue]]分摊至[[netGmv]]，支付订单共有[[paidOrders]]。");
-                case "unitOverride" -> chapter.put("analysis", ANALYSIS + "客单价以美元计价。");
-                case "unsupportedClaim" -> chapter.put("analysis", ANALYSIS + "营销力度使客单价翻番。");
-                case "duplicateMarker" -> chapter.put("analysis", ANALYSIS + "客单价[[orderValue]]。");
-                case "comparison" -> chapter.put("analysis", ANALYSIS + "客单价环比大幅增长。");
-                case "cause" -> chapter.put("analysis", ANALYSIS + "促销活动导致客单价下降。");
-                case "query" -> chapter.put("recommendation", "建议 SELECT * FROM orders");
-                case "valid" -> { }
-                default -> ((ObjectNode) chapter.path("citation")).put(fault, "incorrect");
+            if (rest.endsWith("/stop")) {
+                task.stopped = true;
+                taskStops++;
+                sent.countDown();
+                reply(exchange, "{}");
+                return;
             }
-            reply(exchange, codec.createObjectNode().put("content", chapter.toString()).toString());
+            var view = codec.createObjectNode().put("id", id);
+            if (task.stopped) {
+                view.put("status", "CANCELLED");
+            } else if (task.late() && delayed.getCount() > 0) {
+                view.put("status", "RUNNING");
+            } else {
+                view.put("status", "COMPLETED");
+                String result = taskResult(task, codec);
+                if (result != null) view.put("resultJson", result);
+            }
+            reply(exchange, view.toString());
         });
         as.setExecutor(AS_POOL);
         as.start();
@@ -222,12 +221,72 @@ class MonthlyReportIT {
     }
 
     private static void reply(HttpExchange exchange, String body) throws IOException {
+        replyStatus(exchange, 200, body);
+    }
+
+    private static void replyStatus(HttpExchange exchange, int status, String body) throws IOException {
         try (exchange) {
             var bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", MediaType.APPLICATION_JSON_VALUE);
-            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);
         }
+    }
+
+    /** Builds the chapter payload the fixture agent would return, applying the captured fault. */
+    private static String taskResult(TaskFixture task, ObjectMapper codec) {
+        JsonNode input = task.input;
+        if ("idOnly".equals(task.fault)) return null;
+        if (input.has("citations")) {
+            var narrative = codec.createObjectNode();
+            narrative.set("citations", input.path("citations").deepCopy());
+            StringBuilder analysis = new StringBuilder("本期指标事实已核验。");
+            for (JsonNode citation : input.path("citations")) {
+                if ("COMPUTED".equals(citation.path("status").asText()) && citation.path("value").isTextual()) {
+                    analysis.append("[[").append(citation.path("metricCode").asText()).append("]] ");
+                }
+            }
+            narrative.put("analysis", analysis.toString().strip());
+            narrative.put("verification", "需核实本期指标来源与口径。");
+            narrative.put("recommendation", "建议复核本期指标事实。");
+            if (task.faultSection != null && task.faultSection.equals(input.path("section").asText())) {
+                if ("empty".equals(task.fault)) {
+                    narrative.put("analysis", " ");
+                } else if (!"late".equals(task.fault) && !"valid".equals(task.fault)) {
+                    ((ObjectNode) narrative.path("citations").path(0)).put(task.fault, "incorrect");
+                }
+            }
+            return narrative.toString();
+        }
+        var chapter = codec.createObjectNode().put("analysis", ANALYSIS).put("verification", CHECK)
+                .put("recommendation", ADVICE);
+        chapter.set("citation", input.path("citation").deepCopy());
+        if (chapter.path("citation").isArray()) {
+            boolean expenseOnly = "VARIABLE_COST".equals(chapter.at("/citation/0/metricCode").asText());
+            chapter.put("analysis", expenseOnly ? "可变成本按费用科目归集。" : "产品成本归集材料、人工及制造费用。")
+                    .put("verification", "需核实费用科目归属。")
+                    .put("recommendation", "建议核对成本与费用明细。");
+        }
+        String currentSection = input.path("citation").path("section").asText();
+        if (task.faultSection == null || task.faultSection.equals(currentSection)) {
+            switch (task.fault) {
+                case "empty" -> chapter.put("analysis", " ");
+                case "script" -> chapter.put("verification", "需核实<script>alert('untrusted')</script>");
+                case "wrongAmount" -> chapter.put("analysis", ANALYSIS + "客单价为９９９９元。");
+                case "wrongUnit" -> chapter.put("analysis", ANALYSIS.replace("[[orderValue]]", "[[orderValue]]万元"));
+                case "wrongPeriod" -> chapter.put("analysis", "去年同期" + ANALYSIS);
+                case "swapped" -> chapter.put("analysis", "[[orderValue]]分摊至[[netGmv]]，支付订单共有[[paidOrders]]。");
+                case "unitOverride" -> chapter.put("analysis", ANALYSIS + "客单价以美元计价。");
+                case "unsupportedClaim" -> chapter.put("analysis", ANALYSIS + "营销力度使客单价翻番。");
+                case "duplicateMarker" -> chapter.put("analysis", ANALYSIS + "客单价[[orderValue]]。");
+                case "comparison" -> chapter.put("analysis", ANALYSIS + "客单价环比大幅增长。");
+                case "cause" -> chapter.put("analysis", ANALYSIS + "促销活动导致客单价下降。");
+                case "query" -> chapter.put("recommendation", "建议 SELECT * FROM orders");
+                case "valid", "late" -> { }
+                default -> ((ObjectNode) chapter.path("citation")).put(task.fault, "incorrect");
+            }
+        }
+        return chapter.toString();
     }
 
     @BeforeEach
@@ -235,6 +294,9 @@ class MonthlyReportIT {
         submission = null;
         fault = "valid";
         faultSection = null;
+        taskSubmissions = 0;
+        taskStops = 0;
+        TASKS.clear();
         delayed = new java.util.concurrent.CountDownLatch(1);
         sent = new java.util.concurrent.CountDownLatch(1);
         if (aov != null) return;
@@ -274,6 +336,12 @@ class MonthlyReportIT {
         assertThat(submission.path("code").asText()).isEqualTo("approved");
         assertThat(submission.path("subject").asText()).isEqualTo("confirmed-subject");
         assertThat(submission.path("businessType").asText()).isEqualTo("approved-chapter");
+        assertThat(submission.path("taskTimeoutSeconds").asInt()).isEqualTo(600);
+        assertThat(submission.path("goal").asText()).isNotBlank();
+        assertThat(submission.path("expectedOutput").path("required").toString())
+                .contains("analysis", "verification", "recommendation", "citation");
+        assertThat(snapshot.path("subject").asText()).isEqualTo("confirmed-subject");
+        assertThat(snapshot.path("chapter").path("taskId").asLong()).isPositive();
         assertThat(submission.path("input").toString()).doesNotContain("writer", "O10", "U10", "sales.xlsx", "order_no");
         assertThat(submission.path("input").path("instructions").asText())
                 .contains("[[netGmv]]", "[[paidOrders]]", "[[orderValue]]").doesNotContain("{{");
@@ -497,7 +565,9 @@ class MonthlyReportIT {
         settled(id, "DRAFT");
         assertThat(html(id)).contains("<h1>复核订单价值</h1>");
         assertThat(generate(request).path("id").longValue()).isEqualTo(id);
-        assertThat(generate(request).path("jsonBody").textValue()).doesNotContain("test-writer", "confirmed-subject");
+        // The SSO subject is an identity reference persisted for resume; the bearer token never is.
+        assertThat(generate(request).path("jsonBody").textValue()).doesNotContain("test-writer")
+                .contains("confirmed-subject");
         var otherTenant = "Bearer other-tenant";
         for (String suffix : new String[]{"", "/html"}) {
             api.perform(get(REPORTS + "/{id}" + suffix, id).header("Authorization", otherTenant))
@@ -549,6 +619,7 @@ class MonthlyReportIT {
         var report = settled(id, "FAILED");
         assertThat(report.path("jsonBody").textValue()).contains("CHAPTER_CANCELLED").doesNotContain(ADVICE);
         assertThat(html(id)).contains("CHAPTER_CANCELLED").doesNotContain(ADVICE);
+        assertThat(taskStops).isPositive();
     }
 
     private ObjectNode suggestion() {
