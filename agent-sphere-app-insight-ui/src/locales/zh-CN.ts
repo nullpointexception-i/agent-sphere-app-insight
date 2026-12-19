@@ -414,6 +414,7 @@ export default {
   'pages.reports.noDataset': '请先在“数据源”页导入并生成数据集版本。',
   'pages.reports.empty': '还没有报告',
   'pages.reports.detailTitle': '报告内容',
+  'pages.reports.preview.openFull': '新窗口打开完整报告',
   'pages.reports.placeholderTitle': 'P0 占位',
   'pages.reports.placeholderDescription':
     '接入 report 模块后展示章节、证据引用与 dataset_version。',

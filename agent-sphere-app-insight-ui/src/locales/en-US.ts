@@ -466,6 +466,7 @@ export default {
     'Import an Excel file on the Data Sources page first.',
   'pages.reports.empty': 'No reports yet',
   'pages.reports.detailTitle': 'Report content',
+  'pages.reports.preview.openFull': 'Open full report in a new window',
   'pages.reports.placeholderTitle': 'P0 placeholder',
   'pages.reports.placeholderDescription':
     'Sections, evidence references, and dataset_version appear once the report module is connected.',

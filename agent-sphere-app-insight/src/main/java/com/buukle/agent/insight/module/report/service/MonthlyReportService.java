@@ -37,10 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.HtmlUtils;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -66,11 +62,10 @@ public class MonthlyReportService {
     enum GenerationStatus { GENERATING, DRAFT, FAILED }
 
     private static final int TITLE_LIMIT = 120;
+    private static final int KPI_SUMMARY_LIMIT = 4;
     private static final String COMPUTED = MetricResultStatus.COMPUTED.name();
     private static final String MISSING_INPUT = MetricResultStatus.MISSING_INPUT.name();
     private static final String NOT_EXECUTED = MetricResultStatus.NOT_EXECUTED.name();
-    private static final String RATIO = "RATIO";
-    private static final String DAY = "DAY";
     private static final String AOV = "AOV";
     private static final String DIRECT_COST = "DIRECT_COST";
     private static final String VARIABLE_COST = "VARIABLE_COST";
@@ -759,7 +754,7 @@ public class MonthlyReportService {
         var update = new Report();
         update.setStatus(status.name());
         update.setJsonBody(write(snapshot));
-        update.setHtmlBody(render(snapshot));
+        update.setHtmlBody(render(report, snapshot));
         update.setUpdatedAt(LocalDateTime.now());
         return mapper.update(update, Wrappers.<Report>lambdaUpdate().eq(Report::getId, report.getId())
                 .eq(Report::getTenantId, report.getTenantId()).eq(Report::getDeleteFlag, false)
@@ -767,59 +762,83 @@ public class MonthlyReportService {
                 .apply("json_body->>'jobId' = {0}", snapshot.jobId().toString())) == 1;
     }
 
-    private String render(MonthlySnapshot snapshot) {
+    String render(Report report, MonthlySnapshot snapshot) {
         if (!snapshot.costRankings().isEmpty() || !snapshot.expenseRankings().isEmpty()) {
-            return costExpense.html(snapshot);
+            return costExpense.html(snapshot, report);
         }
         if (snapshot.sections().size() == 1 && ORDER_VALUE.equals(snapshot.sections().getFirst())) {
-            return orderValue.html(snapshot);
+            return orderValue.html(snapshot, report);
         }
-        StringBuilder html = new StringBuilder("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
-                .append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\">")
-                .append("<title>").append(escape(snapshot.perspective())).append("</title></head><body><article>")
-                .append("<h1>").append(escape(snapshot.perspective())).append(" · ").append(escape(snapshot.period())).append("</h1>")
-                .append(ReportHtmlExport.draftMarker());
-        List<Chapter> chapters = snapshot.chapters();
+        List<String> titles = documentTitles(snapshot);
+        String coverTitle = perspectiveName(snapshot.perspective()) + " · " + COPY.getString("cover.kicker");
+        StringBuilder html = new StringBuilder(ReportDocument.head(coverTitle + " · " + snapshot.period()))
+                .append(ReportDocument.cover(COPY.getString("cover.kicker"), coverTitle,
+                        COPY.getString("cover.month") + " " + snapshot.period(),
+                        ReportDocument.coverFacts(report, snapshot, COPY), ReportHtmlExport.draftMarker()));
+        if (titles.size() > 1) html.append(ReportDocument.toc(titles, COPY));
+        html.append(ReportDocument.wrapOpen());
+        Map<String, String> anchors = new LinkedHashMap<>();
+        int number = 1;
         for (int index = 0; index < snapshot.sections().size(); index++) {
-            String section = snapshot.sections().get(index);
-            Chapter chapter = chapters.get(index);
-            Map<String, String> titles = snapshot.template() == null || snapshot.template().sectionTitles() == null
-                    ? Collections.emptyMap() : snapshot.template().sectionTitles();
-            String title = titles.getOrDefault(section, section);
-            html.append("<section data-section=\"").append(escape(section)).append("\"><h2>")
-                    .append(escape(title)).append("</h2>");
-            if (chapter.status() == ChapterStatus.VERIFIED) {
-                List<ReportMetric> facts = chapterMetrics(snapshot, section);
-                String analysis = ORDER_VALUE.equals(section) && facts.size() == 1 && AOV.equals(facts.getFirst().code())
-                        ? OrderValueChapter.resolve(chapter.analysis(), facts.getFirst())
-                        : resolveMarkers(chapter.analysis(), facts);
-                html.append("<h3>").append(COPY.getString("analysis")).append("</h3><p>")
-                        .append(escape(analysis)).append("</p><h3>")
-                        .append(COPY.getString("verification")).append("</h3><p>")
-                        .append(escape(chapter.verification())).append("</p><h3>")
-                        .append(COPY.getString("recommendation")).append("</h3><p>")
-                        .append(escape(chapter.recommendation())).append("</p>");
-            } else {
-                String notice = chapter.status() == ChapterStatus.MISSING_INPUT ? "export.gap" : "failure";
-                html.append("<p><strong>").append(COPY.getString(notice)).append("</strong>")
-                        .append(escape(chapter.error())).append("</p>");
-            }
-            html.append("<h3>").append(COPY.getString("export.basis")).append("</h3><ul>");
-            for (ReportMetric metric : chapterMetrics(snapshot, section)) {
-                html.append("<li>").append(escape(metric.code())).append(" · ")
-                        .append(escape(display(metric))).append(" · ").append(escape(metric.status()));
-                if (metric.reason() != null) html.append(" · ").append(escape(metric.reason()));
-                if (metric.resultId() != null) html.append(" · #").append(metric.resultId());
-                html.append("</li>");
-            }
-            html.append("</ul>");
-            for (ReportMetric metric : chapterMetrics(snapshot, section)) {
-                ComparisonHtml.append(html, metric, COPY);
-            }
-            html.append("</section>");
+            appendChapter(html, snapshot, index, titles.get(index), number++, anchors);
         }
-        snapshot.salesRankings().forEach(ranking -> SalesRankingHtml.append(html, ranking, COPY));
-        return html.append("</article></body></html>").toString();
+        for (SalesRanking.Result ranking : snapshot.salesRankings()) {
+            SalesRankingHtml.append(html, ranking, COPY, number++);
+        }
+        return html.append(ReportDocument.wrapClose()).append(ReportDocument.documentEnd()).toString();
+    }
+
+    private void appendChapter(StringBuilder html, MonthlySnapshot snapshot, int index, String title,
+                               int number, Map<String, String> anchors) {
+        String section = snapshot.sections().get(index);
+        Chapter chapter = snapshot.chapters().get(index);
+        List<ReportMetric> facts = chapterMetrics(snapshot, section);
+        html.append(ReportDocument.sectionOpen(number, title)).append(kpiRow(section, facts));
+        if (chapter.status() == ChapterStatus.VERIFIED) {
+            String analysis = ORDER_VALUE.equals(section) && facts.size() == 1 && AOV.equals(facts.getFirst().code())
+                    ? OrderValueChapter.resolve(chapter.analysis(), facts.getFirst())
+                    : resolveMarkers(chapter.analysis(), facts);
+            html.append(ReportDocument.view(COPY.getString("analysis"), analysis))
+                    .append(ReportDocument.view(COPY.getString("verification"), chapter.verification()))
+                    .append(ReportDocument.view(COPY.getString("recommendation"), chapter.recommendation()));
+        } else {
+            String notice = chapter.status() == ChapterStatus.MISSING_INPUT ? "export.gap" : "failure";
+            html.append(ReportDocument.gap(COPY.getString(notice), chapter.error(), COPY));
+        }
+        html.append("<h3>").append(COPY.getString("export.basis")).append("</h3>");
+        for (ReportMetric metric : facts) {
+            ComparisonHtml.append(html, metric, COPY, anchors);
+        }
+        html.append(ReportDocument.sectionClose());
+    }
+
+    private static String kpiRow(String section, List<ReportMetric> facts) {
+        int cap = ReportPerspectiveCatalog.isSummary(section) ? KPI_SUMMARY_LIMIT : facts.size();
+        return ReportDocument.kpis(MetricDisplay.cards(facts.stream().limit(cap).toList(), COPY),
+                facts.size() > cap ? COPY.getString("kpi.overflow") : null);
+    }
+
+    private List<String> documentTitles(MonthlySnapshot snapshot) {
+        List<String> titles = new ArrayList<>();
+        for (String section : snapshot.sections()) {
+            titles.add(sectionTitle(snapshot, section));
+        }
+        for (SalesRanking.Result ranking : snapshot.salesRankings()) {
+            titles.add(SalesRankingHtml.title(ranking, COPY));
+        }
+        return titles;
+    }
+
+    private static String sectionTitle(MonthlySnapshot snapshot, String section) {
+        Map<String, String> titles = snapshot.template() == null || snapshot.template().sectionTitles() == null
+                ? Collections.emptyMap() : snapshot.template().sectionTitles();
+        String registered = "section." + section;
+        return titles.getOrDefault(section, COPY.containsKey(registered) ? COPY.getString(registered) : section);
+    }
+
+    private static String perspectiveName(String perspective) {
+        String key = "perspective." + perspective;
+        return COPY.containsKey(key) ? COPY.getString(key) : perspective;
     }
 
     private static List<ReportMetric> chapterMetrics(MonthlySnapshot snapshot, String section) {
@@ -837,11 +856,7 @@ public class MonthlyReportService {
     }
 
     private static String display(ReportMetric metric) {
-        if (metric.value() == null) return "-";
-        DecimalFormat format = new DecimalFormat("#,##0.######", DecimalFormatSymbols.getInstance(Locale.ROOT));
-        if (RATIO.equals(metric.unit())) return metric.value().movePointRight(2).setScale(2, RoundingMode.HALF_UP) + "%";
-        if (DAY.equals(metric.unit())) return metric.value().setScale(1, RoundingMode.HALF_UP) + " 天";
-        return format.format(metric.value()) + (metric.unit() == null ? "" : " " + metric.unit());
+        return MetricDisplay.value(metric.value(), metric.unit(), COPY);
     }
 
     private RankingContext rankingContext(Long id, int ranking, AsClaims claims,

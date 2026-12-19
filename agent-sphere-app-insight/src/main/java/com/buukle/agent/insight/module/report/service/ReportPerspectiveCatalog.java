@@ -68,6 +68,11 @@ public final class ReportPerspectiveCatalog {
         return PERSPECTIVES;
     }
 
+    /** Summary chapters aggregate every selected chapter's metrics and cap their KPI row. */
+    public static boolean isSummary(String section) {
+        return SUMMARY_CHAPTERS.contains(section);
+    }
+
     public static ReportPerspectiveVO require(String code) {
         if (code == null) {
             throw new IllegalArgumentException("select a monthly report perspective");

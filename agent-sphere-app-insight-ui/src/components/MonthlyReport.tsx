@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { ReportEvidence } from '@/components/MetricEvidence';
 import { ReportChapterProgress } from '@/components/ReportChapterProgress';
 import { ReportExportButton } from '@/components/ReportExportDialog';
+import { ReportHtmlPreview } from '@/components/ReportHtmlPreview';
 import { ReportSalesRankings } from '@/components/ReportSalesRankings';
 import {
   chapterError,
@@ -138,11 +139,9 @@ export function MonthlyReport({
           <Typography.Text type="success">
             {t('pages.reports.monthly.multiVerified')}
           </Typography.Text>
-          <iframe
+          <ReportHtmlPreview
+            html={html}
             title={t('pages.reports.detailTitle')}
-            srcDoc={html}
-            sandbox=""
-            style={{ width: '100%', height: 560, border: 0 }}
           />
         </>
       ) : null}

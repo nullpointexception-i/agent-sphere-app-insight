@@ -139,7 +139,7 @@ class MonthlyReportResumeTest {
         when(orderValue.input(any())).thenReturn(input);
         when(orderValue.verify(any(), any())).thenReturn(
                 new Chapter(ChapterStatus.VERIFIED, "analysis", "verification", "recommendation", null));
-        when(orderValue.html(any())).thenReturn("<html></html>");
+        when(orderValue.html(any(), any())).thenReturn("<html></html>");
     }
 
     private MonthlySnapshot snapshot(Chapter chapter) {

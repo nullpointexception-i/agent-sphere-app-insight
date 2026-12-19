@@ -6,6 +6,7 @@ import { useShell } from '@/shell/context';
 import { ReportEvidence } from './MetricEvidence';
 import { ReportCostExpenseRankings } from './ReportCostExpenseRankings';
 import { ReportExportButton } from './ReportExportDialog';
+import { ReportHtmlPreview } from './ReportHtmlPreview';
 import { ReportSalesRankings } from './ReportSalesRankings';
 import { reportLabel, reportVersion } from './reportHistoryModel';
 
@@ -114,12 +115,7 @@ export function ReportHistoryPreview({
           key={`cost-rank-${report.id}`}
           report={report}
         />
-        <iframe
-          title={t('pages.reports.detailTitle')}
-          srcDoc={html}
-          style={{ width: '100%', height: 480, border: 0 }}
-          sandbox=""
-        />
+        <ReportHtmlPreview html={html} title={t('pages.reports.detailTitle')} />
       </Space>
     </Modal>
   );

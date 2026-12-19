@@ -71,4 +71,44 @@ class CostExpenseChapterTest {
         var failure = assertThrows(ChapterFailure.class, () -> chapter.verify(input, content(citations)));
         assertEquals(ChapterFailure.Reason.AS_INVALID_CITATION.name(), failure.getMessage());
     }
+
+    private MonthlySnapshot snapshot(MonthlySnapshot.Chapter chapterState) {
+        var template = new MonthlySnapshot.Template(null, null, null, java.util.Map.of(), java.util.Map.of());
+        return new MonthlySnapshot(java.util.UUID.randomUUID(), "2026-11", "ALL", "MANUFACTURING", "v1",
+                "subject", template, List.of("COST_RANKING"), List.of(metric(comparison())), 1L,
+                chapterState, List.of(), List.of(), List.of());
+    }
+
+    private static com.buukle.agent.insight.module.report.entity.Report report() {
+        var report = new com.buukle.agent.insight.module.report.entity.Report();
+        report.setDatasetVersionId(31L);
+        report.setCreatedByName("Pan");
+        report.setCreatedAt(java.time.LocalDateTime.of(2026, 12, 20, 9, 0));
+        return report;
+    }
+
+    @Test
+    void rendersTheSharedDocumentWithKpisAndHumanizedEvidence() {
+        var verified = new MonthlySnapshot.Chapter(MonthlySnapshot.ChapterStatus.VERIFIED,
+                "产品成本归集材料、人工及制造费用。", "需核实费用科目归属。", "建议核对成本与费用明细。", null);
+        String html = chapter.html(snapshot(verified), report());
+        assertTrue(html.contains("class=\"cover\""));
+        assertTrue(html.contains("class=\"kpis\""));
+        assertTrue(html.contains("class=\"view\""));
+        assertTrue(html.contains("直接成本"));
+        assertTrue(html.contains("47,552 元"));
+        assertTrue(html.contains("data-metric-comparison=\"DIRECT_COST\""));
+        assertTrue(html.contains("style-src 'sha256-"));
+        assertTrue(!html.contains("unsafe-inline"));
+    }
+
+    @Test
+    void failedChaptersRenderAGapBlockButKeepTheFrozenFacts() {
+        var failed = MonthlySnapshot.Chapter.failed("AS_INVALID_BODY");
+        String html = chapter.html(snapshot(failed), report());
+        assertTrue(html.contains("class=\"gap\""));
+        assertTrue(html.contains("内容缺口"));
+        assertTrue(html.contains("AS_INVALID_BODY"));
+        assertTrue(html.contains("data-metric-comparison=\"DIRECT_COST\""));
+    }
 }

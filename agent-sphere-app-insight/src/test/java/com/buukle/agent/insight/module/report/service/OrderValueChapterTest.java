@@ -169,6 +169,27 @@ class OrderValueChapterTest {
     }
 
     @Test
+    void rendersTheSharedDocumentWithResolvedMarkersAndKpis() {
+        var template = new MonthlySnapshot.Template(null, null, null, Map.of(), Map.of());
+        var verified = new MonthlySnapshot.Chapter(MonthlySnapshot.ChapterStatus.VERIFIED, ANALYSIS, CHECK, ADVICE, null);
+        var snapshot = new MonthlySnapshot(java.util.UUID.randomUUID(), "2026-11", "ALL", "SALES", "v1",
+                "subject", template, List.of("ORDER_VALUE"), List.of(metric(comparison())), 1L,
+                verified, List.of());
+        var report = new com.buukle.agent.insight.module.report.entity.Report();
+        report.setDatasetVersionId(26L);
+        report.setCreatedByName("Pan");
+        report.setCreatedAt(java.time.LocalDateTime.of(2026, 12, 20, 9, 0));
+        String html = chapter.html(snapshot, report);
+        assertTrue(html.contains("class=\"cover\""));
+        assertTrue(html.contains("class=\"kpis\""));
+        assertTrue(html.contains("class=\"view\""));
+        assertTrue(html.contains("6,939 元/单"));
+        assertTrue(html.contains("data-metric-comparison=\"AOV\""));
+        assertTrue(html.contains("style-src 'sha256-"));
+        assertTrue(!html.contains("unsafe-inline"));
+    }
+
+    @Test
     void rejectsACitationThatAddsTheComparisonBackOrChangesAValue() {
         var input = chapter.input(metric(comparison()));
         var added = json.valueToTree(input.citation());

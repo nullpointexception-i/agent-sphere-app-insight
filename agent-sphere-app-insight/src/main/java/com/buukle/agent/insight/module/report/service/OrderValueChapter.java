@@ -4,6 +4,7 @@ import com.buukle.agent.insight.module.metric.dto.MetricResultStatus;
 import com.buukle.agent.insight.module.metric.dto.PackMetricResultVO;
 import com.buukle.agent.insight.module.report.service.MonthlySnapshot.Chapter;
 import com.buukle.agent.insight.module.report.service.MonthlySnapshot.ChapterStatus;
+import com.buukle.agent.insight.module.report.entity.Report;
 import com.buukle.agent.insight.module.report.service.ReportService.ReportMetric;
 import com.buukle.agent.insight.pack.PackManifest;
 import com.fasterxml.jackson.core.JsonParser;
@@ -19,6 +20,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.regex.Pattern;
@@ -142,37 +145,37 @@ public class OrderValueChapter {
         return text.strip();
     }
 
-    String html(MonthlySnapshot snapshot) {
+    String html(MonthlySnapshot snapshot, Report report) {
         var metric = snapshot.metrics().stream().filter(item -> AOV.equals(item.code())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("order value fact unavailable"));
         var chapter = snapshot.chapter();
         String title = snapshot.template().sectionTitles().getOrDefault(ORDER_VALUE, COPY.getString("title"));
-        StringBuilder html = new StringBuilder("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
-                .append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\">")
-                .append("<title>").append(escape(title)).append("</title></head><body><article><h1>")
-                .append(escape(title)).append("</h1>").append(ReportHtmlExport.draftMarker()).append("<p>")
-                .append(COPY.getString("scope"))
-                .append(" · ").append(escape(snapshot.period())).append(" · ").append(COPY.getString("asOf"))
-                .append(escape(metric.asOf())).append("</p>");
+        StringBuilder html = new StringBuilder(ReportDocument.head(title + " · " + snapshot.period()))
+                .append(ReportDocument.cover(COPY.getString("cover.kicker"), title,
+                        COPY.getString("cover.month") + " " + snapshot.period(),
+                        ReportDocument.coverFacts(report, snapshot, COPY), ReportHtmlExport.draftMarker()))
+                .append(ReportDocument.wrapOpen()).append(ReportDocument.sectionOpen(1, title))
+                .append(ReportDocument.kpis(MetricDisplay.cards(List.of(metric), COPY), null));
         if (chapter.status() == ChapterStatus.VERIFIED) {
-            html.append("<h2>").append(COPY.getString("analysis")).append("</h2><p>")
-                    .append(escape(resolve(chapter.analysis(), metric))).append("</p><h2>")
-                    .append(COPY.getString("verification")).append("</h2><p>").append(escape(chapter.verification()))
-                    .append("</p><h2>").append(COPY.getString("recommendation")).append("</h2><p>")
-                    .append(escape(chapter.recommendation())).append("</p>");
+            html.append(ReportDocument.view(COPY.getString("analysis"), resolve(chapter.analysis(), metric)))
+                    .append(ReportDocument.view(COPY.getString("verification"), chapter.verification()))
+                    .append(ReportDocument.view(COPY.getString("recommendation"), chapter.recommendation()));
         } else {
-            html.append("<p>").append(COPY.getString("failure")).append(escape(chapter.error())).append("</p>");
+            html.append(ReportDocument.gap(COPY.getString("failure"), chapter.error(), COPY));
         }
-        html.append("<h2>").append(COPY.getString("basis")).append("</h2><p>")
-                .append(escape(resolve(COPY.getString("formula"), metric))).append("</p><p>")
+        html.append("<h3>").append(COPY.getString("basis")).append("</h3><p>")
+                .append(escape(resolve(COPY.getString("formula"), metric))).append("</p><p class=\"meta\">")
                 .append(COPY.getString("source")).append(" #").append(metric.datasetVersionId()).append(" · ")
-                .append(escape(snapshot.datasetVersion())).append(" · ").append(escape(metric.code())).append(" #")
-                .append(metric.resultId()).append(" · ").append(escape(metric.unit())).append(" · ")
-                .append(escape(metric.packCode())).append(" v").append(escape(metric.metricVersion()))
-                .append("</p>");
-        ComparisonHtml.append(html, metric, COPY);
-        snapshot.salesRankings().forEach(ranking -> SalesRankingHtml.append(html, ranking, COPY));
-        return html.append("</article></body></html>").toString();
+                .append(escape(snapshot.datasetVersion())).append(" · ").append(COPY.getString("asOf"))
+                .append(escape(metric.asOf())).append(" · ").append(escape(metric.packCode())).append(" v")
+                .append(escape(metric.metricVersion())).append("</p>");
+        ComparisonHtml.append(html, metric, COPY, new LinkedHashMap<>());
+        int number = 2;
+        for (var ranking : snapshot.salesRankings()) {
+            SalesRankingHtml.append(html, ranking, COPY, number++);
+        }
+        return html.append(ReportDocument.sectionClose()).append(ReportDocument.wrapClose())
+                .append(ReportDocument.documentEnd()).toString();
     }
 
     static String resolve(String text, ReportMetric metric) {

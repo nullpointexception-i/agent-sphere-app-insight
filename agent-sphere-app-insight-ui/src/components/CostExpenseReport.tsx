@@ -5,6 +5,7 @@ import { ReportEvidence } from '@/components/MetricEvidence';
 import { ReportChapterProgress } from '@/components/ReportChapterProgress';
 import { ReportCostExpenseRankings } from '@/components/ReportCostExpenseRankings';
 import { ReportExportButton } from '@/components/ReportExportDialog';
+import { ReportHtmlPreview } from '@/components/ReportHtmlPreview';
 import {
   chapterError,
   chapterOf,
@@ -165,11 +166,9 @@ export function CostExpenseReport({
           <Typography.Text type="success">
             {t('pages.reports.monthly.costVerified')}
           </Typography.Text>
-          <iframe
+          <ReportHtmlPreview
+            html={html}
             title={t('pages.reports.detailTitle')}
-            srcDoc={html}
-            sandbox=""
-            style={{ width: '100%', height: 480, border: 0 }}
           />
         </>
       )}
