@@ -118,9 +118,23 @@ npm run dev
 
 ## Git / environment
 
-- GitHub flow: branch off `main` → PR. No test CI.
+- GitHub flow: branch off `main` → PR. CI (`.github/workflows/ci.yml`) runs backend `mvn test` and UI typecheck + jest on push to main and PRs; Biome is not in CI — run it locally.
 - Never commit: `node_modules`, `package-lock.json`, `dist`, `target`, `.env*`, `local-config/`, build outputs, or secrets.
 - Do not copy AgentSphere or Bole business code/config into this repository; share behavior through contracts and APIs only.
-- The Windows checkout may not have `gh` / `zip` on PATH; use an installed environment and avoid `gh pr/release`.
-- Shell is PowerShell: `java -version` writes to stderr, so exit code 1 does not mean failure.
+- Windows toolchain quirks (Maven off PATH, python stub, mojibake fixture names, baseline jsdom failures): see `docs/agents/environment.md`. Avoid `gh pr/release` (`gh` not on PATH).
+- Shell is Git Bash (POSIX sh): `java -version` writes to stderr, so exit code 1 does not mean failure.
 - The current `.gitignore` contains a few legacy template entries (for example, a Chrome extension path); clean them up during scaffolding.
+
+## Agent skills
+
+### Issue tracker
+
+Track issues and specs as local Markdown under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage roles as issue statuses. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Before exploring the single-context operations analysis domain, read `docs/agents/domain.md`.

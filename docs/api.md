@@ -5,7 +5,10 @@ All `/api/v1/insight/**` routes require `Authorization: Bearer <AS token>` excep
 
 Write methods (`POST` / `PUT` / `PATCH`) require an AS role listed in
 `insight.security.write-roles` (default `ADMIN,TENANT_ADMIN,ANALYST`; override with
-`INSIGHT_WRITE_ROLES`). Reads are available to any active tenant member.
+`INSIGHT_WRITE_ROLES`). Reading raw manufacturing or payment lines additionally requires a
+current AS role explicitly listed in `INSIGHT_COST_DETAIL_ROLES` or `INSIGHT_ORDER_DETAIL_ROLES`,
+respectively. Both grants are empty by default (`403`). Neither a report perspective nor
+report authorship grants this access.
 
 ## Datasets and mappings
 
@@ -22,10 +25,24 @@ Write methods (`POST` / `PUT` / `PATCH`) require an AS role listed in
 | POST | `/api/v1/insight/datasets/{id}/quality` | Run null-ratio / duplicate-key checks |
 | GET | `/api/v1/insight/model/summary?datasetVersionId=` | Entities, mappings, metric definitions, relations |
 
+## Monthly fulfillment
+
+`POST /api/v1/insight/datasets/import/preview` proposes `sales.mapping.tableType` and returns `fulfillmentSummaries` with monthly totals and original worksheet rows. Send the confirmed rules in file order as `salesMappings` to `POST /api/v1/insight/datasets/import/batch`. A week number is not a date: supply `period` (`YYYY-MM`) when neither a business date nor an internal reporting month is present.
+
+| Table | Reviewed fields | Quantity shown in the monthly release |
+|---|---|---|
+| `inventory` | `opening_inventory`, `closing_inventory` (converted to CNY) | Mean opening and closing balance in CNY |
+| `picking` | `picking_lines`, `picking_error_lines` (nonnegative whole lines) | Total picking lines, not worksheet row count or currency |
+
+Review candidates with `GET /api/v1/insight/datasets/monthly-releases?period=` and confirm with `POST /api/v1/insight/datasets/monthly-releases` (`period`, `baseVersionId`, `ids`, `carryIds`). Use the returned monthly `datasetVersionId` for execution, not any of the source IDs. `INVENTORY_TURNOVER_DAYS` requires `inventory` and `cost` from this selection and uses calendar days in the business month. `PICKING_ACCURACY` requires only `picking` and weights by total lines. A missing source yields `MISSING_INPUT`; a zero denominator yields `NOT_CALCULABLE`. The result's `basis.inputs` and `basis.sourceVersionIds` retain the calculation and selection after corrections.
+
 ## Metrics and overview
 
 | Method | Path | Purpose |
 |---|---|---|
+| POST | `/api/v1/insight/pack-metrics/{code}/execute?packCode=manufacturing&period=&datasetVersionId=` | Run a pack metric, including `DIRECT_COST`, `GROSS_MARGIN`, `INVENTORY_TURNOVER_DAYS` and `PICKING_ACCURACY`, on a confirmed monthly release |
+| GET | `/api/v1/insight/pack-metrics/results/{id}` | Read the saved period, selected versions, inputs and ratio operands |
+| GET | `/api/v1/insight/pack-metrics/results/{id}/cost-rows?page=1&size=20` | Read the original cost worksheet rows under current detail permissions (maximum 100 per page) |
 | GET | `/api/v1/insight/overview?datasetVersionId=` | First-screen metrics and findings |
 | GET | `/api/v1/insight/metrics` | Registered metric definitions, including limitations |
 | GET | `/api/v1/insight/metrics/{code}?datasetVersionId=` | Execute one registered metric |
@@ -57,13 +74,75 @@ Rules:
 | POST | `/api/v1/insight/report-templates` | Create a template with ordered sections |
 | PUT | `/api/v1/insight/report-templates/{id}` | Update a template and increment its version |
 | POST | `/api/v1/insight/report-templates/{id}/publish` | Publish a template |
-| POST | `/api/v1/insight/reports` | Build a report snapshot from metrics, findings, and actions |
+| POST | `/api/v1/insight/reports` | Build a legacy snapshot; monthly chapters and monthly templates are not accepted |
+| GET | `/api/v1/insight/reports/perspectives` | Monthly perspectives and selectable chapter codes |
+| GET | `/api/v1/insight/reports/rankings/options?period=&datasetVersionId=` | Complete sales dimensions for this published month and explicit version |
+| GET | `/api/v1/insight/reports/{id}/rankings/{ranking}/groups/{group}/orders` | Authorized payment lines for one saved group, using 1-based ranking and group positions |
+| POST | `/api/v1/insight/reports/outline/suggest` | Preview an AS-proposed outline edit for the current writer; no persistence or report generation |
+| POST | `/api/v1/insight/reports/outline/confirm` | Validate an explicit published version and ordered selection without generating |
+| POST | `/api/v1/insight/reports/generate` | Revalidate and freeze a confirmed outline and enqueue its AS chapter-writing agent tasks |
 | GET | `/api/v1/insight/reports?period=` | List reports |
 | GET | `/api/v1/insight/reports/{id}` | Report JSON snapshot |
 | GET | `/api/v1/insight/reports/{id}/compare?againstId=` | Metric and finding differences between snapshots |
 | GET | `/api/v1/insight/reports/{id}/html` | Rendered HTML report |
 
-Report sections: `SUMMARY`, `METRICS`, `FINDINGS`, `ACTIONS`. Generated reports keep
+`POST /reports/outline/confirm` may carry an ordered `metricResultIds` list for the
+selected results. The response echoes only positive, distinct IDs; this is a preview
+selection and does not create a report. The monthly generation request must carry the
+same IDs, and generation rechecks each ID against the tenant, period, published version,
+scope and metric definition instead of falling back to a newer result.
+
+For an [approved outline assistant](runbook.md#outline-suggestions-off-by-default),
+`POST /reports/outline/suggest` accepts a nonblank `instruction` (up to 500 characters),
+`period`, `datasetVersionId`, `perspective`, the optional pair `templateId` and
+`templateVersion`, and a `current` object. Example `current`:
+`{"sections":["ORDER_VALUE"],"sectionTitles":{},"salesRankings":[]}`.
+The response repeats the month, version, perspective and template reference and supplies
+`before` and `after` in the same format. Only `before` can have no chapters. Titles are
+plain text overrides of at most 120 characters for selected sections only. Ranking
+rules must be available for that release and perspective. The result is not a saved
+report or permission to generate one. Discard it after any context or draft change.
+Apply rechecks the proposed sections and rankings via `/reports/outline/confirm` before
+editing the local checklist; final outline confirmation remains a distinct action.
+Invalid input or an obsolete selection returns 400. Missing write or AS authorization
+returns 401/403. Unconfigured AS, timeout, empty or invalid content and upstream errors
+return 503 with a stable reason code and no partial suggestion.
+
+For a monthly report, send the confirmed `period`, `datasetVersionId`, `scope: ALL`,
+`perspective: SALES` and `sections: [ORDER_VALUE]` to `/reports/generate`, along with
+`packCode`, `metricResultIds` containing the single reviewed AOV result ID, and a fresh
+UUID `requestId` per confirmation. Reuse that UUID on transport retries. Optional
+`templateId` and `templateVersion` must identify the same tenant's Sales template;
+`sectionTitles` holds final title overrides. The server ignores caller identity fields.
+Read the returned report ID via `GET /reports/{id}`. `GENERATING` has no downloadable
+HTML. `DRAFT` with `jsonBody.chapter.status=VERIFIED` has saved HTML. `FAILED` has
+only a draft with a failure reason (`jsonBody.chapter.error`); it cannot be reviewed or
+published. `jsonBody` is a JSON string with a `jobId` and immutable `metrics` references.
+Each chapter is written by one AS agent task; the snapshot persists the submitter's SSO
+`subject` (an identity reference, never a token) and per-chapter `taskId`/`taskSubmittedAt`
+so any worker resumes polling after a restart. Chapters run in parallel under a per-chapter
+wall-clock deadline; cancel, expiry and failure stop the AS tasks best-effort.
+See [the AS deployment prerequisites](runbook.md#monthly-report-writing-off-by-default).
+
+Sales rankings are optional. Send the final ordered `salesRankings` rules to **both**
+confirmation and generation, for example
+`[{"metricCode":"REFUND_RATE","dimension":"sales_channel","limit":5}]`.
+A Sales template stores only reusable rules in `displayParams.salesRankings`; it does
+not override the final selection. Combine `SALES_REVENUE` or `REFUND_RATE` with an
+available `product_code` or `sales_channel` once each. Limits are integers from 1 to 20.
+The snapshot freezes the rules, sales table version, metric definition and aggregate
+groups, sorted by decreasing value then group key, with undefined ratios last. The
+saved HTML includes group totals and calculation rules, never individual orders.
+
+The online orders endpoint accepts only the report ID and positions. For example,
+`/reports/58/rankings/1/groups/2/orders` reads the second group of the first saved
+ranking. It resolves the original monthly version and sales table from the report,
+not the current selection, checks the tenant and detail role, then reconciles the
+participating lines with the frozen totals. Each line contains only `rowNo` (original
+worksheet row), `orderNo`, `grossGmv` and `refundAmount` in CNY. The response must not
+be cached. Reading a report or its HTML does not retrieve these lines.
+
+Legacy report sections: `SUMMARY`, `METRICS`, `FINDINGS`, `ACTIONS`. Generated reports keep
 the template version, section list, metric values, and findings at generation time;
 template updates do not rewrite history.
 

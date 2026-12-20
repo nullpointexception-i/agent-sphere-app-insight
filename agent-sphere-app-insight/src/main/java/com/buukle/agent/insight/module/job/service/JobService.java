@@ -7,6 +7,7 @@ import com.buukle.agent.insight.module.job.dto.JobVO;
 import com.buukle.agent.insight.module.job.entity.Job;
 import com.buukle.agent.insight.module.job.mapper.JobMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -24,11 +25,16 @@ public class JobService {
 
     private final JobMapper jobMapper;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher events;
 
-    public JobService(JobMapper jobMapper, ObjectMapper objectMapper) {
+    public JobService(JobMapper jobMapper, ObjectMapper objectMapper,
+                      ApplicationEventPublisher events) {
         this.jobMapper = jobMapper;
         this.objectMapper = objectMapper;
+        this.events = events;
     }
+
+    public record MonthlyReportCancelledEvent(Long tenantId, Long jobId) { }
 
     public JobVO create(JobCreateDTO request, Long tenantId, Long userId, String username) {
         if (request == null || !StringUtils.hasText(request.type())) {
@@ -63,6 +69,24 @@ public class JobService {
         return toVO(job);
     }
 
+    /**
+     * Only the verified monthly report entry can enqueue a frozen report. No caller credentials in
+     * the queue: the snapshot carries the SSO subject and task ids, so any worker can claim and
+     * resume the generation after a restart.
+     */
+    public Long enqueueMonthlyReport(Long reportId, Long tenantId, Long userId, String username) {
+        Job job = new Job();
+        job.setTenantId(tenantId);
+        job.setType(JobTypes.MONTHLY_REPORT);
+        job.setStatus(JobStatuses.QUEUED);
+        job.setPayload(objectMapper.createObjectNode().put("reportId", reportId).toString());
+        job.setMaxAttempts(1);
+        job.setCreatedBy(userId);
+        job.setCreatedByName(username);
+        jobMapper.insert(job);
+        return job.getId();
+    }
+
     public List<JobVO> list(Long tenantId, String status) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
@@ -85,6 +109,9 @@ public class JobService {
         Job job = require(id, tenantId);
         if (!JobStatuses.ACTIVE.contains(job.getStatus())) {
             throw new IllegalArgumentException("job is already finished");
+        }
+        if (JobTypes.MONTHLY_REPORT.equals(job.getType())) {
+            events.publishEvent(new MonthlyReportCancelledEvent(tenantId, id));
         }
         job.setStatus(JobStatuses.CANCELLED);
         job.setFinishedAt(LocalDateTime.now());
@@ -114,6 +141,16 @@ public class JobService {
     public boolean isCancelled(Long id) {
         Job job = jobMapper.selectById(id);
         return job == null || JobStatuses.CANCELLED.equals(job.getStatus());
+    }
+
+    /** Extends the claim lock while a long-running handler waits on external work. */
+    public void heartbeat(Long id) {
+        Job job = jobMapper.selectById(id);
+        if (job == null || !JobStatuses.RUNNING.equals(job.getStatus())) {
+            return;
+        }
+        job.setLockedUntil(LocalDateTime.now().plusSeconds(CLAIM_TTL_SECONDS));
+        jobMapper.updateById(job);
     }
 
     public void progress(Long id, int progress, String message) {

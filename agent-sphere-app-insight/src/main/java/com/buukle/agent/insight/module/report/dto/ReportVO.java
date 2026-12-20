@@ -2,8 +2,9 @@ package com.buukle.agent.insight.module.report.dto;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
-/** Report metadata; {@code jsonBody} is populated on detail reads. */
+/** Report metadata from the saved snapshot, independent of the active template. */
 public record ReportVO(
         Long id,
         String period,
@@ -19,5 +20,9 @@ public record ReportVO(
         String reviewStatus,
         Long reviewedBy,
         LocalDateTime reviewedAt,
-        LocalDateTime publishedAt) {
+        LocalDateTime publishedAt,
+        String perspective,
+        Long datasetVersionId,
+        String createdByName,
+        Map<String, String> sectionTitles) {
 }

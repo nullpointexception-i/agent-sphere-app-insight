@@ -1,3 +1,5 @@
+export const REPORT_HISTORY_ID = 'insight-report-history';
+
 export interface PageMeta {
   key: string;
   path: string;

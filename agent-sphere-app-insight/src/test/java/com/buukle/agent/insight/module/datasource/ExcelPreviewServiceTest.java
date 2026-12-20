@@ -1,7 +1,9 @@
 package com.buukle.agent.insight.module.datasource;
 
 import com.buukle.agent.insight.module.datasource.dto.WorkbookPreviewVO;
+import com.buukle.agent.insight.module.datasource.mapper.ImportFileMapper;
 import com.buukle.agent.insight.module.datasource.service.ExcelPreviewService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -14,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ExcelPreviewServiceTest {
 
-    private final ExcelPreviewService service = new ExcelPreviewService();
+    private final ExcelPreviewService service = new ExcelPreviewService(
+            org.mockito.Mockito.mock(ImportFileMapper.class), new ObjectMapper());
 
     @Test
     void previewsHeadersRowsAndColumnTypes() throws Exception {

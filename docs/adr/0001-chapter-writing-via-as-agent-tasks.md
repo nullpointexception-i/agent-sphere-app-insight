@@ -1,0 +1,20 @@
+# Chapter writing goes through AS agent tasks; fact freezing, verification and HTML rendering stay in Insight
+
+The monthly report (经营月报) needs AI-written chapter narratives, and AgentSphere (AS) exposes two programmatic channels: a synchronous single-turn completions API and an autonomous agent-task API (`POST /api/v1/api/tasks`, full agent loop, structured output, polling). We decided each chapter is written by one AS agent task (章节撰写任务) whose only input is the frozen monthly snapshot (月报快照); Insight constructs the writing contract, verifies every citation and metric marker server-side, and renders the HTML itself. AS code is never modified — only its existing APIs and data configuration are used.
+
+## Considered Options
+
+- **Keep the completions channel** (the original implementation): single-turn, no agent loop — does not satisfy the "agent capability" requirement and offers no multi-step self-checking. Replaced outright; the feature had never been enabled against a real AS, so there is no compatibility burden. Outline suggestions stay on completions because they are latency-sensitive single-turn previews.
+- **One agent task for the whole report**: a single bad chapter would sink the whole report, and per-chapter verification, progress and failed-chapter retry (all part of the snapshot domain model) would have to be rebuilt. Rejected.
+- **Let the agent emit the final HTML**: risks injection and numeric drift, and breaks the snapshot guarantee that every number comes from a frozen metric result rather than model paraphrase. Rejected; HTML stays a deterministic server-side render.
+- **Bind Insight MCP read tools so the agent fetches its own data**: mid-run queries would see the latest data, not the frozen snapshot, and the tools cannot pin a historical dataset version. Rejected; frozen facts are passed in the task input and the agent must not query.
+
+## Consequences
+
+- The writing contract (four-field chapter JSON, citation echo, `[[METRIC_CODE]]` markers, style whitelist) lives in Insight code next to its verifier; the AS instance system prompt stays minimal. One source of truth.
+- The model-facing contract travels in the task **`config`**, not `context`. Real-AS acceptance (ticket 02, 2026-12-20) confirmed AS `buildPrompt` renders only `goal` + `config` + `expectedOutput`; `context` is stored and returned but never fed to the model. The first implementation put the frozen facts in `context.input`, so the model received no facts — a defect the canned-result `MonthlyReportIT` fixture could not catch. The contract now travels via `config` as Markdown sections (instructions + the citation payload as a verbatim JSON string, since the renderer flattens nested objects but preserves scalar strings, and the verifier requires a byte-exact citation echo). `context` keeps `requestId`/`period`/`perspective`/`input` for tracing only. This is an Insight-side correction; AS code is unchanged.
+- Tasks are submitted with the real submitter's SSO subject; the matching AS agent instance must be owned by that user and carry the configured businessType. Provisioning is an AS data operation, part of release setup.
+- AS persists task logs and results. The business has accepted this retention; the old "non-retention confirmed" gate becomes an explicit "retention accepted" gate, still opt-in and fail-closed by default.
+- Task submission is not idempotent on the AS side. Insight persists each taskId immediately and resumes polling after re-claim; a crash between AS insert and local persistence can duplicate at most one task per chapter (orphan runs are harmless: the agent has no write tools).
+- AS timeout marks a task FAILED but does not stop the underlying run, and queued tasks are not timed at all. Insight therefore issues best-effort stop calls on cancel/failure and enforces its own per-chapter wall-clock deadline (15 minutes including queue wait).
+- AS may return status COMPLETED with a non-contract `{"reply": ...}` payload when its refine stage fails. Insight never trusts task status; local schema and citation verification is the final judge.

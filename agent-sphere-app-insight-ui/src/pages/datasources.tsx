@@ -17,8 +17,14 @@ import {
   Upload,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { MonthlyReleasePanel } from '@/components/MonthlyReleasePanel';
 import { PageShell } from '@/components/PageShell';
 import {
+  SalesReconciliation,
+  WorkbookReview,
+} from '@/components/WorkbookReview';
+import {
+  BUSINESS_TABLES,
   type DatasetVersionItem,
   type DatasourceItem,
   type FieldMapping,
@@ -36,6 +42,7 @@ import {
   type ReleaseCheck,
   registerJdbc,
   runQuality,
+  type SalesMapping,
   saveMappings,
   uploadWorkbookBatch,
 } from '@/services/insight';
@@ -51,6 +58,10 @@ const KNOWN_SEMANTIC_FIELDS = [
   'delivered',
   'order_line',
 ];
+
+const isMonthly = (version?: DatasetVersionItem) =>
+  version?.tableType === 'monthly' ||
+  BUSINESS_TABLES.some((type) => type === version?.tableType);
 
 const UNMAPPED_OPTION = '__unmapped__';
 
@@ -120,6 +131,8 @@ export default function DataSourcesPage() {
   const [jdbcBusy, setJdbcBusy] = useState(false);
   const [jdbcMessage, setJdbcMessage] = useState<string | null>(null);
   const [versions, setVersions] = useState<DatasetVersionItem[]>([]);
+  const activeSource = versions.find((row) => row.id === activeVersionId);
+  const lockedMapping = isMonthly(activeSource);
   const [selectedVersionIds, setSelectedVersionIds] = useState<number[]>([]);
   const [versionMessage, setVersionMessage] = useState<string | null>(null);
   const [releaseCheck, setReleaseCheck] = useState<ReleaseCheck | null>(null);
@@ -127,6 +140,29 @@ export default function DataSourcesPage() {
   const [releaseLoading, setReleaseLoading] = useState(false);
   const [datasources, setDatasources] = useState<DatasourceItem[]>([]);
   const [batchFiles, setBatchFiles] = useState<File[]>([]);
+  const [decisions, setDecisions] = useState(
+    new Map<File, SalesMapping | null>(),
+  );
+  const ready =
+    Boolean(token) &&
+    batchFiles.length > 0 &&
+    batchFiles.every((file) => decisions.has(file));
+  const hasGeneric =
+    !batchFiles.length ||
+    batchFiles.some((file) => decisions.get(file) === null);
+  const decide = (file: File, value: SalesMapping | null | undefined) => {
+    setDecisions((previous) => {
+      const updated = new Map(previous);
+      if (value === undefined) updated.delete(file);
+      else updated.set(file, value);
+      return updated;
+    });
+  };
+  const clearFiles = () => {
+    setBatchFiles([]);
+    setDecisions(new Map());
+    setBatchError(null);
+  };
   const [batch, setBatch] = useState<ImportBatch | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchError, setBatchError] = useState<string | null>(null);
@@ -161,7 +197,6 @@ export default function DataSourcesPage() {
           setBatch(next);
           if (['SUCCEEDED', 'PARTIAL', 'FAILED'].includes(next.status)) {
             loadVersions();
-            void selectLatestBatchVersion(next);
           }
         })
         .catch(() => {
@@ -170,22 +205,6 @@ export default function DataSourcesPage() {
     }, 2000);
     return () => window.clearInterval(timer);
   }, [batch?.id, batch?.status, batchTerminal, token]);
-
-  const selectLatestBatchVersion = async (value: ImportBatch) => {
-    const sheets = value.files.flatMap((item) => item.results || []);
-    const candidates = sheets.filter(
-      (item) => item.status === 'SUCCEEDED' && item.datasetVersionId,
-    );
-    if (!candidates.length) return;
-    const latest = candidates.reduce((left, right) =>
-      (right.datasetVersionId ?? 0) > (left.datasetVersionId ?? 0)
-        ? right
-        : left,
-    );
-    if (latest.datasetVersionId) {
-      await applyBatchResult(latest.datasetVersionId);
-    }
-  };
 
   const selectFiles = (next: File[]) => {
     setBatchFiles((previous) => {
@@ -205,7 +224,7 @@ export default function DataSourcesPage() {
   };
 
   const startBatch = async () => {
-    if (!token || batchFiles.length === 0) return;
+    if (!token || !ready) return;
     setBatchBusy(true);
     setBatchError(null);
     setUploadPercent(0);
@@ -213,17 +232,18 @@ export default function DataSourcesPage() {
     try {
       const created = await uploadWorkbookBatch(token, batchFiles, {
         period: batchPeriod.trim() || undefined,
-        importAllSheets,
-        packCode: batchPackCode.trim() || undefined,
-        autoBindPack,
+        importAllSheets: hasGeneric && importAllSheets,
+        packCode: hasGeneric ? batchPackCode.trim() || undefined : undefined,
+        autoBindPack: hasGeneric && autoBindPack,
+        salesMappings: batchFiles.map((file) => decisions.get(file) ?? null),
         onProgress: (percent) => setUploadPercent(percent),
       });
       setUploadPercent(100);
       setBatch(created);
-      setBatchFiles([]);
+      clearFiles();
     } catch (error: any) {
       setBatchError(
-        apiErrorMessage(error, t('pages.datasources.batchStartFailed')),
+        apiErrorMessage(error, t('pages.datasources.batch.startFailed')),
       );
     } finally {
       setBatchBusy(false);
@@ -232,7 +252,6 @@ export default function DataSourcesPage() {
 
   const applyBatchResult = async (versionId?: number | null) => {
     if (!token || !versionId) return;
-    localStorage.setItem('insight.datasetVersionId', String(versionId));
     setActiveVersionId(versionId);
     try {
       setMappings(await getMappings(token, versionId));
@@ -659,16 +678,17 @@ export default function DataSourcesPage() {
                       {batchFiles.map((file) => (
                         <Tag
                           key={`${file.name}-${file.size}`}
-                          closable
-                          onClose={() =>
+                          closable={!batchBusy}
+                          onClose={() => {
+                            decide(file, undefined);
                             setBatchFiles((previous) =>
                               previous.filter(
                                 (item) =>
                                   item.name !== file.name ||
                                   item.size !== file.size,
                               ),
-                            )
-                          }
+                            );
+                          }}
                         >
                           {file.name}
                         </Tag>
@@ -676,50 +696,68 @@ export default function DataSourcesPage() {
                       <Button
                         type="link"
                         size="small"
-                        onClick={() => setBatchFiles([])}
+                        disabled={batchBusy}
+                        onClick={clearFiles}
                       >
-                        {t('pages.datasources.batch.clear')}
+                        {t('pages.datasources.sales.cancel')}
                       </Button>
                     </Space>
                   </div>
                 ) : null}
 
+                {batchFiles.map((file) => (
+                  <WorkbookReview
+                    key={`${file.name}-${file.size}`}
+                    file={file}
+                    token={token}
+                    period={batchPeriod}
+                    onDecision={(decision) => decide(file, decision)}
+                  />
+                ))}
                 <Space wrap style={{ marginTop: 12 }} size={12}>
-                  <Checkbox
-                    checked={importAllSheets}
-                    onChange={(event) =>
-                      setImportAllSheets(event.target.checked)
-                    }
-                  >
-                    {t('pages.datasources.batch.allSheets')}
-                  </Checkbox>
                   <Input
                     value={batchPeriod}
                     onChange={(event) => setBatchPeriod(event.target.value)}
                     placeholder={t('pages.datasources.batch.periodPlaceholder')}
                     style={{ width: 170 }}
                   />
-                  <Input
-                    value={batchPackCode}
-                    onChange={(event) => setBatchPackCode(event.target.value)}
-                    placeholder={t(
-                      'pages.datasources.batch.packCodePlaceholder',
-                    )}
-                    style={{ width: 200 }}
-                  />
-                  <Checkbox
-                    checked={autoBindPack}
-                    onChange={(event) => setAutoBindPack(event.target.checked)}
-                  >
-                    {t('pages.datasources.batch.autoBindPack')}
-                  </Checkbox>
+                  {hasGeneric ? (
+                    <>
+                      <Checkbox
+                        checked={importAllSheets}
+                        onChange={(event) =>
+                          setImportAllSheets(event.target.checked)
+                        }
+                      >
+                        {t('pages.datasources.batch.allSheets')}
+                      </Checkbox>
+                      <Input
+                        value={batchPackCode}
+                        onChange={(event) =>
+                          setBatchPackCode(event.target.value)
+                        }
+                        placeholder={t(
+                          'pages.datasources.batch.packCodePlaceholder',
+                        )}
+                        style={{ width: 200 }}
+                      />
+                      <Checkbox
+                        checked={autoBindPack}
+                        onChange={(event) =>
+                          setAutoBindPack(event.target.checked)
+                        }
+                      >
+                        {t('pages.datasources.batch.autoBindPack')}
+                      </Checkbox>
+                    </>
+                  ) : null}
                   <Button
                     type="primary"
                     loading={batchBusy}
-                    disabled={batchFiles.length === 0}
+                    disabled={!ready}
                     onClick={() => void startBatch()}
                   >
-                    {t('pages.datasources.batch.start')}
+                    {t('pages.datasources.sales.confirm')}
                   </Button>
                 </Space>
                 <Typography.Paragraph type="secondary" style={{ marginTop: 6 }}>
@@ -793,66 +831,109 @@ export default function DataSourcesPage() {
                       dataSource={batch.files}
                       expandable={{
                         expandedRowRender: (file: ImportFileItem) => (
-                          <Table
-                            size="small"
-                            rowKey="id"
-                            pagination={false}
-                            dataSource={file.results}
-                            locale={{
-                              emptyText: t('pages.datasources.batch.noSheets'),
-                            }}
-                            columns={[
-                              {
-                                title: t('pages.datasources.batch.sheet'),
-                                dataIndex: 'sheetName',
-                              },
-                              {
-                                title: t('common.status'),
-                                dataIndex: 'status',
-                                width: 120,
-                                render: (value: string) => (
-                                  <Tag color={batchStatusColor(value)}>
-                                    {batchStatusLabel(t, value)}
-                                  </Tag>
+                          <>
+                            {file.results[0] &&
+                            (file.salesSummary ||
+                              file.monthlySummaries?.length) ? (
+                              <SalesReconciliation
+                                sheet={file.results[0].sheetName}
+                                summary={file.salesSummary}
+                                summaries={file.monthlySummaries}
+                              />
+                            ) : null}
+                            <Table
+                              size="small"
+                              rowKey="id"
+                              pagination={false}
+                              dataSource={file.results}
+                              locale={{
+                                emptyText: t(
+                                  'pages.datasources.batch.noSheets',
                                 ),
-                              },
-                              {
-                                title: t('pages.datasources.rowCount'),
-                                dataIndex: 'rowCount',
-                                width: 100,
-                              },
-                              {
-                                title: t('pages.datasources.version'),
-                                dataIndex: 'version',
-                                width: 140,
-                                render: (value: string | null) => value ?? '-',
-                              },
-                              {
-                                title: t('pages.datasources.batch.error'),
-                                dataIndex: 'message',
-                                ellipsis: true,
-                              },
-                              {
-                                title: '',
-                                width: 140,
-                                render: (_, row) =>
-                                  row.status === 'SUCCEEDED' &&
-                                  row.datasetVersionId ? (
-                                    <Button
-                                      type="link"
-                                      size="small"
-                                      onClick={() =>
-                                        void applyBatchResult(
-                                          row.datasetVersionId,
-                                        )
-                                      }
-                                    >
-                                      {t('pages.datasources.batch.useVersion')}
-                                    </Button>
-                                  ) : null,
-                              },
-                            ]}
-                          />
+                              }}
+                              columns={[
+                                {
+                                  title: t('pages.datasources.batch.sheet'),
+                                  dataIndex: 'sheetName',
+                                },
+                                {
+                                  title: t('common.status'),
+                                  dataIndex: 'status',
+                                  width: 120,
+                                  render: (value: string) => (
+                                    <Tag color={batchStatusColor(value)}>
+                                      {batchStatusLabel(t, value)}
+                                    </Tag>
+                                  ),
+                                },
+                                {
+                                  title: t('pages.datasources.rowCount'),
+                                  dataIndex: 'rowCount',
+                                  width: 100,
+                                },
+                                {
+                                  title: t('pages.datasources.version'),
+                                  dataIndex: 'version',
+                                  width: 140,
+                                  render: (value: string | null) =>
+                                    value ?? '-',
+                                },
+                                {
+                                  title: t('pages.datasources.batch.error'),
+                                  dataIndex: 'message',
+                                  ellipsis: true,
+                                },
+                                {
+                                  title: '',
+                                  width: 140,
+                                  render: (_, row) =>
+                                    row.status === 'SUCCEEDED' &&
+                                    row.datasetVersionId ? (
+                                      <Space size={0}>
+                                        <Button
+                                          type="link"
+                                          size="small"
+                                          onClick={() =>
+                                            void applyBatchResult(
+                                              row.datasetVersionId,
+                                            )
+                                          }
+                                        >
+                                          {t(
+                                            'pages.datasources.batch.useVersion',
+                                          )}
+                                        </Button>
+                                        {isMonthly(
+                                          versions.find(
+                                            (item) =>
+                                              item.id === row.datasetVersionId,
+                                          ),
+                                        ) ? (
+                                          <Typography.Text type="secondary">
+                                            {t(
+                                              'pages.datasources.monthly.review',
+                                            )}
+                                          </Typography.Text>
+                                        ) : (
+                                          <Button
+                                            type="link"
+                                            size="small"
+                                            onClick={() =>
+                                              row.datasetVersionId &&
+                                              void publishVersion(
+                                                row.datasetVersionId,
+                                              )
+                                            }
+                                          >
+                                            {t('pages.datasources.publish')}
+                                          </Button>
+                                        )}
+                                      </Space>
+                                    ) : null,
+                                },
+                              ]}
+                            />
+                          </>
                         ),
                       }}
                       columns={[
@@ -907,6 +988,14 @@ export default function DataSourcesPage() {
         ]}
       />
 
+      {token && activeTab === 'excel' ? (
+        <MonthlyReleasePanel
+          token={token}
+          revision={`${batchTerminal ? batch?.id : ''}:${versions[0]?.id ?? ''}`}
+          onPublished={loadVersions}
+        />
+      ) : null}
+
       {versions.length > 0 ? (
         <div style={{ marginTop: 20 }}>
           <Space style={{ marginBottom: 8 }}>
@@ -936,7 +1025,7 @@ export default function DataSourcesPage() {
               selectedRowKeys: selectedVersionIds,
               onChange: (keys) => setSelectedVersionIds(keys.map(Number)),
               getCheckboxProps: (record) => ({
-                disabled: record.status === 'PUBLISHED',
+                disabled: record.status === 'PUBLISHED' || isMonthly(record),
               }),
             }}
             locale={{ emptyText: t('pages.datasources.emptyVersions') }}
@@ -996,28 +1085,33 @@ export default function DataSourcesPage() {
               {
                 title: '',
                 width: 200,
-                render: (_, row) => (
-                  <Space size={0}>
-                    <Button
-                      type="link"
-                      size="small"
-                      loading={releaseLoading}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void checkRelease(row.id);
-                      }}
-                    >
-                      {t('pages.datasources.releaseCheck')}
-                    </Button>
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => void publishVersion(row.id)}
-                    >
-                      {t('pages.datasources.publish')}
-                    </Button>
-                  </Space>
-                ),
+                render: (_, row) =>
+                  isMonthly(row) ? (
+                    <Typography.Text type="secondary">
+                      {t('pages.datasources.monthly.review')}
+                    </Typography.Text>
+                  ) : (
+                    <Space size={0}>
+                      <Button
+                        type="link"
+                        size="small"
+                        loading={releaseLoading}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void checkRelease(row.id);
+                        }}
+                      >
+                        {t('pages.datasources.releaseCheck')}
+                      </Button>
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => void publishVersion(row.id)}
+                      >
+                        {t('pages.datasources.publish')}
+                      </Button>
+                    </Space>
+                  ),
               },
             ]}
           />
@@ -1147,6 +1241,7 @@ export default function DataSourcesPage() {
                 render: (value: string, row, index) => (
                   <Select
                     value={value}
+                    disabled={lockedMapping}
                     options={semanticOptions(row, index)}
                     style={{ width: '100%' }}
                     onChange={(next: string) =>
@@ -1164,7 +1259,11 @@ export default function DataSourcesPage() {
             ]}
           />
           <Space style={{ marginTop: 12 }}>
-            <Button loading={mappingSaving} onClick={persistMappings}>
+            <Button
+              disabled={lockedMapping}
+              loading={mappingSaving}
+              onClick={persistMappings}
+            >
               {t('pages.datasources.saveMappings')}
             </Button>
             {mappingMessage ? (

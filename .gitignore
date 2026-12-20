@@ -108,4 +108,5 @@ requestRecord.mock.js
 /.local-workflow/.cache/
 /.local-workflow/output/
 
-
+# mattpocock-skills config
+.scratch

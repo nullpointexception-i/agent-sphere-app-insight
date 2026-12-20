@@ -11,5 +11,12 @@ public record ReportCreateDTO(
         String scope,
         Long templateId,
         List<String> sections,
-        List<Long> knowledgeIds) {
+        List<Long> knowledgeIds,
+        String packCode,
+        List<Long> metricResultIds) {
+
+    public ReportCreateDTO(String period, Long datasetVersionId, String scope, Long templateId,
+                           List<String> sections, List<Long> knowledgeIds) {
+        this(period, datasetVersionId, scope, templateId, sections, knowledgeIds, null, null);
+    }
 }

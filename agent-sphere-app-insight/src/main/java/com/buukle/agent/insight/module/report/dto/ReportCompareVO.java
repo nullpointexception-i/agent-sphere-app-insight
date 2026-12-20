@@ -2,8 +2,9 @@ package com.buukle.agent.insight.module.report.dto;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
-/** Metric and finding differences between two report snapshots. */
+/** The base is always the left-hand report. Only comparable results have a right-minus-left delta. */
 public record ReportCompareVO(
         ReportSummary base,
         ReportSummary target,
@@ -17,13 +18,25 @@ public record ReportCompareVO(
             String templateName,
             Integer templateVersion,
             String datasetVersion,
-            List<String> sections) {
+            List<String> sections,
+            Long datasetVersionId,
+            String perspective,
+            Map<String, String> sectionTitles) {
     }
+
+    public record MetricReference(Long resultId, String unit, String status, String metricVersion) {
+    }
+
+    public enum Reason { MISSING_METRIC, MISSING_VALUE, INCOMPARABLE_DEFINITION }
 
     public record MetricDelta(
             String code,
             BigDecimal base,
             BigDecimal target,
-            BigDecimal delta) {
+            BigDecimal delta,
+            BigDecimal percentagePoints,
+            MetricReference baseMetric,
+            MetricReference targetMetric,
+            Reason reason) {
     }
 }

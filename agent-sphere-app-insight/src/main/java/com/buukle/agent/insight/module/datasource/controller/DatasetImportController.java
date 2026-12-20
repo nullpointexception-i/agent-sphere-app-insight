@@ -5,11 +5,14 @@ import com.buukle.agent.insight.module.audit.service.AuditActions;
 import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.datasource.dto.ImportBatchVO;
 import com.buukle.agent.insight.module.datasource.dto.ImportResultVO;
+import com.buukle.agent.insight.module.datasource.dto.SalesMapping;
 import com.buukle.agent.insight.module.datasource.dto.WorkbookPreviewVO;
 import com.buukle.agent.insight.module.datasource.service.BatchImportService;
 import com.buukle.agent.insight.module.datasource.service.ExcelImportService;
 import com.buukle.agent.insight.module.datasource.service.ExcelPreviewService;
 import com.buukle.agent.insight.security.dto.AsClaims;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,22 +36,29 @@ public class DatasetImportController {
     private final ExcelImportService importService;
     private final BatchImportService batchImportService;
     private final AuditService auditService;
+    private final ObjectMapper json;
 
     public DatasetImportController(ExcelPreviewService previewService,
                                    ExcelImportService importService,
                                    BatchImportService batchImportService,
-                                   AuditService auditService) {
+                                   AuditService auditService, ObjectMapper json) {
         this.previewService = previewService;
         this.importService = importService;
         this.batchImportService = batchImportService;
         this.auditService = auditService;
+        this.json = json;
     }
 
     @PostMapping("/preview")
     public ResponseEntity<ApiResponse<WorkbookPreviewVO>> preview(
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false) String salesMapping,
+            @RequestParam(required = false) String period,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
-            return ResponseEntity.ok(ApiResponse.ok(previewService.preview(file)));
+            var mapping = review(salesMapping, SalesMapping.class);
+            return ResponseEntity.ok(ApiResponse.ok(
+                    previewService.preview(file, mapping, claims.tenantId(), period)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
@@ -85,10 +95,12 @@ public class DatasetImportController {
             @RequestParam(defaultValue = "true") boolean importAllSheets,
             @RequestParam(required = false) String packCode,
             @RequestParam(defaultValue = "false") boolean autoBindPack,
+            @RequestParam(required = false) String salesMappings,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             ImportBatchVO batch = batchImportService.create(files, period, importAllSheets,
-                    packCode, autoBindPack, claims.tenantId(), claims.userId(), claims.username());
+                    packCode, autoBindPack, claims.tenantId(), claims.userId(), claims.username(),
+                    review(salesMappings, SalesMapping[].class));
             auditService.record(claims.tenantId(), claims.userId(), claims.username(),
                     AuditActions.IMPORT, "IMPORT_BATCH", String.valueOf(batch.id()),
                     Map.of("files", batch.totalFiles(),
@@ -97,6 +109,17 @@ public class DatasetImportController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    private <T> T review(String value, Class<T> type) {
+        if (value == null) return null;
+        try {
+            T parsed = json.readValue(value, type);
+            if (parsed == null) throw new IllegalArgumentException("missing workbook mapping");
+            return parsed;
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("invalid workbook mapping", e);
         }
     }
 

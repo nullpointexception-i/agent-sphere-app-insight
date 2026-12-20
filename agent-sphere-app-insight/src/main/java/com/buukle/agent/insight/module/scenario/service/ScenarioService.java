@@ -3,14 +3,18 @@ package com.buukle.agent.insight.module.scenario.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.buukle.agent.insight.module.dataset.entity.DatasetVersion;
 import com.buukle.agent.insight.module.dataset.mapper.DatasetVersionMapper;
-import com.buukle.agent.insight.module.metric.dto.MetricResultVO;
+import com.buukle.agent.insight.module.metric.entity.MetricResult;
 import com.buukle.agent.insight.module.metric.service.MetricQueryService;
+import com.buukle.agent.insight.module.metric.service.MetricResultService;
+import com.buukle.agent.insight.pack.PackBindingService;
+import com.buukle.agent.insight.pack.dto.PackBindingVO;
 import com.buukle.agent.insight.module.scenario.dto.ScenarioCreateDTO;
 import com.buukle.agent.insight.module.scenario.dto.ScenarioResultVO;
 import com.buukle.agent.insight.module.scenario.dto.ScenarioVO;
 import com.buukle.agent.insight.module.scenario.entity.Scenario;
 import com.buukle.agent.insight.module.scenario.mapper.ScenarioMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -27,8 +31,9 @@ import java.util.Set;
 public class ScenarioService {
 
     public static final String STATUS_DRAFT = "DRAFT";
-    private static final String METRIC_REVENUE = "REV";
-    private static final String METRIC_GROSS_PROFIT = "GM";
+    private static final String CURRENT_REVENUE = "SALES_REVENUE";
+    private static final String CURRENT_GROSS_MARGIN = "GROSS_MARGIN";
+    private static final String STATUS_ACTIVE = "ACTIVE";
     private static final BigDecimal MIN_PCT = BigDecimal.valueOf(-50);
     private static final BigDecimal MAX_PCT = BigDecimal.valueOf(100);
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
@@ -49,17 +54,29 @@ public class ScenarioService {
 
     private final ScenarioMapper scenarioMapper;
     private final DatasetVersionMapper datasetVersionMapper;
-    private final MetricQueryService metricQueryService;
     private final ObjectMapper objectMapper;
+    private final MetricResultService metricResultService;
+    private final PackBindingService packBindingService;
 
     public ScenarioService(ScenarioMapper scenarioMapper,
                            DatasetVersionMapper datasetVersionMapper,
                            MetricQueryService metricQueryService,
                            ObjectMapper objectMapper) {
+        this(scenarioMapper, datasetVersionMapper, metricQueryService, objectMapper, null, null);
+    }
+
+    @Autowired
+    public ScenarioService(ScenarioMapper scenarioMapper,
+                           DatasetVersionMapper datasetVersionMapper,
+                           MetricQueryService metricQueryService,
+                           ObjectMapper objectMapper,
+                           MetricResultService metricResultService,
+                           PackBindingService packBindingService) {
         this.scenarioMapper = scenarioMapper;
         this.datasetVersionMapper = datasetVersionMapper;
-        this.metricQueryService = metricQueryService;
         this.objectMapper = objectMapper;
+        this.metricResultService = metricResultService;
+        this.packBindingService = packBindingService;
     }
 
     public ScenarioResultVO preview(ScenarioCreateDTO request, Long tenantId) {
@@ -118,12 +135,12 @@ public class ScenarioService {
         BigDecimal price = pct(request.priceChangePct());
         BigDecimal volume = pct(request.volumeChangePct());
         BigDecimal cost = pct(request.costChangePct());
-        MetricResultVO revenue = metricQueryService.query(
-                METRIC_REVENUE, request.datasetVersionId(), tenantId);
-        MetricResultVO grossProfit = metricQueryService.query(
-                METRIC_GROSS_PROFIT, request.datasetVersionId(), tenantId);
-        BigDecimal baseRevenue = revenue.value() == null ? BigDecimal.ZERO : revenue.value();
-        BigDecimal baseGrossProfit = grossProfit.value() == null ? BigDecimal.ZERO : grossProfit.value();
+        BaselineMetrics baseline = currentBaseline(request.datasetVersionId(), tenantId, version)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "current metric results are required before scenario analysis"));
+        BigDecimal baseRevenue = baseline.revenue() == null ? BigDecimal.ZERO : baseline.revenue();
+        BigDecimal baseGrossProfit = baseline.grossProfit() == null
+                ? BigDecimal.ZERO : baseline.grossProfit();
 
         BigDecimal volumeFactor = BigDecimal.ONE.add(volume.movePointLeft(2));
         BigDecimal priceFactor = BigDecimal.ONE.add(price.movePointLeft(2));
@@ -141,6 +158,32 @@ public class ScenarioService {
                 money(scenarioGrossProfit.subtract(baseGrossProfit)),
                 margin,
                 List.of("PRICE_EFFECT", "VOLUME_EFFECT", "COST_EFFECT"));
+    }
+
+    private java.util.Optional<BaselineMetrics> currentBaseline(Long versionId, Long tenantId,
+                                                                  DatasetVersion version) {
+        if (metricResultService == null || packBindingService == null) {
+            return java.util.Optional.empty();
+        }
+        List<PackBindingVO> active = packBindingService.list(tenantId).stream()
+                .filter(binding -> STATUS_ACTIVE.equals(binding.status()))
+                .toList();
+        if (active.size() != 1) {
+            return java.util.Optional.empty();
+        }
+        String period = version.getAsOf() == null ? null : version.getAsOf().toString().substring(0, 7);
+        List<MetricResult> revenue = metricResultService.list(tenantId, active.getFirst().packCode(),
+                CURRENT_REVENUE, versionId, period);
+        List<MetricResult> margin = metricResultService.list(tenantId, active.getFirst().packCode(),
+                CURRENT_GROSS_MARGIN, versionId, period);
+        if (revenue.isEmpty() || margin.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(new BaselineMetrics(revenue.getFirst().getValue(),
+                margin.getFirst().getNumerator()));
+    }
+
+    private record BaselineMetrics(BigDecimal revenue, BigDecimal grossProfit) {
     }
 
     private static BigDecimal pct(BigDecimal value) {

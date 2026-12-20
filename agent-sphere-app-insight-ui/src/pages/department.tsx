@@ -24,12 +24,14 @@ import {
 import { useShell } from '@/shell/context';
 
 const METRIC_NAMES: Record<string, string> = {
-  REV: 'pages.metrics.name.revenue',
-  GM: 'pages.metrics.name.grossProfit',
-  CONTRIB: 'pages.metrics.name.contribution',
-  OTD: 'pages.metrics.name.onTimeRate',
-  AR: 'pages.metrics.name.receivable',
+  SALES_REVENUE: 'pages.overview.metric.revenue',
+  DIRECT_COST: 'pages.metrics.summary.breakdown.directCost',
+  GROSS_MARGIN: 'pages.profit.driver.grossMargin',
+  OPERATING_PROFIT: 'pages.profit.metric.operatingProfit',
+  EXPENSE_RATE: 'pages.profit.driver.opexRatio',
 };
+
+const RATIO_METRICS = new Set(['GROSS_MARGIN', 'EXPENSE_RATE']);
 
 export default function DepartmentPage() {
   const intl = useIntl();
@@ -110,7 +112,9 @@ export default function DepartmentPage() {
                 overview?.metrics?.find((item) => item.code === code)?.value ??
                 null
               }
-              suffix={code === 'OTD' ? undefined : t('common.unit.yuan')}
+              suffix={
+                RATIO_METRICS.has(code) ? undefined : t('common.unit.yuan')
+              }
             />
           </Col>
         ))}

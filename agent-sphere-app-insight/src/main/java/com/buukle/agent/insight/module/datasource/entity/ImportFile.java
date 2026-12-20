@@ -5,13 +5,14 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.buukle.agent.insight.infra.persistence.JsonbTypeHandler;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
 /** One uploaded workbook inside a batch; the byte content is cleared after processing. */
 @Data
-@TableName("insight_import_file")
+@TableName(value = "insight_import_file", autoResultMap = true)
 public class ImportFile {
 
     @TableId(type = IdType.AUTO)
@@ -26,6 +27,11 @@ public class ImportFile {
     /** Cleared after processing; ALWAYS lets updateById persist the null. */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private byte[] content;
+
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String salesMapping;
+    @TableField(typeHandler = JsonbTypeHandler.class)
+    private String salesSummary;
 
     private String status;
     private String message;

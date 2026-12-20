@@ -35,7 +35,7 @@ public class FieldMappingService {
     }
 
     public List<FieldMappingVO> list(Long datasetVersionId, Long tenantId) {
-        requireVersion(datasetVersionId, tenantId);
+        requireVersion(datasetVersionId, tenantId, false);
         return fieldMappingMapper.selectList(Wrappers.<FieldMapping>lambdaQuery()
                         .eq(FieldMapping::getDatasetVersionId, datasetVersionId)
                         .eq(FieldMapping::getTenantId, tenantId)
@@ -51,7 +51,11 @@ public class FieldMappingService {
 
     @Transactional
     public void replace(Long datasetVersionId, Long tenantId, List<FieldMappingVO> mappings) {
-        requireVersion(datasetVersionId, tenantId);
+        var version = requireVersion(datasetVersionId, tenantId, true);
+        if (DatasetService.STATUS_PUBLISHED.equals(version.getStatus())
+                && datasetVersionMapper.containsBusinessTable(List.of(datasetVersionId), tenantId)) {
+            throw new IllegalArgumentException("published business mappings are immutable; import a replacement");
+        }
         List<FieldMappingVO> safe = mappings == null ? List.of() : mappings;
         Set<String> semanticFields = new HashSet<>();
         for (FieldMappingVO mapping : safe) {
@@ -104,16 +108,17 @@ public class FieldMappingService {
         return label.length() <= MAX_LABEL_LENGTH ? label : label.substring(0, MAX_LABEL_LENGTH);
     }
 
-    private void requireVersion(Long datasetVersionId, Long tenantId) {
+    private DatasetVersion requireVersion(Long datasetVersionId, Long tenantId, boolean lock) {
         if (datasetVersionId == null || tenantId == null) {
             throw new IllegalArgumentException("datasetVersionId and tenant are required");
         }
         DatasetVersion version = datasetVersionMapper.selectOne(Wrappers.<DatasetVersion>lambdaQuery()
                 .eq(DatasetVersion::getId, datasetVersionId)
                 .eq(DatasetVersion::getTenantId, tenantId)
-                .eq(DatasetVersion::getDeleteFlag, false));
+                .eq(DatasetVersion::getDeleteFlag, false).last(lock, "FOR UPDATE"));
         if (version == null) {
             throw new IllegalArgumentException("dataset version not found");
         }
+        return version;
     }
 }

@@ -16,6 +16,9 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -32,9 +35,13 @@ public class DatasetService {
     private final DatasetMapper datasetMapper;
     private final DatasetVersionMapper datasetVersionMapper;
 
-    public DatasetService(DatasetMapper datasetMapper, DatasetVersionMapper datasetVersionMapper) {
+    private final MonthlyReleaseService monthly;
+
+    public DatasetService(DatasetMapper datasetMapper, DatasetVersionMapper datasetVersionMapper,
+                          MonthlyReleaseService monthly) {
         this.datasetMapper = datasetMapper;
         this.datasetVersionMapper = datasetVersionMapper;
+        this.monthly = monthly;
     }
 
     public List<DatasetVO> datasets(Long tenantId) {
@@ -62,10 +69,7 @@ public class DatasetService {
         }).toList();
     }
 
-    /**
-     * Returns one entry per published month. A month may contain several sheet versions,
-     * so the representative version is the one with the most rows (ties go to the newest id).
-     */
+    /** An explicit release supersedes every standalone choice for that month, never another month. */
     public DatasetPeriodsVO periods(Long tenantId) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");
@@ -75,51 +79,35 @@ public class DatasetService {
                         .eq(DatasetVersion::getTenantId, tenantId)
                         .eq(DatasetVersion::getStatus, STATUS_PUBLISHED)
                         .eq(DatasetVersion::getDeleteFlag, false));
-        Map<String, DatasetVersion> representative = new HashMap<>();
-        Map<String, Integer> counts = new HashMap<>();
+        Map<String, List<DatasetVersion>> months = new HashMap<>();
         for (DatasetVersion version : versions) {
-            String period = periodOf(version);
-            if (period == null) {
-                continue;
-            }
-            counts.merge(period, 1, Integer::sum);
-            DatasetVersion current = representative.get(period);
-            if (current == null || isBetterRepresentative(version, current)) {
-                representative.put(period, version);
-            }
+            if (version.getAsOf() == null) continue;
+            String period = YearMonth.from(version.getAsOf()).toString();
+            months.computeIfAbsent(period, ignored -> new ArrayList<>()).add(version);
         }
-        List<DatasetPeriodVO> items = representative.entrySet().stream()
-                .map(entry -> new DatasetPeriodVO(
-                        entry.getKey(),
-                        entry.getValue().getAsOf(),
-                        entry.getValue().getId(),
-                        entry.getValue().getVersion(),
-                        entry.getValue().getRowCount(),
-                        counts.getOrDefault(entry.getKey(), 0)))
-                .sorted(Comparator.comparing(DatasetPeriodVO::period).reversed())
-                .toList();
+        List<DatasetPeriodVO> items = months.entrySet().stream()
+                .map(entry -> month(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparing(DatasetPeriodVO::period).reversed()).toList();
         List<String> periods = items.stream().map(DatasetPeriodVO::period).toList();
-        return new DatasetPeriodsVO(periods, periods.isEmpty() ? null : periods.get(0), items);
+        return new DatasetPeriodsVO(periods, periods.isEmpty() ? null : periods.getFirst(), items);
     }
 
-    private static String periodOf(DatasetVersion version) {
-        if (version.getAsOf() != null) {
-            return YearMonth.from(version.getAsOf()).toString();
+    private DatasetPeriodVO month(String period, List<DatasetVersion> versions) {
+        // Follow the explicit chain, not upload order. Legacy choices remain available for manual selection.
+        var predecessors = new java.util.HashSet<Long>();
+        for (var item : versions) {
+            if (item.getMonthlyBase() != null) predecessors.add(item.getMonthlyBase());
         }
-        if (version.getCreatedAt() != null) {
-            return YearMonth.from(version.getCreatedAt()).toString();
+        var choices = versions.stream().filter(item -> predecessors.isEmpty()
+                        || item.getMonthlyBase() != null && !predecessors.contains(item.getId()))
+                .map(item -> new DatasetPeriodVO.PublishedVersion(item.getId(), item.getVersion(),
+                        item.getAsOf(), item.getRowCount())).toList();
+        if (choices.size() != 1) {
+            return new DatasetPeriodVO(period, null, null, null, null, choices.size(), choices);
         }
-        return null;
-    }
-
-    private static boolean isBetterRepresentative(DatasetVersion candidate, DatasetVersion current) {
-        long candidateRows = candidate.getRowCount() == null ? 0L : candidate.getRowCount();
-        long currentRows = current.getRowCount() == null ? 0L : current.getRowCount();
-        if (candidateRows != currentRows) {
-            return candidateRows > currentRows;
-        }
-        return candidate.getId() != null && current.getId() != null
-                && candidate.getId() > current.getId();
+        var selected = choices.getFirst();
+        return new DatasetPeriodVO(period, selected.asOf(), selected.id(), selected.version(),
+                selected.rowCount(), choices.size(), choices);
     }
 
     @Transactional
@@ -158,19 +146,67 @@ public class DatasetService {
                         .eq(datasetId != null, DatasetVersion::getDatasetId, datasetId)
                         .orderByDesc(DatasetVersion::getId)
                         .last("LIMIT " + LIST_LIMIT));
-        Map<Long, String> names = new HashMap<>();
-        for (Dataset dataset : datasetMapper.selectBatchIds(
-                versions.stream().map(DatasetVersion::getDatasetId).distinct().toList())) {
-            if (dataset != null && tenantId.equals(dataset.getTenantId())) {
-                names.put(dataset.getId(), dataset.getName());
-            }
+        if (versions.isEmpty()) {
+            return List.of();
         }
-        return versions.stream()
-                .map(version -> new DatasetVersionVO(version.getId(), version.getDatasetId(),
-                        names.get(version.getDatasetId()), version.getVersion(),
-                        version.getStatus(), version.getAsOf(), version.getRowCount(),
-                        version.getCreatedByName(), version.getCreatedAt()))
-                .toList();
+        Map<Long, Dataset> datasets = new HashMap<>();
+        for (Dataset dataset : datasetMapper.selectList(Wrappers.<Dataset>lambdaQuery()
+                .eq(Dataset::getTenantId, tenantId).eq(Dataset::getDeleteFlag, false)
+                .in(Dataset::getId, versions.stream().map(DatasetVersion::getDatasetId).distinct().toList()))) {
+            datasets.put(dataset.getId(), dataset);
+        }
+        return versions.stream().map(v -> describe(v, datasets.get(v.getDatasetId()))).toList();
+    }
+
+    private DatasetVersionVO describe(DatasetVersion version, Dataset dataset) {
+        return new DatasetVersionVO(version.getId(), version.getDatasetId(), dataset == null ? null : dataset.getName(),
+                version.getVersion(), version.getStatus(), version.getAsOf(), version.getRowCount(),
+                version.getCreatedByName(), version.getCreatedAt(), dataset == null ? null : dataset.getEntity(),
+                version.getMonthlyBase() == null ? List.of() : monthly.snapshot(version).sources());
+    }
+
+    public DatasetVersionVO currentRelease(Long tenantId, String period) {
+        var version = datasetVersionMapper.selectOne(Wrappers.<DatasetVersion>lambdaQuery()
+                .eq(DatasetVersion::getTenantId, tenantId).eq(DatasetVersion::getStatus, STATUS_PUBLISHED)
+                .eq(DatasetVersion::getDeleteFlag, false).isNotNull(DatasetVersion::getMonthlyBase)
+                .eq(StringUtils.hasText(period), DatasetVersion::getAsOf,
+                        StringUtils.hasText(period) ? MonthlyReleaseService.date(period) : null)
+                .orderByDesc(DatasetVersion::getAsOf, DatasetVersion::getId).last("LIMIT 1"));
+        return version == null ? null : describe(version, null);
+    }
+
+    public Map<Long, String> versionLabels(Collection<Long> ids, Long tenantId) {
+        List<Long> distinct = ids.stream().filter(id -> id != null).distinct().toList();
+        if (distinct.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> labels = new HashMap<>();
+        for (DatasetVersion version : datasetVersionMapper.selectList(Wrappers.<DatasetVersion>lambdaQuery()
+                .eq(DatasetVersion::getTenantId, tenantId)
+                .eq(DatasetVersion::getDeleteFlag, false)
+                .in(DatasetVersion::getId, distinct))) {
+            labels.put(version.getId(), version.getVersion());
+        }
+        return labels;
+    }
+
+    /** A component of a release is not itself a monthly result identity. Historical releases stay addressable. */
+    public void requireReleaseIdentity(Long tenantId, DatasetVersionVO version) {
+        if (version.sources().isEmpty() && version.tableType() != null
+                && MonthlyReleaseService.TABLES.contains(version.tableType())
+                && currentRelease(tenantId, version.businessMonth()) != null) {
+            throw new IllegalArgumentException("select the published monthly release, not a source table");
+        }
+    }
+
+    public static void requirePublishedMonth(DatasetVersionVO version, String period) {
+        if (!STATUS_PUBLISHED.equals(version.status())) {
+            throw new IllegalArgumentException("dataset version is not published");
+        }
+        if (version.businessMonth() == null || (StringUtils.hasText(period)
+                && !version.businessMonth().equals(period.trim()))) {
+            throw new IllegalArgumentException("period conflicts with dataset asOf");
+        }
     }
 
     public DatasetVersionVO version(Long versionId, Long tenantId) {
@@ -186,12 +222,11 @@ public class DatasetService {
             throw new IllegalArgumentException("dataset version not found");
         }
         Dataset dataset = datasetMapper.selectById(version.getDatasetId());
-        String datasetName = dataset != null && tenantId.equals(dataset.getTenantId())
-                ? dataset.getName() : null;
-        return new DatasetVersionVO(version.getId(), version.getDatasetId(),
-                datasetName, version.getVersion(), version.getStatus(),
-                version.getAsOf(), version.getRowCount(),
-                version.getCreatedByName(), version.getCreatedAt());
+        return describe(version, dataset != null && tenantId.equals(dataset.getTenantId()) ? dataset : null);
+    }
+
+    public boolean containsBusinessTable(Collection<Long> ids, Long tenantId) {
+        return datasetVersionMapper.containsBusinessTable(ids, tenantId);
     }
 
     @Transactional
@@ -204,31 +239,29 @@ public class DatasetService {
         if (version == null) {
             throw new IllegalArgumentException("dataset version not found");
         }
+        Dataset dataset = datasetMapper.selectById(version.getDatasetId());
+        if (dataset == null || !tenantId.equals(dataset.getTenantId()) || Boolean.TRUE.equals(dataset.getDeleteFlag())) {
+            throw new IllegalArgumentException("dataset not found");
+        }
+        if (STATUS_PUBLISHED.equals(version.getStatus())) return describe(version, dataset);
+        monthly.prepareSingle(version, dataset.getEntity());
         version.setStatus(STATUS_PUBLISHED);
         version.setUpdatedAt(LocalDateTime.now());
         datasetVersionMapper.updateById(version);
-        Dataset dataset = datasetMapper.selectById(version.getDatasetId());
-        if (dataset != null && tenantId.equals(dataset.getTenantId())) {
-            dataset.setStatus(DATASET_STATUS_ACTIVE);
-            dataset.setUpdatedAt(LocalDateTime.now());
-            datasetMapper.updateById(dataset);
-        }
-        return new DatasetVersionVO(version.getId(), version.getDatasetId(),
-                dataset == null ? null : dataset.getName(), version.getVersion(),
-                version.getStatus(), version.getAsOf(), version.getRowCount(),
-                version.getCreatedByName(), version.getCreatedAt());
+        dataset.setStatus(DATASET_STATUS_ACTIVE);
+        dataset.setUpdatedAt(LocalDateTime.now());
+        datasetMapper.updateById(dataset);
+        return describe(version, dataset);
     }
 
-    /** Latest published version, falling back to the newest version of any status. */
+    /** Defaults follow the same published business-month choice as the period selector. */
     public DatasetVersion defaultVersion(Long tenantId) {
-        DatasetVersion published = datasetVersionMapper.selectOne(
-                Wrappers.<DatasetVersion>lambdaQuery()
-                        .eq(DatasetVersion::getTenantId, tenantId)
-                        .eq(DatasetVersion::getStatus, STATUS_PUBLISHED)
-                        .eq(DatasetVersion::getDeleteFlag, false)
-                        .orderByDesc(DatasetVersion::getId)
-                        .last("LIMIT 1"));
-        return published == null ? latest(tenantId) : published;
+        var months = periods(tenantId).items();
+        if (months.isEmpty() || months.getFirst().datasetVersionId() == null) return null;
+        return datasetVersionMapper.selectOne(Wrappers.<DatasetVersion>lambdaQuery()
+                .eq(DatasetVersion::getTenantId, tenantId).eq(DatasetVersion::getStatus, STATUS_PUBLISHED)
+                .eq(DatasetVersion::getDeleteFlag, false)
+                .eq(DatasetVersion::getId, months.getFirst().datasetVersionId()));
     }
 
     public DatasetVersion latest(Long tenantId) {

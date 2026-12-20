@@ -6,6 +6,7 @@ import com.buukle.agent.insight.module.audit.service.AuditService;
 import com.buukle.agent.insight.module.report.dto.ReportCompareVO;
 import com.buukle.agent.insight.module.report.dto.ReportCreateDTO;
 import com.buukle.agent.insight.module.report.dto.ReportReviewDTO;
+import com.buukle.agent.insight.module.report.dto.ReportReviewVO;
 import com.buukle.agent.insight.module.report.dto.ReportVO;
 import com.buukle.agent.insight.module.report.service.ReportService;
 import com.buukle.agent.insight.security.dto.AsClaims;
@@ -58,10 +59,13 @@ public class ReportController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<ReportVO>>> list(
             @RequestParam(required = false) String period,
+            @RequestParam(required = false) String perspective,
+            @RequestParam(required = false) String reviewStatus,
+            @RequestParam(required = false) Long beforeId,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             return ResponseEntity.ok(ApiResponse.ok(
-                    reportService.list(claims.tenantId(), period)));
+                    reportService.list(claims.tenantId(), period, perspective, reviewStatus, beforeId)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
@@ -74,6 +78,19 @@ public class ReportController {
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             return ResponseEntity.ok(ApiResponse.ok(reportService.get(id, claims.tenantId())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/review")
+    public ResponseEntity<ApiResponse<ReportReviewVO>> reviewReadiness(
+            @PathVariable Long id,
+            @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(
+                    reportService.reviewReadiness(id, claims.tenantId())));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
@@ -111,11 +128,12 @@ public class ReportController {
     @GetMapping(value = "/{id}/html", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> html(
             @PathVariable Long id,
+            @RequestParam(required = false) String reporter,
             @RequestAttribute(AsClaims.REQUEST_ATTRIBUTE) AsClaims claims) {
         try {
             return ResponseEntity.ok()
-                    .contentType(MediaType.TEXT_HTML)
-                    .body(reportService.html(id, claims.tenantId()));
+                    .contentType(new MediaType(MediaType.TEXT_HTML, java.nio.charset.StandardCharsets.UTF_8))
+                    .body(reportService.html(id, claims.tenantId(), reporter));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

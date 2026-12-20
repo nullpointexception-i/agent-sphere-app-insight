@@ -40,6 +40,23 @@ public class MetricGoalService {
                 .toList();
     }
 
+    /** Resolve only approved tenant goals for a report fact. */
+    public List<MetricGoalVO> approved(Long tenantId, String metricCode, String period) {
+        if (tenantId == null || !StringUtils.hasText(metricCode) || !StringUtils.hasText(period)) {
+            throw new IllegalArgumentException("tenant, metricCode and period are required");
+        }
+        return mapper.selectList(Wrappers.<MetricGoal>lambdaQuery()
+                        .eq(MetricGoal::getTenantId, tenantId)
+                        .eq(MetricGoal::getMetricCode, metricCode)
+                        .eq(MetricGoal::getPeriod, period)
+                        .eq(MetricGoal::getStatus, STATUS_APPROVED)
+                        .eq(MetricGoal::getDeleteFlag, false)
+                        .orderByDesc(MetricGoal::getId))
+                .stream()
+                .map(MetricGoalService::toVO)
+                .toList();
+    }
+
     @Transactional
     public MetricGoalVO create(MetricGoalCreateDTO request, Long tenantId,
                                Long userId, String username) {
