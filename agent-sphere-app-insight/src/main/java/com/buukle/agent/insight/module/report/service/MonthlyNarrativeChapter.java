@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -81,7 +82,7 @@ public class MonthlyNarrativeChapter {
     private static final Pattern QUALIFIER = Pattern.compile("（[^）]*）");
     private static final String NAME_ENTRY = "%s=%s";
     private static final String NAME_SEPARATOR = "；";
-    private static final ResourceBundle COPY = ResourceBundle.getBundle("monthly");
+    private static final ResourceBundle COPY = ResourceBundle.getBundle("monthly", Locale.SIMPLIFIED_CHINESE);
     private final ObjectMapper json;
     private final PackRegistry packs;
 

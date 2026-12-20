@@ -500,7 +500,8 @@ class MonthlyNarrativeChapterTest {
                 "the registered name of OPERATING_PROFIT_ATTAINMENT must reach the model");
         assertTrue(input.instructions().contains("SALES_REVENUE_ATTAINMENT"));
         assertTrue(input.instructions().contains("OPERATING_PROFIT_ATTAINMENT"));
-        assertTrue(input.instructions().contains(java.util.ResourceBundle.getBundle("monthly")
+        assertTrue(input.instructions().contains(java.util.ResourceBundle
+                .getBundle("monthly", java.util.Locale.SIMPLIFIED_CHINESE)
                 .getString("multiInstructions")), "the base chapter instructions stay in place");
     }
 
