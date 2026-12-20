@@ -60,6 +60,32 @@ mvn -Dtest=SomeTest test
 - Local middleware: `agent-docker-middleware/docker-compose.yml` (Postgres `5434`, Redis `6381`).
 - Flyway migrations: `src/main/resources/db/migration`.
 
+## Chapter writing locally (off by default)
+
+Chapter writing runs as AS agent tasks and is fail-closed: an unconfigured backend
+rejects every generate with `AS_NOT_CONFIGURED` before any AS request. To exercise it
+from a local backend, add these program arguments to the IntelliJ Spring Boot run
+configuration (Run → Edit Configurations → Modify options → Program arguments), or pass
+the same properties via `mvn spring-boot:run -Dspring-boot.run.arguments="..."`:
+
+```
+--insight.as.chapter.tenant-id=1
+--insight.as.chapter.provider-code=insight-local
+--insight.as.chapter.business-type=INSIGHT_MONTHLY_CHAPTER
+--insight.as.chapter.identity-confirmed=true
+--insight.as.chapter.retention-accepted=true
+```
+
+- Values above match the local acceptance workspace (tenant 1, provider `insight-local`).
+  Each generating user still needs their own enabled AS instance whose businessType
+  matches; AS selects instances by businessType + submitter.
+- The two `=true` flags are operator attestations, not autodetected facts: raw-subject
+  identity mapping verified via `GET /api/v1/sso/me`, and AS task-log/result retention
+  accepted. Setting them locally is the local owner's confirmation; production values
+  and confirmations live in deployment config, never per user.
+- Gate semantics, provisioning and acceptance procedure: `docs/runbook.md`
+  "Monthly report writing"; decision record: `docs/adr/0001-chapter-writing-via-as-agent-tasks.md`.
+
 ## Identity
 
 - AS issues opaque tokens; this service validates them via `POST /api/v1/auth/introspect`.
