@@ -57,6 +57,14 @@ insight:
     service-token: ${AS_SERVICE_TOKEN:dev-service-token}
     hmac-secret: ${AS_HMAC_SECRET:dev-hmac-secret}
     cache-ttl-seconds: 60
+    # Chapter writing via AS agent tasks; fail-closed unless every gate is set.
+    # Provisioning and attestation rules: docs/runbook.md "Monthly report writing".
+    chapter:
+      tenant-id: ${INSIGHT_AS_CHAPTER_TENANT_ID:}
+      provider-code: ${INSIGHT_AS_CHAPTER_PROVIDER_CODE:}
+      business-type: ${INSIGHT_AS_CHAPTER_BUSINESS_TYPE:}
+      identity-confirmed: ${INSIGHT_AS_CHAPTER_IDENTITY_CONFIRMED:false}
+      retention-accepted: ${INSIGHT_AS_CHAPTER_RETENTION_ACCEPTED:false}
   job:
     poll-interval-ms: ${INSIGHT_JOB_POLL_MS:3000}
 

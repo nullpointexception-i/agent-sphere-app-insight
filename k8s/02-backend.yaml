@@ -24,6 +24,23 @@ spec:
               value: http://backend.agent-sphere.svc.cluster.local:8080
             - name: INSIGHT_JOB_POLL_MS
               value: "3000"
+            # Chapter writing gates; see docs/runbook.md "Monthly report writing".
+            # Tenant and provider must match the AS instance (businessType below)
+            # and the generating user's SSO identity.
+            - name: INSIGHT_AS_CHAPTER_TENANT_ID
+              value: "2"
+            - name: INSIGHT_AS_CHAPTER_PROVIDER_CODE
+              value: bole
+            - name: INSIGHT_AS_CHAPTER_BUSINESS_TYPE
+              value: INSIGHT_MONTHLY_CHAPTER
+            # Attestation: flip to "true" only after GET /api/v1/sso/me returns the
+            # raw caller subject for provider bole under an SSO login (runbook).
+            - name: INSIGHT_AS_CHAPTER_IDENTITY_CONFIRMED
+              value: "false"
+            # Attestation: implements the recorded retention decision (ADR 0001,
+            # 2026-12-20): AS task logs and results are retained and accepted.
+            - name: INSIGHT_AS_CHAPTER_RETENTION_ACCEPTED
+              value: "true"
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=75"
           envFrom:
