@@ -781,6 +781,7 @@ export default {
   'pages.chat.sessions.empty': 'No past conversations for this scene yet',
   'pages.chat.sessions.current': 'Current',
   'pages.chat.sessions.noTitle': 'Conversation #{id}',
+  'pages.chat.training': 'Scene training',
   'pages.chat.savedAs': 'Saved as analysis #{id}',
   'pages.chat.recent': 'Recent questions',
   'pages.chat.recentEmpty': 'No previous questions yet',

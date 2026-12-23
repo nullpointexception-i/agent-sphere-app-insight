@@ -33,6 +33,11 @@ import {
 } from 'antd';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CHAT_SCENE_STORAGE_KEY,
+  INSIGHT_APP_KEY,
+  sceneTrainingRoute,
+} from '@/constants/chat';
 import { findPage, PAGES, REPORT_HISTORY_ID } from '@/constants/pages';
 import { PeriodProvider, usePeriod } from '@/context/PeriodContext';
 import {
@@ -87,6 +92,18 @@ function InsightLayoutInner() {
   const appName = shell.appName?.trim() || t('menu.brand');
   const token = shell.getToken();
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
+  const sceneId = String(
+    shell.appConfig?.sceneId ??
+      localStorage.getItem(CHAT_SCENE_STORAGE_KEY) ??
+      '',
+  ).trim();
+  const basenameMatch = shell.basename?.match(/^\/apps\/([^/]+)/);
+  const appKey = basenameMatch?.[1] || INSIGHT_APP_KEY;
+  const canTrainScene =
+    current.path === CHAT_PATH &&
+    /^\/apps\/[^/]+/.test(shell.basename || '') &&
+    /^[0-9]+$/.test(sceneId) &&
+    Number(sceneId) > 0;
   const years = useMemo(
     () => Array.from(new Set(periods.map((item) => item.slice(0, 4)))).sort(),
     [periods],
@@ -311,6 +328,17 @@ function InsightLayoutInner() {
               >
                 {t('pages.chat.sessions.open')}
               </Button>
+              {canTrainScene ? (
+                <Button
+                  size="small"
+                  icon={<ExperimentOutlined />}
+                  onClick={() =>
+                    shell.navigate(sceneTrainingRoute(appKey, sceneId))
+                  }
+                >
+                  {t('pages.chat.training')}
+                </Button>
+              ) : null}
             </>
           ) : null}
           <Badge count={actionCount} showZero={false}>

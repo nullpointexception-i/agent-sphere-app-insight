@@ -27,6 +27,7 @@ import {
   mergeClarificationRow,
   mergeTimelineRows,
 } from '@/components/chat/timelineModel';
+import { CHAT_SCENE_STORAGE_KEY } from '@/constants/chat';
 import {
   type ChatRuntimeState,
   type ChatSessionSummary,
@@ -48,7 +49,6 @@ import {
 } from '@/services/insight';
 import { useShell } from '@/shell/context';
 
-const SCENE_KEY = 'insight.chatSceneId';
 const DATASET_VERSION_KEY = 'insight.datasetVersionId';
 const SESSION_KEY_PREFIX = 'insight.chatSession.';
 const PRIMARY = '#1677ff';
@@ -68,17 +68,6 @@ const AUTO_SCROLL_THRESHOLD = 48;
 const USER_SCROLL_INTENT_MS = 600;
 const SESSION_LIST_LIMIT = 50;
 
-function sceneOfSession(contextData?: string | null): number | null {
-  if (!contextData) return null;
-  try {
-    const parsed = JSON.parse(contextData);
-    const value = Number(parsed?.sceneId);
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 export default function ChatPage() {
   const intl = useIntl();
   const navigate = useNavigate();
@@ -88,7 +77,7 @@ export default function ChatPage() {
   const user = shell.getUser();
   const configuredScene = String(shell.appConfig?.sceneId ?? '').trim();
   const [sceneId, setSceneId] = useState(
-    localStorage.getItem(SCENE_KEY) ?? configuredScene,
+    localStorage.getItem(CHAT_SCENE_STORAGE_KEY) ?? configuredScene,
   );
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [timeline, setTimeline] = useState<ChatTimelineRow[]>([]);
@@ -147,7 +136,7 @@ export default function ChatPage() {
       setSceneId(configuredScene);
     }
     if (sceneId) {
-      localStorage.setItem(SCENE_KEY, sceneId);
+      localStorage.setItem(CHAT_SCENE_STORAGE_KEY, sceneId);
     }
   }, [configuredScene, sceneId]);
 
@@ -669,20 +658,20 @@ export default function ChatPage() {
     if (!sessionsOpen || !token) return undefined;
     let active = true;
     const scene = Number(sceneId);
+    if (!Number.isFinite(scene) || scene <= 0) {
+      setSessions([]);
+      setSessionsLoading(false);
+      return undefined;
+    }
     setSessionsLoading(true);
-    listChatSessions(token, { limit: SESSION_LIST_LIMIT })
-      .then((items) => {
+    listChatSessions(token, scene, {
+      page: 1,
+      pageSize: SESSION_LIST_LIMIT,
+    })
+      .then((result) => {
         if (!active) return;
-        const list = Array.isArray(items) ? items : [];
-        setSessions(
-          list.filter((item) => {
-            if (!item?.id) return false;
-            if (!Number.isFinite(scene) || scene <= 0) return true;
-            // Scene sessions carry `sceneId` in context_data; other apps share
-            // the same instance but must not leak into this history list.
-            return sceneOfSession(item.contextData) === scene;
-          }),
-        );
+        const records = Array.isArray(result?.records) ? result.records : [];
+        setSessions(records);
       })
       .catch(() => {
         if (active) setSessions([]);

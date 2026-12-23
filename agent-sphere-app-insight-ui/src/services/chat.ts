@@ -7,33 +7,47 @@ export interface ChatSessionVO {
   sessionId: number;
 }
 
-/** Session summary returned by the AS session list (`GET /instance/sessions`). */
+/** Session summary returned by the scene session list (`GET /application/apps/scenes/{id}/sessions`). */
 export interface ChatSessionSummary {
   id: number;
   title?: string | null;
   summary?: string | null;
+  sceneId?: number | null;
   agentInstanceId?: number | null;
   agentInstanceName?: string | null;
+  sessionType?: string | null;
+  status?: string | null;
   createdBy?: string | null;
-  /** JSON string; application-scene sessions carry `applicationId`/`sceneId`. */
-  contextData?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
 
+export interface ChatSessionPage {
+  records: ChatSessionSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** Scene-scoped history for the current user, paginated by the API. */
 export function listChatSessions(
   token: string,
-  params: { offset?: number; limit?: number } = {},
+  sceneId: number,
+  params: { page?: number; pageSize?: number; keyword?: string } = {},
 ) {
-  return request<ChatSessionSummary[]>(`${asApiBase()}/instance/sessions`, {
-    method: 'GET',
-    params: {
-      offset: params.offset ?? 0,
-      limit: params.limit ?? 50,
+  return request<ChatSessionPage>(
+    `${asApiBase()}/application/apps/scenes/${sceneId}/sessions`,
+    {
+      method: 'GET',
+      params: {
+        page: params.page ?? 1,
+        pageSize: params.pageSize ?? 50,
+        keyword: params.keyword,
+      },
+      headers: { Authorization: `Bearer ${token}` },
+      skipErrorHandler: true,
     },
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
+  );
 }
 
 export interface ChatSendVO {

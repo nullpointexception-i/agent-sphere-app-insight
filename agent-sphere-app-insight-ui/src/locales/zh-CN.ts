@@ -704,6 +704,7 @@ export default {
   'pages.chat.sessions.empty': '当前场景还没有历史会话',
   'pages.chat.sessions.current': '当前会话',
   'pages.chat.sessions.noTitle': '会话 #{id}',
+  'pages.chat.training': '场景训练',
   'pages.chat.savedAs': '已保存为分析 #{id}',
   'pages.chat.recent': '最近的提问',
   'pages.chat.recentEmpty': '还没有历史提问',
