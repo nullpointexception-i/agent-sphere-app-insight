@@ -14,9 +14,6 @@ export default {
   'apiErrors.tenantMonthRequired': 'Tenant and business month are required.',
   'apiErrors.invalidBusinessMonth': 'Invalid business month.',
   'apiErrors.ledgerReleaseNotFound': 'Ledger release not found.',
-  'pages.overview.title': 'Operations Analysis',
-  'pages.overview.description':
-    'Review key metrics, items to verify, and reports for the imported dataset.',
   'pages.profit.title': 'Profit analysis',
   'pages.profit.description':
     'Review revenue, gross profit, contribution and operating profit from the pack, with related findings.',
@@ -69,34 +66,7 @@ export default {
     'Configure providers, keys and scenes in AS model routes; insight only reads availability.',
   'pages.deepseek.policy':
     'This page never accepts or stores API keys. Model selection follows the AS scene configuration.',
-  'pages.overview.dataNature.sample': 'Sample data',
-  'pages.overview.dataNature.imported': 'Imported data',
-  'pages.overview.dataNature.empty': 'No data',
-  'pages.overview.noDatasetTitle': 'No dataset available yet',
-  'pages.overview.noDataset':
-    'Import an Excel file on the Data Sources page; the overview and findings use the latest version automatically.',
-  'pages.overview.loadFailed': 'Unable to load overview data',
-  'pages.overview.loadFailedDesc':
-    'Check the sign-in state or insight-api; missing metrics show as "-".',
-  'pages.overview.tenant': 'Current tenant',
-  'pages.overview.tenantDescription':
-    'This page is mounted in AgentSphere via qiankun; identity comes from AS.',
-  'pages.overview.quickAsk':
-    'Ask a business question, e.g. what drove margin down?',
-  'pages.overview.askNow': 'Ask',
   'pages.overview.metric.revenue': 'Net revenue',
-  'pages.overview.metric.grossProfit': 'Gross profit',
-  'pages.overview.metric.contribution': 'Order contribution',
-  'pages.overview.metric.onTimeRate': 'On-time delivery rate',
-  'pages.overview.metric.receivable': 'Accounts receivable',
-  'pages.overview.action.findings': 'View findings',
-  'pages.overview.action.reports': 'Open reports',
-  'pages.overview.action.datasources': 'Data sources',
-  'pages.overview.action.chat': 'Assistant',
-  'pages.overview.action.jobs': 'Jobs',
-  'pages.overview.action.settings': 'Settings',
-  'pages.overview.findings.title': 'Items to verify',
-  'pages.overview.findings.empty': 'No items to verify for the current dataset',
   'pages.overview.table.rule': 'Rule',
   'pages.overview.table.object': 'Object',
   'pages.overview.table.amount': 'Amount',
@@ -861,7 +831,6 @@ export default {
   'menu.workspaceLabel': 'Decision workspace',
   'menu.brandSub': 'Manufacturing · General operations analysis',
   'menu.ask': 'Ask Operations AI',
-  'menu.home': 'Operations home',
   'menu.profit': 'Profit drivers',
   'menu.worklist': 'Operating items',
   'menu.opportunities': 'Opportunities & risks',

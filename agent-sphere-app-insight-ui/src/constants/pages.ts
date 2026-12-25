@@ -11,14 +11,6 @@ export interface PageMeta {
 
 export const PAGES: PageMeta[] = [
   {
-    key: 'home',
-    path: '/',
-    titleKey: 'menu.home',
-    descKey: 'pages.overview.description',
-    guideKey: 'guide.ask.text',
-    group: 'hidden',
-  },
-  {
     key: 'profit',
     path: '/profit',
     titleKey: 'menu.profit',
@@ -228,6 +220,8 @@ export const PAGES: PageMeta[] = [
   },
 ];
 
+const DEFAULT_PAGE = PAGES.find((page) => page.key === 'ask') ?? PAGES[0];
+
 export function findPage(pathname: string): PageMeta {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   return (
@@ -235,6 +229,6 @@ export function findPage(pathname: string): PageMeta {
     PAGES.find(
       (page) => page.path !== '/' && normalized.startsWith(`${page.path}/`),
     ) ??
-    PAGES[0]
+    DEFAULT_PAGE
   );
 }
