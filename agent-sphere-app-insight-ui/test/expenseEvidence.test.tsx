@@ -16,10 +16,9 @@ jest.mock('@umijs/max', () => ({
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { request } from '@umijs/max';
+import { LedgerTopicsPanel } from '@/components/ledger/LedgerTopicsPanel';
 import { ReportEvidence } from '@/components/MetricEvidence';
 import { WorkbookReview } from '@/components/WorkbookReview';
-import { PeriodProvider } from '@/context/PeriodContext';
-import MetricsPage from '@/pages/metrics';
 
 const period = '2026-11';
 const asOf = '2026-11-01';
@@ -81,39 +80,46 @@ it.each([
   expect(decision).toHaveBeenLastCalledWith(mapping);
 });
 
-it('shows the income breakdown and follows a service difference to the selected expense rows', async () => {
-  request.mockImplementation(async (url, options) => {
-    if (url.endsWith('/datasets/periods')) return { data: { periods: [period], latest: period,
-      items: [{ period, asOf, datasetVersionId: 13, versions: [{ id: 13, version: '2026-11-v1', asOf }] }] } };
-    if (url.endsWith('/pack-metrics/definitions')) return { data: [{
-      code: 'OPERATING_PROFIT', name: '经营利润', unit: 'CNY', version: '1.0.0', formula: profit.formulaSnapshot,
-    }] };
-    if (url.endsWith('/pack-metrics/OPERATING_PROFIT/execute') && options.params.datasetVersionId === 13
-        && options.params.period === period) return { data: profit };
-    if (url.endsWith('/pack-metrics/results/41')) return { data: profit };
-    if (url.endsWith('/pack-metrics/results/41/expense-rows') && options.params.component === 'after_sales_expense') {
-      return { data: ledger };
-    }
-    if (url.endsWith('/state')) return { data: { available: true } };
-    if (url.endsWith('/series')) return { data: { points: [] } };
-    return { data: [] };
+it('opens a topic KPI drill with its formula and original expense rows', async () => {
+  const expenseTopic = {
+    key: 'profit',
+    name: '利润表现',
+    kpis: [{
+      code: 'OPERATING_PROFIT', name: '经营利润', value: 3684, unit: '元', status: 'COMPUTED',
+      priorValue: 3200, direction: 'U', drill: 'expense-detail', basisKind: null,
+      basisA: null, basisB: null, basisName: null, basisC: null,
+    }],
+    minis: [],
+    charts: [],
+  };
+  const drill = {
+    key: 'expense-detail',
+    title: '经营利润计算依据',
+    formula: '经营利润 = 收入 − 直接成本 − 费用',
+    columns: ['凭证号', '费用科目', '类型', '来源', '金额_元'],
+    rows: [
+      { 凭证号: 'EXP-8', 费用科目: '售后费用', 类型: '可变', 来源: 'expenses.xlsx / Ledger', 金额_元: '100' },
+      { 凭证号: 'EXP-9', 费用科目: '售后费用', 类型: '可变', 来源: 'expenses.xlsx / Ledger', 金额_元: '500' },
+    ],
+    rowCount: 2,
+  };
+  request.mockImplementation(async (url) => {
+    if (url.endsWith('/ledger/topics')) return { data: [expenseTopic] };
+    if (url.endsWith('/metric-goals')) return { data: [] };
+    if (url.endsWith('/ledger/drill/expense-detail')) return { data: drill };
+    throw new Error(`Unexpected request: ${url}`);
   });
-  render(<PeriodProvider><MetricsPage /></PeriodProvider>);
+
+  render(<LedgerTopicsPanel token="reviewer" period={period} />);
   fireEvent.click(await screen.findByText('经营利润'));
-  fireEvent.click(await screen.findByRole('button', { name: /执\s*行/ }));
-  expect(await screen.findByText('收入与利润分解')).toBeTruthy();
-  for (const amount of ['61,407 元', '47,552 元', '7,500 元', '2,671 元', '3,684 元', '630 元', '-30 元']) {
-    expect(screen.getByText(amount)).toBeTruthy();
-  }
-  expect(screen.getByText('差额（费用明细 − 售后服务）')).toBeTruthy();
-  expect(screen.getByText('#11')).toBeTruthy();
-  expect(screen.getByText('#12')).toBeTruthy();
-  expect(screen.queryByText('可变')).toBeNull();
-  fireEvent.click(screen.getByLabelText('查看售后入账明细'));
-  expect(await screen.findByText(/expenses.xlsx.*Ledger/)).toBeTruthy();
-  expect(screen.getAllByText('可变')).toHaveLength(2);
-  expect(screen.getByText('500 元')).toBeTruthy();
-}, 15000);
+
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByText(drill.formula)).toBeTruthy();
+  expect(dialog.getAllByText('expenses.xlsx / Ledger')).toHaveLength(2);
+  expect(dialog.getAllByText('可变')).toHaveLength(2);
+  expect(dialog.getByText('500.00')).toBeTruthy();
+  expect(dialog.getByText('共 2 条记录')).toBeTruthy();
+});
 
 it.each([
   ['granted', /support.xlsx.*Support/],
