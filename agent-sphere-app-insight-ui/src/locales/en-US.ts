@@ -2,6 +2,18 @@ export default {
   'common.unit.yuan': 'CNY',
   'common.unit.day': 'days',
   'common.unit.line': 'lines',
+  'apiErrors.noPublishedVersion':
+    'This business month has no published data version. Publish the data before generating the report.',
+  'apiErrors.perspectiveNotImplemented':
+    'This report perspective is not supported in the current phase.',
+  'apiErrors.noKnownSection': 'Select at least one report section.',
+  'apiErrors.reportNotFound': 'The report does not exist or has been deleted.',
+  'apiErrors.unknownPerspective': 'Unknown report perspective.',
+  'apiErrors.drillMonthAfterReport':
+    'The drill month cannot be later than the report business month.',
+  'apiErrors.tenantMonthRequired': 'Tenant and business month are required.',
+  'apiErrors.invalidBusinessMonth': 'Invalid business month.',
+  'apiErrors.ledgerReleaseNotFound': 'Ledger release not found.',
   'pages.overview.title': 'Operations Analysis',
   'pages.overview.description':
     'Review key metrics, items to verify, and reports for the imported dataset.',
@@ -157,7 +169,7 @@ export default {
     'Findings, evidence, and status transitions appear once insight-api is connected.',
   'pages.reports.title': 'Operations Reports',
   'pages.reports.description':
-    'Select a business month with data and a perspective, then review the chapter outline.',
+    'Select the month, business segment or department, and report content; confirm to view charts, conclusions and evidence.',
   'pages.reports.outline.title': 'Chapter outline',
   'pages.reports.outline.month': 'Report month',
   'pages.reports.outline.noMonths':
@@ -1035,11 +1047,200 @@ export default {
   'pages.metrics.favorite': 'Add to favorites',
   'pages.metrics.unfavorite': 'Remove from favorites',
   'pages.metrics.filterEmpty': 'No metrics match the current filters',
-  'pages.metrics.legacyFavorites':
-    'Some saved favorites use retired definitions ({codes}). Choose a current metric again; they were not remapped.',
   'pages.metrics.mom': 'MoM',
   'pages.metrics.tab.performance': 'Performance',
+  'pages.metrics.overview.coreTitle': 'Core metrics',
+  'pages.metrics.overview.amountUnit': 'Amounts in 10k CNY',
+  'pages.metrics.overview.mom': 'MoM',
+  'pages.metrics.overview.yoy': 'YoY',
+  'pages.metrics.overview.target': 'Target',
+  'pages.metrics.overview.ceiling': 'Ceiling',
+  'pages.metrics.overview.unset': 'Unset',
+  'pages.metrics.overview.highRisk': 'High risk',
+  'pages.metrics.overview.nameOverdue': 'Overdue receivables',
+  'pages.metrics.overview.nameOtif': 'OTIF delivery rate',
+  'pages.metrics.overview.nameInventory': 'Inventory turnover',
+  'pages.metrics.overview.overLimit': '{v} over ceiling',
+  'pages.metrics.overview.highRiskNote':
+    'reached 150% of ceiling, flagged high risk',
+  'pages.metrics.overview.retry': 'Retry',
+  'pages.metrics.overview.empty': 'No published data',
+  'pages.metrics.overview.trendTitle': '{name} trend',
+  'pages.metrics.overview.window': '{n}M',
+  'pages.metrics.overview.comparisonTitle': 'Comparison',
+  'pages.metrics.overview.ratioTitle': 'Profit & cash quality',
+  'pages.metrics.overview.priorMonth': 'Prior month',
+  'pages.metrics.overview.currentMonth': 'This month',
+  'pages.metrics.overview.last6': 'Last 6 months',
+  'pages.metrics.overview.less': 'collected {v} less',
+  'pages.metrics.overview.more': 'collected {v} more',
+  'pages.metrics.overview.otifSub':
+    '{met} / {total} lines on time · {miss} missed',
+  'pages.metrics.overview.ringNote':
+    'Outer ring: this month; inner ring: prior month',
+  'pages.metrics.overview.priorInventory': 'Prior inventory {v}',
+  'pages.metrics.overview.currentInventory': 'Current inventory {v}',
+  'pages.metrics.overview.gap': 'gap {v}',
+  'pages.metrics.overview.over': 'over {v}',
+  'pages.metrics.overview.prior': 'Prior {v}',
+  'pages.metrics.overview.lessShort': 'down {v}',
+  'pages.metrics.overview.moreShort': 'up {v}',
+  'pages.metrics.overview.footnote':
+    'MoM compares with the prior month; YoY with the same month last year. Ratio gaps use percentage points. The gold dashed line marks the target or ceiling of the selected month. Click a metric card to switch the trend.',
+  'pages.metrics.overview.ratioFootnote':
+    'Collections include payments for prior periods. Missing comparables show “—”; unset formal targets show “Not set”. Operating margin and collection-to-revenue use signed net revenue as the denominator; the overdue share uses month-end receivables, so ratios may exceed 100%.',
+  'pages.metrics.overview.month': 'Month',
+  'pages.metrics.overview.subOverview': 'Overview',
+  'pages.metrics.overview.subTopics': 'Topics',
+  'pages.metrics.overview.subLibrary': 'All metrics',
+  'pages.metrics.overview.topicsPlaceholder': 'Topic analysis coming soon',
+  'pages.metrics.topics.drillTitle': 'Computation basis',
+  'pages.metrics.topics.rowCount': '{count} records',
+  'pages.metrics.topics.mom': 'MoM',
+  'pages.metrics.topics.empty': 'No published data',
+  'pages.metrics.topics.contribUnit':
+    'Unit: 10k CNY · margin less channel and fulfilment fees equals order contribution',
+  'pages.metrics.topics.contribMarginFee': 'Margin {margin} − Fee {fee}',
+  'pages.metrics.topics.contribContrib': 'Contribution {value}',
+  'pages.metrics.topics.topicHead': '{period} / {name}',
+  'pages.metrics.topics.wanYuan': '×10k CNY',
+  'pages.metrics.topics.bridgeUnit':
+    '×10k CNY · green up, orange down, blue two-period margin',
+  'pages.metrics.topics.kpiPrior': 'Prior {v}',
+  'pages.metrics.topics.kpiMomYoy': 'MoM {mom} · YoY —',
+  'pages.metrics.topics.kpiTarget':
+    'Target {target} · gap {gap} · attainment {pct}%',
+  'pages.metrics.topics.kpiTargetMet':
+    'Target {target} · met · attainment {pct}%',
+  'pages.metrics.topics.kpiCeiling':
+    'Ceiling {target} · over {over} · usage {pct}%',
+  'pages.metrics.topics.kpiCeilingMet': 'Ceiling {target} · met · usage {pct}%',
+  'pages.metrics.topics.kpiCeilingZero': 'Cap {target} · over by {over}',
+  'pages.metrics.topics.kpiCeilingZeroMet': 'Cap {target} · met',
+  'pages.metrics.topics.kpiCeilingRatio':
+    'Ceiling {target} · over by {over} pts',
+  'pages.metrics.topics.kpiCeilingRatioMet': 'Ceiling {target} · met',
+  'pages.metrics.topics.kpiArBasis': 'Reconciled customer balances',
+  'pages.metrics.topics.kpiOverdueBasis': 'Month-end overdue ÷ month-end AR',
+  'pages.metrics.topics.kpiDueBasis': 'On-time write-off {v} (10k yuan)',
+  'pages.metrics.topics.dueOriginalLabel': 'Original due',
+  'pages.metrics.topics.dueMetLabel': 'On-time write-off',
+  'pages.metrics.topics.inflowLabel': 'Collections',
+  'pages.metrics.topics.outflowLabel': 'Outflow',
+  'pages.metrics.topics.kpiSupplierOperands':
+    '{num} / {den} lines on time in full',
+  'pages.metrics.topics.kpiMomDelta': 'MoM {dir} {value}',
+  'pages.metrics.topics.momUp': 'up',
+  'pages.metrics.topics.momDown': 'down',
+  'pages.metrics.topics.momFlat': 'flat',
+  'pages.metrics.topics.ppvAbove': 'Above reference price',
+  'pages.metrics.topics.ppvBelow': 'Below reference price',
+  'pages.metrics.topics.ppvFlat': 'At reference price',
+  'pages.metrics.topics.otifValue': '{met} / {due} · {pct}%',
+  'pages.metrics.topics.priceDiffRows': '{diff} of {total} rows with variance',
+  'pages.metrics.topics.priceUp': 'Up {v}',
+  'pages.metrics.topics.priceDown': 'Down {v}',
+  'pages.metrics.topics.priceFlat': 'Flat {v}',
+  'pages.metrics.topics.monthLabel': '{m}',
+  'pages.metrics.topics.kpiDeliveryOperands': '{num} / {den} lines met',
+  'pages.metrics.topics.kpiMomFlat': 'MoM flat',
+  'pages.metrics.topics.kpiSlowAmount': 'Slow-moving {v}×10k CNY',
+  'pages.metrics.topics.kpiTargetRatio': 'Target {target} · gap {gap} pp',
+  'pages.metrics.topics.kpiTargetRatioMet': 'Target {target} · met',
+  'pages.metrics.topics.otifMonthValue': '{pct}% · {met} / {due} lines',
+  'pages.metrics.topics.stockLabel': 'Inventory',
+  'pages.metrics.topics.slowLabel': 'Of which slow',
+  'pages.metrics.topics.signDetail':
+    'Ordered {ordered} → on-time {ontime} units',
+  'pages.metrics.topics.signLate': '{late} late',
+  'pages.metrics.topics.signOnTime': 'All on time',
+  'pages.metrics.topics.heatLoss': 'Loss {pct}',
+  'pages.metrics.topics.oeeDetail':
+    'Availability {a} · Performance {p} · Quality {q}',
+  'pages.metrics.topics.effDetail':
+    'Standard {std} h · Actual {act} h · Extra {extra} h',
+  'pages.metrics.topics.effTag': '{delta} pts',
+  'pages.metrics.topics.planLabel': 'Planned',
+  'pages.metrics.topics.outputLabel': 'Qualified output',
+  'pages.metrics.topics.kpiOeeBasis': 'Ideal good-unit hours {a} / {b} h',
+  'pages.metrics.topics.kpiPlanBasis': 'Qualified {a} / planned {b} units',
+  'pages.metrics.topics.kpiBottleneckBasis': '{name} · simulated hours',
+  'pages.metrics.topics.kpiClaimFee': 'Original after-sales fee {v} CNY',
+  'pages.metrics.topics.kpiFpyBasis': '{num} / {den} units',
+  'pages.metrics.topics.kpiScrapRate': 'Scrap rate {pct}%',
+  'pages.metrics.topics.kpiFailCost': 'Failure cost {v} CNY',
+  'pages.metrics.topics.claimShareValue': '{v} CNY · {pct}%',
+  'pages.metrics.topics.fpyRankFraction': '{a} / {b} units',
+  'pages.metrics.topics.kpiTrialConv':
+    '{num} / {den} batches · pass rate {rate}%',
+  'pages.metrics.topics.kpiRdOtime': '{num} / {den} release plans',
+  'pages.metrics.topics.kpiRdProjectsNote': 'Reconcile projects and products',
+  'pages.metrics.topics.kpiRdQtdNote': 'As of the selected month',
+  'pages.metrics.topics.rdPlanProgress': 'Planned {plan} → actual {actual}',
+  'pages.metrics.topics.rdPlanPending': 'Planned {plan} → not released',
+  'pages.metrics.topics.rdPlanOnTime': 'On time',
+  'pages.metrics.topics.rdPlanNotReleased': 'Not released',
+  'pages.metrics.topics.noteCompare': '10k CNY · actual vs target {gap}',
+  'pages.metrics.topics.noteDonut':
+    'By share · click legend to drill source rows',
+  'pages.metrics.topics.noteWaterfall':
+    '×10k CNY · green up, orange down, blue two-period margin',
+  'pages.metrics.topics.noteDualbar': '×10k CNY · left prior, right current',
+  'pages.metrics.topics.noteHeatmap':
+    'Signed margin ÷ signed net revenue per customer and product · click to view both periods',
+  'pages.metrics.topics.noteBar': 'By object · click bar to drill source rows',
+  'pages.metrics.topics.noteContrib':
+    '×10k CNY · margin less channel & fulfillment fees',
+  'pages.metrics.library.search': 'Search name, code or definition',
+  'pages.metrics.library.department': 'Department',
+  'pages.metrics.library.category': 'Category',
+  'pages.metrics.library.departmentAll': 'All authorized departments',
+  'pages.metrics.library.categoryAll': 'All business categories',
+  'pages.metrics.library.dept.D00': 'Executive overview',
+  'pages.metrics.library.dept.D01': 'Sales',
+  'pages.metrics.library.dept.D02': 'Marketing & E-commerce',
+  'pages.metrics.library.dept.D03': 'R&D Process',
+  'pages.metrics.library.dept.D04': 'Procurement',
+  'pages.metrics.library.dept.D05': 'Planning & Material Control',
+  'pages.metrics.library.dept.D06': 'Manufacturing',
+  'pages.metrics.library.dept.D07': 'Quality & After-sales',
+  'pages.metrics.library.dept.D08': 'Equipment & Energy',
+  'pages.metrics.library.dept.D09': 'Warehousing & Logistics',
+  'pages.metrics.library.dept.D10': 'Finance',
+  'pages.metrics.library.dept.D11': 'Human Resources',
+  'pages.metrics.library.dept.D12': 'IT',
+  'pages.metrics.library.all': 'All',
+  'pages.metrics.library.favorites': 'Favorites',
+  'pages.metrics.library.belowGoal': 'Below goal',
+  'pages.metrics.library.cardView': 'Cards',
+  'pages.metrics.library.listView': 'List',
+  'pages.metrics.library.empty': 'No matching metrics',
+  'pages.metrics.library.name': 'Metric',
+  'pages.metrics.library.code': 'Code',
+  'pages.metrics.library.value': 'Value',
+  'pages.metrics.library.mom': 'MoM',
+  'pages.metrics.library.targetStatus': 'Target',
+  'pages.metrics.library.target.MET': 'Met',
+  'pages.metrics.library.target.UNMET': 'Unmet',
+  'pages.metrics.library.target.PENDING': 'Pending',
+  'pages.metrics.library.target.UNSET': 'Unset',
+  'pages.metrics.library.target.CONFLICT': 'Conflict',
+  'pages.metrics.library.title': 'Metric Library',
+  'pages.metrics.library.count': '{period} · {total} metrics / {fav} favorited',
+  'pages.metrics.library.reset': 'Reset filters',
+  'pages.metrics.library.apply': 'Apply',
+  'pages.metrics.library.toggleList': 'List view',
+  'pages.metrics.library.toggleCard': 'Card view',
+  'pages.metrics.library.yoy': 'YoY',
+  'pages.metrics.library.subCeiling': 'Ceiling {target} · over {over}',
+  'pages.metrics.library.subGap': 'Attainment {pct}% · gap {gap}',
+  'pages.metrics.library.subPrior': 'Prior {v}',
+  'pages.metrics.library.targetMet': 'Target {op} {target} met',
+  'pages.metrics.library.targetUnmet': 'Target {op} {target} missed',
+  'pages.metrics.library.footnote':
+    'Filters never change enterprise totals; department users see only their authorized scope. YoY uses the same-caliber prior-year month; missing data shows a dash. Favorites store personal choice only.',
   'pages.metrics.tab.management': 'Management',
+  'pages.metrics.backToMetrics': 'Back to metrics',
   'pages.metrics.noData': 'No computed value',
   'pages.metrics.series': 'Trend',
   'pages.metrics.seriesEmpty':
@@ -1619,10 +1820,344 @@ export default {
   'pages.datasources.runInBackground': 'Run in background',
   'pages.datasources.tab.excel': 'Excel import',
   'pages.datasources.tab.jdbc': 'JDBC source',
+  'pages.datasources.tab.ledger': 'Ledger workbook',
+  'pages.datasources.ledger.uploadTitle':
+    'Click or drag a ledger workbook here to import',
+  'pages.datasources.ledger.uploadHint':
+    'Multi-sheet .xlsx; rows are split by business month. Any invalid row rejects the whole file.',
+  'pages.datasources.ledger.importSuccess':
+    'Imported {tables} tables, {versions} versions, {rows} rows.',
+  'pages.datasources.ledger.importSummary':
+    'Landed {tables} tables / {versions} monthly versions / {rows} rows.',
+  'pages.datasources.ledger.publishSuccess':
+    'Published monthly data version {version}.',
+  'pages.datasources.ledger.releaseTitle': 'Monthly data release',
+  'pages.datasources.ledger.period': 'Business month',
+  'pages.datasources.ledger.publish': 'Publish',
+  'pages.datasources.ledger.currentRelease':
+    'Current version {version} with {count} tables.',
+  'pages.datasources.ledger.noRelease':
+    'No release published for this month yet.',
+  'pages.datasources.ledger.objectType': 'Table',
+  'pages.datasources.ledger.sheetName': 'Sheet',
+  'pages.datasources.ledger.periodCol': 'Business month',
+  'pages.datasources.ledger.rowCount': 'Rows',
+  'pages.datasources.ledger.archive': 'Archive (no month)',
+  'pages.datasources.ledger.nature': 'Data nature',
+  'pages.datasources.ledger.natureBusiness': 'Business ledger',
+  'pages.datasources.ledger.natureRegistration': 'Registration',
+  'pages.datasources.ledger.natureSimulated': 'Simulated supplement',
+  'pages.datasources.ledger.natureModel': 'Model verification',
   'pages.datasources.publishBatch': 'Publish selected ({count})',
   'pages.datasources.publishBatchDone':
     'Published {published}, skipped {skipped}, failed {failed}',
   'pages.datasources.datasourcesTitle': 'Registered data sources',
   'pages.datasources.emptyDatasources': 'No data sources',
   'pages.datasources.jdbcType': 'Type',
+  'pages.reports.config.title': 'Generate monthly report',
+  'pages.reports.config.extra': 'Select on demand · chart-based',
+  'pages.reports.config.scope.enterprise': 'Enterprise',
+  'pages.reports.config.scope.business': 'By business',
+  'pages.reports.config.scope.department': 'By department',
+  'pages.reports.config.kind.enterprise': 'Report object',
+  'pages.reports.config.kind.business': 'Business segment',
+  'pages.reports.config.kind.department': 'Department',
+  'pages.reports.config.period.label': 'Report month',
+  'pages.reports.config.period.hint': 'Only months with data are selectable',
+  'pages.reports.config.checklist.title': 'Report content (multi-select)',
+  'pages.reports.config.checklist.count': '{checked} / {total} selected',
+  'pages.reports.config.checklist.selectAll': 'Select all',
+  'pages.reports.config.checklist.clear': 'Clear',
+  'pages.reports.config.checklist.empty':
+    'No checklist is configured for this object; production config is delivered by backend packs.',
+  'pages.reports.config.checklist.top5': 'Top 5',
+  'pages.reports.config.generate': 'Confirm',
+  'pages.reports.config.loading':
+    'Loading report catalog and published months…',
+  'pages.reports.config.loadError': 'Failed to load the report catalog',
+  'pages.reports.view.title': 'Monthly Business Report',
+  'pages.reports.view.chapter.genericOverview': 'Goals and business overview',
+  'pages.reports.view.chapter.genericEvidence':
+    'Issues, evidence and cross-department collaboration',
+  'pages.reports.view.edit': 'Edit report',
+  'pages.reports.view.finishEdit': 'Finish editing',
+  'pages.reports.view.print': 'Print / Save PDF',
+  'pages.reports.view.signature': 'Reporter',
+  'pages.reports.view.signaturePlaceholder': 'Reporter signature (optional)',
+  'pages.reports.view.coverBy': 'Prepared by',
+  'pages.reports.view.coverByValue': 'Prepared by: {name}',
+  'pages.reports.view.signatureValue': 'Reporter: {name}',
+  'pages.reports.view.mom': 'MoM',
+  'pages.reports.view.deltaMissing': 'MoM —',
+  'pages.reports.view.profitRevenue.headline':
+    'Net revenue {revenue} {revenueUnit}, operating margin {rate}{rateUnit}',
+  'pages.reports.view.profitRevenue.analysis':
+    'Gross profit is {grossProfit} {unit}; operating profit remains after deducting channel logistics and after-sales, management, and R&D expenses.',
+  'pages.reports.view.profitRevenue.defaultRecommendation':
+    'Reconcile net revenue and cost of sales by product, then compare expense details with bank collections.',
+  'pages.reports.view.profitRevenue.flowTitle':
+    'From revenue to operating profit',
+  'pages.reports.view.profitRevenue.confirmRevenue': 'Confirmed net revenue',
+  'pages.reports.view.profitRevenue.minusCosts': 'Less costs and expenses',
+  'pages.reports.view.profitRevenue.operatingProfit': 'Operating profit',
+  'pages.reports.view.profitRevenue.costTitle': 'Cost and expense details',
+  'pages.reports.view.profitRevenue.confirmRevenueNote':
+    'Recognized on acceptance',
+  'pages.reports.view.profitRevenue.monthlyCloseNote': 'Recognized monthly',
+  'pages.reports.view.profitRevenue.momIncrease': 'Up {value} {unit} MoM',
+  'pages.reports.view.profitRevenue.momDecrease': 'Down {value} {unit} MoM',
+  'pages.reports.view.profitRevenue.momFlat': 'Flat MoM',
+  'pages.reports.view.profitRevenue.unitWan': '10k CNY',
+  'pages.reports.view.profitRevenue.unitPercentagePoint': 'pp',
+  'pages.reports.view.profitRevenue.metric.operatingProfit': 'Operating profit',
+  'pages.reports.view.profitRevenue.metric.operatingMargin': 'Operating margin',
+  'pages.reports.view.profitRevenue.metric.revenue': 'Net revenue',
+  'pages.reports.view.profitRevenue.metric.cogs': 'Cost of sales',
+  'pages.reports.view.profitRevenue.cost.salesCost': 'Cost of sales',
+  'pages.reports.view.profitRevenue.cost.channel':
+    'Channel logistics and after-sales',
+  'pages.reports.view.profitRevenue.cost.admin': 'Management expenses',
+  'pages.reports.view.profitRevenue.cost.rd': 'R&D expenses',
+  'pages.reports.view.profitRevenue.costColumns.item': 'Item',
+  'pages.reports.view.profitRevenue.costColumns.current': 'Current month',
+  'pages.reports.view.target.eyebrowTitle':
+    'Target variance and assessment basis',
+  'pages.reports.view.target.actualTitle':
+    'Registered metrics · two-period actuals',
+  'pages.reports.view.target.reviewTitle': 'Targets and review',
+  'pages.reports.view.target.column.indicator': 'Metric',
+  'pages.reports.view.target.column.current': 'Current month',
+  'pages.reports.view.target.column.previous': 'Previous month',
+  'pages.reports.view.target.column.diff': 'Variance',
+  'pages.reports.view.target.column.targetValue': 'Target',
+  'pages.reports.view.target.column.status': 'Status',
+  'pages.reports.view.target.emptyGuidance':
+    'After registering a target or upper limit, owner, and weight, assess achievement against the reviewed version.',
+  'pages.reports.view.target.registered': 'Registered targets',
+  'pages.reports.view.target.reviewed': 'Reviewed',
+  'pages.reports.view.target.registeredNote': 'Includes upper limits',
+  'pages.reports.view.target.reviewedNote': 'By registered version',
+  'pages.reports.view.target.unitItems': 'items',
+  'pages.reports.view.target.status.approved': 'Reviewed',
+  'pages.reports.view.target.status.pending': 'Pending review',
+  'pages.reports.view.target.status.unset': 'Not set',
+  'pages.reports.view.target.valueUnset': 'Not set',
+  'pages.reports.view.target.headlineCount':
+    'Registered {count} target(s); check variances by review status',
+  'pages.reports.view.target.headlineEmpty':
+    'No assessment targets registered this month; scoring is suspended',
+  'pages.reports.view.target.analysisCount':
+    'Check target variances by metric direction and formal version.',
+  'pages.reports.view.target.analysisEmpty':
+    'No formal targets are available. Month-over-month changes are for review only; achievement is not assessed.',
+  'pages.reports.view.target.recommendationPrefix':
+    'Confirm the target value, direction, applicable period, and weight, then submit for review.',
+  'pages.reports.view.target.defaultAim':
+    'Reconcile net revenue and cost of sales by product, then compare expense details with bank collections.',
+  'pages.reports.view.ops.momMissing': 'MoM —',
+  'pages.reports.view.ops.momIncrease': 'MoM increase {value} {unit}',
+  'pages.reports.view.ops.momDecrease': 'MoM decrease {value} {unit}',
+  'pages.reports.view.ops.momFlat': 'MoM unchanged',
+  'pages.reports.view.ops.flat': 'Unchanged',
+  'pages.reports.view.ops.showAllHint':
+    'Showing the first five; click the title for all records',
+  'pages.reports.view.evidence.pending': 'Clues to verify',
+  'pages.reports.view.evidence.categories': 'Issue categories',
+  'pages.reports.view.evidence.objects': 'Objects involved',
+  'pages.reports.view.evidence.unitClue': 'clues',
+  'pages.reports.view.evidence.unitCategory': 'categories',
+  'pages.reports.view.evidence.unitObject': 'objects',
+  'pages.reports.view.evidence.headline':
+    '{count} clues await verification across {categories} issue categories this month',
+  'pages.reports.view.evidence.headlineEmpty':
+    'No registered exception rules were hit this month',
+  'pages.reports.view.evidence.analysisLead':
+    'Verify {issue} for {object} first. The clue still needs business confirmation.',
+  'pages.reports.view.evidence.analysisEmpty':
+    'No rule was hit in this period; no cross-functional verification is needed.',
+  'pages.reports.view.evidence.recommendationFallback':
+    'Check rule coverage, source records, and business definitions.',
+  'pages.reports.view.evidence.distribution': 'Clue distribution',
+  'pages.reports.view.evidence.distributionEmpty':
+    'No hits within the rule coverage',
+  'pages.reports.view.evidence.objectsTitle': 'Objects to verify',
+  'pages.reports.view.evidence.objectsEmpty':
+    'Also check rule coverage and source-record completeness.',
+  'pages.reports.view.cash.forecast': 'Next-period forecast',
+  'pages.reports.view.cash.headlinePeriod': '{period} forecast',
+  'pages.reports.view.cash.headlineEmpty': 'Next-period operating forecast',
+  'pages.reports.view.cash.analysis':
+    'Only registered scheduled receipts and payments on existing balances are included; future new transactions are excluded.',
+  'pages.reports.view.cash.shortHistory':
+    'The forecast uses data available through the cutoff month; the historical sample is limited.',
+  'pages.reports.view.cash.recommendation':
+    'Reconcile net revenue and cost of sales by product, then compare expense details with bank collections.',
+  'pages.reports.view.cash.actualNote': 'Current-period actual',
+  'pages.reports.view.cash.changeIncrease': 'Increase {value} {unit}',
+  'pages.reports.view.cash.changeDecrease': 'Decrease {value} {unit}',
+  'pages.reports.view.cash.percentagePoint': 'percentage points',
+  'pages.reports.view.cash.weekBalanceTitle':
+    'Next 13 weeks · closing balance ({unit})',
+  'pages.reports.view.cash.minimumLabel': 'Lowest balance · {date}',
+  'pages.reports.view.cash.compareTitle': 'Current month vs next period',
+  'pages.reports.view.cash.compareProfit':
+    'Operating profit · cost-component projection',
+  'pages.reports.view.cash.compareMargin':
+    'Operating margin · same-caliber margin',
+  'pages.reports.view.cash.compareCurrent':
+    'Current month {value} {unit} · {change}',
+  'pages.reports.view.cash.measures': 'Measures and commitments',
+  'pages.reports.view.cash.measureCount': '{count} items',
+  'pages.reports.view.cash.empty':
+    'No scheduled receipts or payments on existing balances can be projected.',
+  'pages.reports.view.followup.unitItem': 'items',
+  'pages.reports.view.followup.items': 'Prior-month and earlier items',
+  'pages.reports.view.followup.completed':
+    'Implementation recorded as complete',
+  'pages.reports.view.followup.reviews': 'Effect review recorded',
+  'pages.reports.view.followup.tracking': 'Items tracked this month',
+  'pages.reports.view.followup.headline':
+    '{count} prior-period measures entered this month’s review',
+  'pages.reports.view.followup.headlineEmpty':
+    'No prior-period measures are registered; improvement cannot yet be assessed',
+  'pages.reports.view.followup.analysis':
+    '{completed} items are recorded as complete and {reviews} have a recorded effect review.',
+  'pages.reports.view.followup.analysisEmpty':
+    'No prior-period items are registered, so improvement cannot yet be assessed.',
+  'pages.reports.view.followup.recommendation':
+    'Compare owners, due dates, and acceptance evidence, and record same-caliber metrics before and after implementation.',
+  'pages.reports.view.followup.progressTitle':
+    'Item progress comparison · items',
+  'pages.reports.view.followup.columnStatus': 'Registration status',
+  'pages.reports.view.followup.columnCurrent': 'Current month',
+  'pages.reports.view.followup.columnPrevious': 'Previous month',
+  'pages.reports.view.followup.columnChange': 'Change',
+  'pages.reports.view.followup.currentTitle': 'Items this month',
+  'pages.reports.view.followup.empty':
+    'No new or continuing items to track this month.',
+  'pages.reports.view.ribbon.cumulative': 'Period cumulative',
+  'pages.reports.view.ribbon.weightedRatio': 'Period weighted ratio',
+  'pages.reports.view.ribbon.simpleAverage': 'Monthly simple average',
+  'pages.reports.view.ribbon.closingBalance': 'Closing balance',
+  'pages.reports.view.ribbon.range': '{start} to {end}',
+  'pages.reports.view.ribbon.cumulativeRange': '{range} cumulative',
+  'pages.reports.view.ribbon.max': 'Monthly high',
+  'pages.reports.view.ribbon.min': 'Monthly low',
+  'pages.reports.view.ribbon.vsFirst': 'Change vs first month',
+  'pages.reports.view.sector.compareRangeFallback': 'Period comparison',
+  'pages.reports.view.sector.compareMonths': '{start}–{end} month comparison',
+  'pages.reports.view.sector.comparePeriods': '{range} comparison',
+  'pages.reports.view.sector.cumulativeMonths':
+    '{start}–{end} {year} cumulative',
+  'pages.reports.view.sector.closingBalancePeriod':
+    'Closing balance at {period}',
+  'pages.reports.view.sector.vsFirstMonth': 'Change vs {month}',
+  'pages.reports.view.sector.changeMissing': '—',
+  'pages.reports.view.sector.changeFlat': 'Unchanged',
+  'pages.reports.view.sector.changeIncrease': 'Increase {value} {unit}',
+  'pages.reports.view.sector.changeDecrease': 'Decrease {value} {unit}',
+  'pages.reports.view.sector.monthlyChange': 'Monthly trend',
+  'pages.reports.view.sector.noTrend':
+    'No monthly data is available to chart for this period.',
+  'pages.reports.view.sector.noRanking':
+    'No object-level data is available for this period.',
+  'pages.reports.view.sector.analysis.noData':
+    'No published business data is available for this period. ',
+  'pages.reports.view.sector.analysis.zero':
+    'The current-month total is zero. ',
+  'pages.reports.view.sector.analysis.summary':
+    'The current-month total is {value} {unit}. ',
+  'pages.reports.view.sector.analysis.top':
+    '{object} accounts for {value} {unit}, or {share}% of the current-month total. ',
+  'pages.reports.view.sector.basis.revenue':
+    'Net revenue is recognized upon receipt, net of order discounts and refunds.',
+  'pages.reports.view.sector.basis.contribution':
+    'Order contribution equals net order revenue less cost of sales and channel fulfillment expenses.',
+  'pages.reports.view.sector.basis.cash':
+    'Collections are grouped by bank receipt month and may include revenue recognized in earlier periods.',
+  'pages.reports.view.sector.basis.overdue':
+    'Overdue balances are identified from month-end unpaid amounts and due dates.',
+  'pages.reports.view.sector.basis.investment':
+    'Amounts reflect actual project costs recorded this month; progress should be assessed against R&D milestones.',
+  'pages.reports.view.sector.basis.trial':
+    'Only final accepted trial-production units are counted and are not added again to mass-production work orders.',
+  'pages.reports.view.sector.basis.output':
+    'Final accepted quantities are grouped by completed work orders; warehouse receipt may occur in another month.',
+  'pages.reports.view.sector.basis.cost':
+    'Material, labor, and manufacturing overhead are grouped by work order.',
+  'pages.reports.view.sector.basis.power':
+    'Line-level electricity variance should be assessed together with output and operating hours.',
+  'pages.reports.view.sector.action.revenue':
+    'Reconcile receipts, discounts, and refunds by customer to identify orders driving net revenue changes.',
+  'pages.reports.view.sector.action.contribution':
+    'Check selling price, direct costs, and channel fulfillment expenses order by order, prioritizing low-contribution orders.',
+  'pages.reports.view.sector.action.cash':
+    'Match bank receipts to orders and separate collections of prior receivables from current-period sales.',
+  'pages.reports.view.sector.action.overdue':
+    'Review aging and collection commitments for overdue customers, and schedule follow-up by due date.',
+  'pages.reports.view.sector.action.investment':
+    'Reconcile project spending with milestones and define acceptance conditions for the next stage.',
+  'pages.reports.view.sector.action.trial':
+    'Compare trial plans, acceptance results, and exception records to confirm readiness for mass production.',
+  'pages.reports.view.sector.action.output':
+    'Compare line work-order plans and verify differences between accepted output and warehouse receipts.',
+  'pages.reports.view.sector.action.cost':
+    'Break down material, labor, and manufacturing overhead by product mix and reconcile work-order costing.',
+  'pages.reports.view.sector.action.power':
+    'Check meter readings, operating hours, and accepted output by production line.',
+  'pages.reports.view.sector.review.headline':
+    'Month-over-month review · {count} metric comparisons',
+  'pages.reports.view.sector.review.previousToCurrent':
+    'Previous month → Current month',
+  'pages.reports.view.sector.review.momChange': 'Month-over-month change',
+  'pages.reports.view.sector.review.analysisMatch':
+    'Prior month-end overdue was {overdue} CNY; {matched} CNY of {period} collections can be matched line by line to these old balances.',
+  'pages.reports.view.sector.review.analysisGeneric':
+    'Compare {count} metrics over the same two periods; unregistered items are not judged complete or effective.',
+  'pages.reports.view.issueAnalysis': 'Issue analysis',
+  'pages.reports.view.improvement': 'Improvement suggestions',
+  'pages.reports.view.issueCount':
+    '{count} rule hits; see the coordination chapter',
+  'pages.reports.view.sources': 'Calculation sources: ',
+  'pages.reports.view.cash.title': '13-week cash outlook',
+  'pages.reports.view.cash.unit': 'CNY 10k',
+  'pages.reports.view.cash.balance': 'Closing balance',
+  'pages.reports.view.cash.inflow': 'Projected inflow',
+  'pages.reports.view.cash.outflow': 'Projected outflow',
+  'pages.reports.view.generating': 'Generating · chapters {done}/{total}',
+  'pages.reports.view.failed': 'Generation failed',
+  'pages.reports.view.retry': 'Retry',
+  'pages.reports.view.history': 'History',
+  'pages.reports.view.open': 'Open',
+  'pages.reports.view.empty': 'No reports yet',
+  'pages.reports.drill.frozen':
+    'Frozen source rows (read-only; totals in chart values)',
+  'pages.reports.drill.rows': 'rows',
+  'pages.reports.config.generatePending':
+    'Checklist confirmed; report generation will be enabled after backend integration.',
+  'pages.reports.config.oneSentence.label':
+    'Configure the report in one sentence',
+  'pages.reports.config.oneSentence.placeholder':
+    'e.g. Add overdue receivables and list the top five customers. Rename confirmed net revenue to sales net revenue.',
+  'pages.reports.config.oneSentence.preview': 'Preview changes',
+  'pages.reports.config.oneSentence.hint':
+    'Select the report scope and month below first.',
+  'pages.reports.config.oneSentence.previewTitle': 'Preview (not applied yet)',
+  'pages.reports.config.oneSentence.apply': 'Apply changes',
+  'pages.reports.config.oneSentence.cancel': 'Cancel',
+  'pages.reports.config.oneSentence.applied':
+    'Changes applied to the current checklist',
+  'pages.reports.config.oneSentence.cancelled':
+    'Preview cancelled; checklist order and titles unchanged',
+  'pages.reports.config.oneSentence.unmatched':
+    'No built-in rule matched. Offline text config recognizes built-in rules only (add section / Top N / rename); raw text is never uploaded.',
+  'pages.reports.config.oneSentence.needScope':
+    'Select the report scope and month first',
+  'pages.reports.config.oneSentence.needText': 'Enter the change request',
+  'pages.reports.config.op.add': 'Add section "{title}"',
+  'pages.reports.config.op.noop':
+    '"{title}" is already in the checklist; nothing to add',
+  'pages.reports.config.op.top5':
+    'Chart of "{title}" shows the top 5 customers',
+  'pages.reports.config.op.rename': 'Rename "{title}" to "{name}"',
 };

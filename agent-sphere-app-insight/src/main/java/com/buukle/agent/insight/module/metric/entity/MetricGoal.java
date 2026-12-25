@@ -22,6 +22,7 @@ public class MetricGoal {
     private BigDecimal targetValue;
     private String unit;
     private String source;
+    private String direction;
     private String status;
     private Long approvedBy;
     private LocalDateTime approvedAt;

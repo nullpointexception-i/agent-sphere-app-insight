@@ -57,9 +57,15 @@ export default defineConfig({
   ],
   proxy: {
     '/industry/insight': {
-      target: 'http://localhost:8082',
+      target: process.env.INSIGHT_PROXY_TARGET || 'http://localhost:8082',
       changeOrigin: true,
       pathRewrite: { '^/industry/insight': '' },
+      // The dev compression layer stalls on large proxied bodies when the
+      // client advertises encodings; keep identity end to end (SSE rule).
+      onProxyReq: (proxyReq) => {
+        proxyReq.removeHeader('accept-encoding');
+        proxyReq.setHeader('cache-control', 'no-transform');
+      },
     },
   },
 });

@@ -18,7 +18,6 @@ import com.buukle.agent.insight.security.dto.AsClaims;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -154,9 +153,6 @@ public class PackMetricController {
         try {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                     .body(ApiResponse.ok(costEvidence.rows(claims, id, page, size)));
-        } catch (SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error(HttpStatus.FORBIDDEN.value(), e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
         }
@@ -170,9 +166,6 @@ public class PackMetricController {
         try {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                     .body(ApiResponse.ok(expenseEvidence.rows(claims, id, component, page, size)));
-        } catch (SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error(HttpStatus.FORBIDDEN.value(), e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(BAD_REQUEST, e.getMessage()));
         }

@@ -14,11 +14,11 @@ jest.mock('@umijs/max', () => ({
   }),
 }));
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { request } from '@umijs/max';
+import { LedgerOverviewPanel } from '@/components/ledger/LedgerOverviewPanel';
 import { PeriodProvider } from '@/context/PeriodContext';
 import DataSourcesPage from '@/pages/datasources';
-import MetricsPage from '@/pages/metrics';
 
 const period = '2026-11';
 const stock = {
@@ -132,49 +132,35 @@ it('distinguishes picking lines from money and releases only explicitly selected
 
 it.each([
   {
-    code: 'INVENTORY_TURNOVER_DAYS', name: '库存周转天数', value: 24.6, unit: 'DAY',
-    formula: 'ratio((sum(opening_inventory) + sum(closing_inventory)) * daysInMonth() / 2, metric(DIRECT_COST), 1)',
-    inputs: { opening_inventory: 36000, closing_inventory: 42000, average_inventory: 39000,
-      month_days: 30, 'metric(DIRECT_COST)': 47552 },
-    rowCount: 8, expected: '24.6 天', evidence: ['期初存货: 36,000 元', '期末存货: 42,000 元',
-      '平均存货: 39,000 元', '业务月自然日数: 30 天', '直接成本: 47,552 元'],
+    code: 'ledger-9', name: '库存周转', value: 24.6, unit: '天', expected: '24.60 天',
+    detail: null,
   },
   {
-    code: 'PICKING_ACCURACY', name: '拣货准确率', value: 0.991139, unit: 'RATIO',
-    formula: 'ratio(sum(picking_lines) - sum(picking_error_lines), sum(picking_lines))',
-    inputs: { picking_lines: 790, picking_error_lines: 7 },
-    rowCount: 4, expected: '99.11%', evidence: ['拣货总行数: 790 行', '错误行数: 7 行'],
+    code: 'DUE_LINE_OTIF', name: '按时足量交付率', value: 0.991139, unit: '比例',
+    expected: '99.11%', detail: '782 / 790 行达标 · 8 行未达',
   },
-])('shows $code and its saved inputs for the selected release', async (item) => {
-  const asOf = '2026-11-01';
-  const release = { id: 24, asOf, version: '2026-11-v1' };
-  const result = {
-    id: 72, period, asOf, datasetVersionId: 24, packCode: 'manufacturing', metricCode: item.code,
-    metricVersion: '1.0.0', scopeType: 'ALL', status: 'COMPUTED', unit: item.unit, value: item.value,
-    formulaSnapshot: item.formula, basis: { rowCount: item.rowCount, inputs: item.inputs,
-      sourceVersionIds: { inventory: 21, picking: 22, cost: 23 } },
+])('shows $name from the current ledger overview contract', async (item) => {
+  const card = {
+    code: item.code, name: item.name, category: 'fulfillment', value: item.value, unit: item.unit,
+    status: 'COMPUTED', priorValue: null, target: null, direction: 'U', attainment: null,
+    highRisk: false, reason: null, numerator: item.code === 'DUE_LINE_OTIF' ? 782 : null,
+    denominator: item.code === 'DUE_LINE_OTIF' ? 790 : null,
   };
   request.mockImplementation(async (url, options) => {
-    if (url.endsWith('/datasets/periods')) return { data: { periods: [period], latest: period,
-      items: [{ period, asOf, datasetVersionId: 24, versions: [release] }] } };
-    if (url.endsWith('/pack-metrics/definitions')) return { data: [{
-      code: item.code, name: item.name, unit: item.unit, version: '1.0.0', formula: item.formula,
-    }] };
-    if (url.endsWith(`/pack-metrics/${item.code}/execute`) && options.params.period === period &&
-        options.params.datasetVersionId === release.id) return { data: result };
-    if (url.endsWith('/pack-metrics/results/72')) return { data: result };
-    if (url.endsWith('/state')) return { data: { available: true } };
-    if (url.endsWith('/series')) return { data: { points: [] } };
-    return { data: [] };
+    if (url.endsWith('/ledger/overview')) return {
+      data: { period, core: [card], ratios: [] },
+    };
+    if (url.endsWith('/ledger/series')) return {
+      data: { code: String(options.params.code), unit: item.unit, points: [] },
+    };
+    throw new Error(`Unexpected request: ${url}`);
   });
-  render(<PeriodProvider><MetricsPage /></PeriodProvider>);
-  fireEvent.click(await screen.findByText(item.name));
-  const drawer = within(await screen.findByRole('dialog'));
-  fireEvent.click(await drawer.findByRole('button', { name: /执\s*行/ }));
-  expect((await screen.findAllByText(item.expected)).length).toBeGreaterThan(0);
-  for (const input of item.evidence) expect(await screen.findByText(input)).toBeTruthy();
-  expect(screen.getByText('存货库存')).toBeTruthy();
-  expect(screen.getByText('仓储拣货')).toBeTruthy();
-  for (const id of ['#21', '#22', '#23']) expect(screen.getAllByText(id)).toHaveLength(1);
-  expect(screen.queryByRole('button', { name: '查看料工费明细' })).toBeNull();
+
+  render(<LedgerOverviewPanel token="reviewer" period={period} />);
+
+  expect(await screen.findByText(item.name)).toBeTruthy();
+  expect(screen.getAllByText(item.expected).length).toBeGreaterThan(0);
+  if (item.detail) {
+    expect((await screen.findAllByText(item.detail)).length).toBeGreaterThan(0);
+  }
 });

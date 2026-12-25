@@ -1,0 +1,21 @@
+/* Chart-card head: one line; the title never truncates, a long note ellipsizes. */
+.insightChartHead {
+  display: flex;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.insightChartTitle {
+  flex: none;
+  white-space: nowrap;
+}
+
+.insightChartNote {
+  flex: 1;
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

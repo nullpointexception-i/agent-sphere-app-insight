@@ -20,6 +20,7 @@ public class Report {
     private Long datasetVersionId;
     private String period;
     private String scope;
+    private String perspective;
     private String status;
     private Long templateId;
     private String templateName;

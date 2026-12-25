@@ -12,6 +12,7 @@ public record MetricGoalVO(
         BigDecimal targetValue,
         String unit,
         String source,
+        String direction,
         String status,
         LocalDateTime approvedAt) {
 }

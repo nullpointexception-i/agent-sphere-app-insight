@@ -69,6 +69,68 @@ public final class MetricFormulaEngine {
         default BigDecimal sumWhere(String field, String flagField, BigDecimal threshold) {
             return null;
         }
+
+        /** Ledger sum over a table's published rows; monthColumn null uses the binding default. */
+        default BigDecimal ledgerSum(String table, String field, String monthColumn, String filter) {
+            return null;
+        }
+
+        /** Ledger row count (or distinct key count) with an optional named filter. */
+        default BigDecimal ledgerCount(String table, String field, String monthColumn,
+                                       String filter, boolean distinct) {
+            return null;
+        }
+
+        /** Maximum of per-group numerator/denominator ratios within a table. */
+        default BigDecimal ledgerMaxRatio(String table, String numField, String denField,
+                                          String monthColumn) {
+            return null;
+        }
+
+        /** Month-end snapshot value of a field. */
+        default BigDecimal ledgerSnapshot(String table, String field, String monthColumn) {
+            return null;
+        }
+
+        /** Prior month-end snapshot value of a field (opening balance). */
+        default BigDecimal ledgerOpening(String table, String field, String monthColumn) {
+            return null;
+        }
+
+        /** Quarter-to-date sum of a field up to the selected month. */
+        default BigDecimal ledgerQtd(String table, String field, String monthColumn) {
+            return null;
+        }
+
+        /** Distinct sales orders with a sign-off in the selected month. */
+        default BigDecimal ledgerDistinctSignedOrders() {
+            return null;
+        }
+
+        /** Rework labor cost attributed to work-order completion month. */
+        default BigDecimal ledgerReworkLabor() {
+            return null;
+        }
+
+        /** Due-order-line on-time-in-full rate for the promise month. */
+        default BigDecimal ledgerDueLineOtif() {
+            return null;
+        }
+
+        /** On-time sign-off rate for the sign-off month. */
+        default BigDecimal ledgerSignOtd() {
+            return null;
+        }
+
+        /** Whole-order on-time-in-full rate for the latest promise month. */
+        default BigDecimal ledgerDueOrderOtif() {
+            return null;
+        }
+
+        /** Month-end quantity still unsigned for lines promised before month end. */
+        default BigDecimal ledgerOverdueUnsignedQty() {
+            return null;
+        }
     }
 
     private static final class Parser {
@@ -139,6 +201,71 @@ public final class MetricFormulaEngine {
             expect('(');
             BigDecimal value = switch (name) {
                 case "sum" -> sumArgument();
+                case "sumBy" -> {
+                    String[] ref = reference();
+                    expect(',');
+                    String monthColumn = identifier();
+                    yield provider.ledgerSum(ref[0], ref[1], monthColumn, null);
+                }
+                case "sumIf" -> {
+                    String[] ref = reference();
+                    expect(',');
+                    String filter = identifier();
+                    yield provider.ledgerSum(ref[0], ref[1], null, filter);
+                }
+                case "sumIfBy" -> {
+                    String[] ref = reference();
+                    expect(',');
+                    String filter = identifier();
+                    expect(',');
+                    String monthColumn = identifier();
+                    yield provider.ledgerSum(ref[0], ref[1], monthColumn, filter);
+                }
+                case "count" -> {
+                    String[] ref = reference();
+                    yield provider.ledgerCount(ref[0], ref[1], null, null, false);
+                }
+                case "countIf" -> {
+                    String[] ref = reference();
+                    expect(',');
+                    String filter = identifier();
+                    yield provider.ledgerCount(ref[0], ref[1], null, filter, false);
+                }
+                case "distinct" -> {
+                    String[] ref = reference();
+                    yield provider.ledgerCount(ref[0], ref[1], null, null, true);
+                }
+                case "distinctIf" -> {
+                    String[] ref = reference();
+                    expect(',');
+                    String filter = identifier();
+                    yield provider.ledgerCount(ref[0], ref[1], null, filter, true);
+                }
+                case "maxRatio" -> {
+                    String[] num = reference();
+                    expect(',');
+                    String[] den = reference();
+                    yield provider.ledgerMaxRatio(num[0], num[1], den[1], null);
+                }
+                case "snapshot" -> {
+                    String[] ref = reference();
+                    yield provider.ledgerSnapshot(ref[0], ref[1], null);
+                }
+                case "opening" -> {
+                    String[] ref = reference();
+                    yield provider.ledgerOpening(ref[0], ref[1], null);
+                }
+                case "qtd" -> {
+                    String[] ref = reference();
+                    yield provider.ledgerQtd(ref[0], ref[1], null);
+                }
+                case "distinctSignedOrders" -> provider.ledgerDistinctSignedOrders();
+                case "reworkLabor" -> provider.ledgerReworkLabor();
+                case "dueLineOtif" -> provider.ledgerDueLineOtif();
+                case "signOtd" -> provider.ledgerSignOtd();
+                case "dueOrderOtif" -> provider.ledgerDueOrderOtif();
+                case "overdueUnsignedQty" -> provider.ledgerOverdueUnsignedQty();
+                case "pending" -> null;
                 case "sumPaid" -> provider.sumPaid(identifier());
                 case "countDistinctPaid" -> provider.countDistinctPaid(identifier());
                 case "countRepeatBuyers" -> provider.countRepeatBuyers();
@@ -177,7 +304,22 @@ public final class MetricFormulaEngine {
         }
 
         private BigDecimal sumArgument() {
-            return provider.sum(identifier());
+            String ref = identifier();
+            int dot = ref.indexOf('.');
+            if (dot > 0) {
+                return provider.ledgerSum(ref.substring(0, dot), ref.substring(dot + 1), null, null);
+            }
+            return provider.sum(ref);
+        }
+
+        /** Reads a table-qualified field reference {@code table.field}. */
+        private String[] reference() {
+            String ref = identifier();
+            int dot = ref.indexOf('.');
+            if (dot <= 0 || dot == ref.length() - 1) {
+                throw new IllegalArgumentException("expected table.field reference: " + ref);
+            }
+            return new String[]{ref.substring(0, dot), ref.substring(dot + 1)};
         }
 
         private BigDecimal number() {
@@ -199,7 +341,7 @@ public final class MetricFormulaEngine {
             int start = index;
             while (index < source.length()) {
                 char c = source.charAt(index);
-                if (Character.isLetterOrDigit(c) || c == '_' || c == '.') {
+                if (Character.isLetterOrDigit(c) || c == '_' || c == '.' || c == '-') {
                     index++;
                 } else {
                     break;

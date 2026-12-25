@@ -16,83 +16,12 @@ No separate worker: background jobs run inside `insight-api`.
 | `AS_BASE_URL` | AgentSphere base URL for token introspection |
 | `AS_SERVICE_TOKEN` / `AS_HMAC_SECRET` | Service identity when calling AS introspect |
 | `INSIGHT_SERVICE_TOKEN` / `INSIGHT_HMAC_SECRET` | Expected AS credentials on `/mcp` |
-| `INSIGHT_COST_DETAIL_ROLES` | Comma-separated AS roles authorized to inspect cost worksheet rows. Empty by default; confirm the role grant before enabling. Aggregate review does not grant row access. |
 | `INSIGHT_JOB_POLL_MS` | Job poll interval (default 3000) |
 | `INSIGHT_WRITE_ROLES` | AS role codes allowed to write (default `ADMIN,TENANT_ADMIN,ANALYST`) |
-| `INSIGHT_ORDER_DETAIL_ROLES` | Comma-separated AS role codes approved for online order lines. Empty denies all, including report authors. Configure only after confirming access with the environment owner. |
 | `SOURCE_DB_PASSWORD` (example) | Password referenced by a JDBC data source |
 
 Secrets live in the `insight-secrets` Kubernetes Secret or a local `.env` file.
 Never put secrets in `insight_datasource.config`; only the environment variable name is stored.
-
-## Monthly report writing (off by default)
-
-Chapter writing runs as **AS agent tasks** (`POST /api/v1/api/tasks`, one task per chapter,
-polled to completion). AS persists task execution logs and results; the business has
-**accepted this retention** (decision 2026-12-20, ADR 0001). The integration is still
-opt-in and fail-closed: missing configuration rejects every chapter before any request.
-See `docs/adr/0001-chapter-writing-via-as-agent-tasks.md` for the boundary and rejected
-alternatives.
-
-- The approved `AS_BASE_URL` uses a protected transport. AS authorizes this tenant and each
-  current SSO caller. **AS-side provisioning (data operations, no AS code change):** every
-  user who generates reports must own an enabled agent instance whose `businessType`
-  matches `insight.as.chapter.business-type`; AS picks the newest such instance of the
-  task's SSO user. Keep the instance system prompt minimal ("write the chapter strictly
-  from the task input contract"); the full writing contract travels in the task input.
-  Do **not** bind Insight MCP data tools to this instance — the agent must use only the
-  frozen facts in the task context.
-- Set Spring properties under `insight.as.chapter`: `tenant-id` (one approved tenant),
-  `provider-code` (must match the user's AS identity), `business-type` (the AS instance
-  resource), `identity-confirmed=true` **only** if `GET /api/v1/sso/me` returns the
-  unambiguous, raw caller subject for this provider and tenant, and
-  `retention-accepted=true` **only** after the environment owner confirms the retention
-  stance above. `task-timeout-seconds` defaults to `600` (AS accepts 60–14400);
-  `chapter-deadline` defaults to `15m` and covers AS queue wait as well as execution
-  (AS does not time queued tasks); `poll-interval` defaults to `3s`. Never put caller
-  credentials into these settings.
-- The server uses the incoming Bearer only once per submission, for AS identity lookup.
-  The resolved SSO **subject** (an identity reference, not a token) is persisted in the
-  report snapshot together with each chapter's AS task id and submission time. Any worker
-  can claim the job and resume polling after a restart; a crash between AS task creation
-  and local persistence can duplicate at most one task per chapter (orphan tasks are
-  harmless: the agent has no write tools). The queued payload contains only the report ID.
-- Each task carries `goal`, `config`, `context` and `expectedOutput` (a loose JSON Schema
-  of the four-field chapter contract). **AS renders only `goal` + `config` +
-  `expectedOutput` into the model prompt; `context` is stored and returned but never
-  rendered** (verified against the real AS task `request_body` during ticket 02 acceptance).
-  The model-facing writing contract therefore travels via `config`, rendered as Markdown
-  sections: the `instructions` plus the citation payload embedded as a JSON **string**
-  (the renderer keeps scalar strings verbatim, which guarantees the byte-exact citation
-  echo the verifier requires; nesting the payload as an object would flatten it into
-  headings and break the echo). `context` retains `requestId`, `period`, `perspective` and
-  the structured `input` for AS-side tracing only. The citation payload is chapter-shaped
-  string fields: a `citation` object for the single Order Value chapter (`section`,
-  `metricCode`, `resultId`, `metricVersion`, `datasetVersionId`, `period`, `asOf`, `scope`,
-  `status`, `numerator`, `denominator`, `value`, `unit`), a `citations` array for narrative
-  chapters, or a `citation` array for cost/expense chapters (each entry carries the
-  identity, period, scope, status, value and unit fields, with `section` for cost/expense
-  and `reason` for narrative). No raw records, free-form titles or physical columns are
-  sent. `MonthlyReportIT` asserts `config.sections` carries the instructions and the exact
-  citation payload, so dropping `config` (reverting to context-only) fails the suite.
-- The required task result (`resultJson`) is exactly one JSON object with four fields:
-  the unchanged citation payload under the same name and shape as the input (`citation`
-  object, `citation` array, or `citations` array), Chinese `analysis`, `verification`
-  beginning with “需核实”, and `recommendation` beginning with “建议”. The `analysis`
-  markers follow the chapter `instructions`: `[[netGmv]]`, `[[paidOrders]]`,
-  `[[orderValue]]` once each in that order for Order Value, one `[[METRIC_CODE]]` per
-  computable metric for narrative chapters, and no markers for cost/expense. No other
-  fields, numbers, executable markup, invented comparisons or causal claims. **Never
-  trust the AS task status**: AS may report `COMPLETED` with a non-contract
-  `{"reply": ...}` payload when its own refine stage fails. Insight verifies the citation
-  and constrained prose before replacing the markers and escaping the HTML; the HTML is
-  always rendered server-side from the frozen snapshot.
-- Cancellation, chapter deadline expiry and task failure trigger a **best-effort**
-  `POST /api/v1/api/tasks/{id}/stop`: AS marks a timed-out task FAILED but does not stop
-  the underlying run, so Insight stops it explicitly. Stop failures only log; the local
-  chapter state machine never depends on them.
-
-To validate locally, run `INSIGHT_IT=true mvn -o -Dtest=MonthlyReportIT test` in the backend against a disposable PostgreSQL database with all `INSIGHT_DB_*` connection settings supplied (the suite uses fixed months and is not re-runnable against a dirty database). This test replaces AS HTTP endpoints only. For independent authorized acceptance, use the workspace to publish a redacted paid-sales month, calculate AOV, select Sales → Order Value only, confirm, generate, and reopen by report ID. Check the response body, fact, cutoff, evidence and HTML against the same calculation; verify the AS task's `createdBy` is the real submitting user, that a failed chapter retries, and that cancelling stops the AS tasks. Record approved instance/prompt version and sanitized evidence separately; a local fixture is not AS acceptance.
 
 ## Outline suggestions (off by default)
 
@@ -164,6 +93,20 @@ The UI runs standalone with a mock shell; data calls need a valid AS token.
   multipart limit and split very large files per period.
 - Report generation reads metrics, findings, and actions for one dataset version;
   historical reports are snapshots and are not recomputed on read.
+- Persistent data landing for the shared tenant uses `LedgerLandingIT`
+  (`INSIGHT_LAND=true`, `-Dledger.workbook=...`, optional `-Dledger.tenant`, no rollback):
+  imports the workbook with the current pack bindings, then publishes and computes every
+  business month. Re-run after adding dataset bindings so published chains include them.
+- Phase 2/3 report acceptance: generate D01/D06/sector reports in the UI, verify chapter
+  tabs and stacked pages, KPI anchors, a
+  `computed:` drill, session-only narrative edits, and browser print-to-PDF (clean cover,
+  vector charts, edited narrative present). All 16 perspectives are enabled.
+- Report history (`GET /reports`) returns metadata only; the frozen `jsonBody` loads by id.
+  This keeps the list small even with many stored snapshots.
+- The UI dev proxy (`/industry/insight`) strips `Accept-Encoding` and sets
+  `Cache-Control: no-transform` on the forwarded request. The dev compression layer stalls
+  on large proxied bodies when the client advertises encodings; keep identity end to end
+  (same rule as the SSE route). Do not remove.
 
 ## Local AS integration
 

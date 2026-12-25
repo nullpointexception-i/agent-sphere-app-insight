@@ -2,7 +2,10 @@ package com.buukle.agent.insight.pack;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Declarative industry pack loaded from {@code classpath:packs/<code>/manifest.yaml}.
@@ -27,7 +30,10 @@ public record PackManifest(
         List<Page> pages,
         List<DatasetBinding> datasets,
         List<SemanticField> semanticFields,
-        List<DerivedField> derivedFields) {
+        List<DerivedField> derivedFields,
+        List<ReportFact> reportFacts,
+        List<ReportRule> reportRules,
+        Map<String, String> forecastMetricCodes) {
 
     public PackManifest {
         objectTypes = immutable(objectTypes);
@@ -41,6 +47,11 @@ public record PackManifest(
         datasets = immutable(datasets);
         semanticFields = immutable(semanticFields);
         derivedFields = immutable(derivedFields);
+        reportFacts = immutable(reportFacts);
+        reportRules = immutable(reportRules);
+        forecastMetricCodes = forecastMetricCodes == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(forecastMetricCodes));
     }
 
     /** Backward-compatible constructor for callers that do not declare derived fields. */
@@ -51,7 +62,7 @@ public record PackManifest(
                         List<DatasetBinding> datasets, List<SemanticField> semanticFields) {
         this(code, name, version, compatibleCore, status, objectTypes, relations, metrics,
                 rules, scenarios, reportTemplates, List.of(), pages, datasets, semanticFields,
-                List.of());
+                List.of(), List.of(), List.of(), Collections.emptyMap());
     }
 
     /** Backward-compatible constructor for callers that do not declare semantic aliases. */
@@ -61,7 +72,8 @@ public record PackManifest(
                         List<ReportTemplate> reportTemplates, List<Page> pages,
                         List<DatasetBinding> datasets) {
         this(code, name, version, compatibleCore, status, objectTypes, relations, metrics,
-                rules, scenarios, reportTemplates, List.of(), pages, datasets, List.of(), List.of());
+                rules, scenarios, reportTemplates, List.of(), pages, datasets, List.of(), List.of(),
+                List.of(), List.of(), Collections.emptyMap());
     }
 
     /** Backward-compatible constructor for callers that do not declare dataset bindings. */
@@ -70,7 +82,8 @@ public record PackManifest(
                         List<Metric> metrics, List<Rule> rules, List<Scenario> scenarios,
                         List<ReportTemplate> reportTemplates, List<Page> pages) {
         this(code, name, version, compatibleCore, status, objectTypes, relations, metrics,
-                rules, scenarios, reportTemplates, List.of(), pages, List.of(), List.of(), List.of());
+                rules, scenarios, reportTemplates, List.of(), pages, List.of(), List.of(), List.of(),
+                List.of(), List.of(), Collections.emptyMap());
     }
 
     private static <T> List<T> immutable(List<T> value) {
@@ -143,9 +156,17 @@ public record PackManifest(
             String code,
             String name,
             String scope,
-            List<String> sections) {
+            List<String> sections,
+            Boolean enabled,
+            List<ReportChapter> chapters) {
         public ReportTemplate {
             sections = sections == null ? List.of() : List.copyOf(sections);
+            chapters = chapters == null ? List.of() : List.copyOf(chapters);
+        }
+
+        /** Perspectives whose chapter templates are implemented in the current phase. */
+        public boolean isEnabled() {
+            return !Boolean.FALSE.equals(enabled);
         }
     }
 
@@ -157,9 +178,13 @@ public record PackManifest(
             String renderer,
             List<String> metricCodes,
             Boolean defaultSelected,
-            Integer sort) {
+            Integer sort,
+            String componentKey,
+            String shortTitle,
+            Map<String, String> params) {
         public ReportChapter {
             metricCodes = metricCodes == null ? List.of() : List.copyOf(metricCodes);
+            params = params == null ? java.util.Collections.emptyMap() : Map.copyOf(params);
         }
 
         public boolean isDefaultSelected() {
@@ -187,9 +212,77 @@ public record PackManifest(
             String objectType,
             String sheetName,
             String grain,
-            String periodField) {
+            String periodField,
+            String dateField,
+            String nature) {
+        public DatasetBinding(String objectType, String sheetName, String grain,
+                              String periodField, String dateField) {
+            this(objectType, sheetName, grain, periodField, dateField, null);
+        }
+
+        /** Data nature of the bound sheet; absent means ordinary business ledger. */
+        public PackDataNature natureOrDefault() {
+            return nature == null ? PackDataNature.BUSINESS : PackDataNature.valueOf(nature);
+        }
     }
 
+
+
+    /**
+     * Registered issue rule: a deterministic scan over landed rows plus the narrative
+     * templates used for 问题分析 / 改善建议. Overlap groups prevent double counting.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReportRule(
+            String code,
+            String name,
+            String unit,
+            String explanation,
+            String suggestion,
+            List<String> owners,
+            String overlapGroup,
+            String scan,
+            java.math.BigDecimal threshold) {
+        public ReportRule {
+            owners = owners == null ? List.of() : List.copyOf(owners);
+        }
+    }
+
+    /** Aggregation kinds available to declarative department report facts. */
+    public enum ReportFactAgg {
+        /** Sum of fieldA over the group. */
+        SUM,
+        /** Sum of fieldA divided by sum of fieldB. */
+        RATIO,
+        /** Sum of fieldA divided by the number of matching ledger rows. */
+        ROW_RATIO,
+        /** Sum of absolute differences divided by sum of fieldB. */
+        ABS_DIFF_RATIO,
+        /** Sum of absolute differences divided by sum of fieldA. */
+        ABS_DIFF_RATIO_SELF,
+        /** Sum of fieldA minus sum of fieldB, divided by sum of fieldA. */
+        COMPLEMENT_RATIO
+    }
+
+    /**
+     * Declarative department fact: one grouped aggregation over a landed report-input or
+     * ledger table, frozen into the chapter facts at generation time with its formula basis.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReportFact(
+            String code,
+            String perspective,
+            String label,
+            String unit,
+            String objectType,
+            String groupField,
+            String monthField,
+            String filterField,
+            String filterValue,
+            ReportFactAgg agg,
+            String fieldA,
+            String fieldB) {
+    }
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SemanticField(
             String code,

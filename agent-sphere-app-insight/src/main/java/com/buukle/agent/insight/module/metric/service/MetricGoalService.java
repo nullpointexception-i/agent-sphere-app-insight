@@ -1,6 +1,7 @@
 package com.buukle.agent.insight.module.metric.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.buukle.agent.insight.module.metric.MetricGoalDirection;
 import com.buukle.agent.insight.module.metric.dto.MetricGoalCreateDTO;
 import com.buukle.agent.insight.module.metric.dto.MetricGoalVO;
 import com.buukle.agent.insight.module.metric.entity.MetricGoal;
@@ -73,6 +74,7 @@ public class MetricGoalService {
         goal.setTargetValue(request.targetValue());
         goal.setUnit(request.unit());
         goal.setSource(request.source());
+        goal.setDirection(MetricGoalDirection.normalize(request.direction()));
         goal.setStatus(STATUS_DRAFT);
         goal.setDeleteFlag(false);
         goal.setCreatedBy(userId);
@@ -102,6 +104,6 @@ public class MetricGoalService {
     private static MetricGoalVO toVO(MetricGoal goal) {
         return new MetricGoalVO(goal.getId(), goal.getMetricCode(), goal.getPeriod(),
                 goal.getDepartment(), goal.getTargetValue(), goal.getUnit(),
-                goal.getSource(), goal.getStatus(), goal.getApprovedAt());
+                goal.getSource(), goal.getDirection(), goal.getStatus(), goal.getApprovedAt());
     }
 }

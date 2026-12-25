@@ -8,12 +8,10 @@ import com.buukle.agent.insight.module.datasource.dto.ImportSourceVO;
 import com.buukle.agent.insight.module.metric.dto.ExpenseRowsVO;
 import com.buukle.agent.insight.security.dto.AsClaims;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.util.List;
 
 /** The client selects a frozen operand, never a ledger, month, or worksheet. */
 @Service
@@ -24,18 +22,9 @@ public class ExpenseEvidenceService {
     private final DatasetService datasets;
     private final ExpenseService expenses;
 
-    @Value("${insight.security.expense-detail-roles:}")
-    private List<String> expenseRoles = List.of();
-    @Value("${insight.security.after-sales-detail-roles:}")
-    private List<String> serviceRoles = List.of();
-
     @Transactional(readOnly = true)
     public ExpenseRowsVO rows(AsClaims claims, Long resultId, String component, int page, int size) {
         boolean service = ExpenseCategory.SERVICE_FEE.equals(component);
-        var allowed = service ? serviceRoles : expenseRoles;
-        if (claims.userId() == null || claims.roles().stream().filter(StringUtils::hasText).noneMatch(allowed::contains)) {
-            throw new SecurityException("ledger detail not authorized");
-        }
         if (page < 1 || size < 1 || size > MAX_PAGE_SIZE || !StringUtils.hasText(component)
                 || !service && !ExpenseCategory.VARIABLE.contains(component) && !ExpenseCategory.MANAGEMENT.equals(component)) {
             throw new IllegalArgumentException("invalid ledger component or page");

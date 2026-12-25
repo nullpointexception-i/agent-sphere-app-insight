@@ -5,10 +5,8 @@ All `/api/v1/insight/**` routes require `Authorization: Bearer <AS token>` excep
 
 Write methods (`POST` / `PUT` / `PATCH`) require an AS role listed in
 `insight.security.write-roles` (default `ADMIN,TENANT_ADMIN,ANALYST`; override with
-`INSIGHT_WRITE_ROLES`). Reading raw manufacturing or payment lines additionally requires a
-current AS role explicitly listed in `INSIGHT_COST_DETAIL_ROLES` or `INSIGHT_ORDER_DETAIL_ROLES`,
-respectively. Both grants are empty by default (`403`). Neither a report perspective nor
-report authorship grants this access.
+`INSIGHT_WRITE_ROLES`). Reading raw source rows (drill-down and evidence) is open to every
+authenticated user of the tenant; see ADR 0006. Tenant row-level isolation still applies.
 
 ## Datasets and mappings
 
@@ -66,86 +64,33 @@ Rules:
 - `D02` negative gross profit;
 - `D06` receivable amount with positive overdue days.
 
-## Reports and templates
+## Reports
 
 | Method | Path | Purpose |
-|---|---|---|
-| GET | `/api/v1/insight/report-templates` | List report templates |
-| POST | `/api/v1/insight/report-templates` | Create a template with ordered sections |
-| PUT | `/api/v1/insight/report-templates/{id}` | Update a template and increment its version |
-| POST | `/api/v1/insight/report-templates/{id}/publish` | Publish a template |
-| POST | `/api/v1/insight/reports` | Build a legacy snapshot; monthly chapters and monthly templates are not accepted |
-| GET | `/api/v1/insight/reports/perspectives` | Monthly perspectives and selectable chapter codes |
-| GET | `/api/v1/insight/reports/rankings/options?period=&datasetVersionId=` | Complete sales dimensions for this published month and explicit version |
-| GET | `/api/v1/insight/reports/{id}/rankings/{ranking}/groups/{group}/orders` | Authorized payment lines for one saved group, using 1-based ranking and group positions |
-| POST | `/api/v1/insight/reports/outline/suggest` | Preview an AS-proposed outline edit for the current writer; no persistence or report generation |
-| POST | `/api/v1/insight/reports/outline/confirm` | Validate an explicit published version and ordered selection without generating |
-| POST | `/api/v1/insight/reports/generate` | Revalidate and freeze a confirmed outline and enqueue its AS chapter-writing agent tasks |
-| GET | `/api/v1/insight/reports?period=` | List reports |
-| GET | `/api/v1/insight/reports/{id}` | Report JSON snapshot |
-| GET | `/api/v1/insight/reports/{id}/compare?againstId=` | Metric and finding differences between snapshots |
-| GET | `/api/v1/insight/reports/{id}/html` | Rendered HTML report |
+| --- | --- | --- |
+| GET | `/api/v1/insight/reports/catalog` | Pack-driven perspective/chapter catalog (16 perspectives, enabled flag per phase) |
+| POST | `/api/v1/insight/reports/generate` | Freeze the published month and enqueue deterministic chapter composition (`requestId`, `period`, `perspective`, `sections`) |
+| POST | `/api/v1/insight/reports/{id}/retry` | Re-freeze inputs from the current published release and recompose selected chapters |
+| GET | `/api/v1/insight/reports?period=&perspective=` | History list (new-catalog reports only, newest first, limit 50); metadata only, `jsonBody` is null here — load the snapshot by id |
+| GET | `/api/v1/insight/reports/{id}` | Report metadata plus the frozen snapshot (`jsonBody`); the UI renders chapters from it |
+| GET | `/api/v1/insight/reports/{id}/drill?sheet=&month=` | Read-only frozen source rows behind a chart; `sheet` may be a landed table name or a `computed:` view (monthly-basis, period-sources, forecast-ledger, history-basis, backtest, candidates, deviation, overdue-recovery) |
+| POST | `/api/v1/insight/jobs/{id}/cancel` | Cancel a running generation job |
 
-`POST /reports/outline/confirm` may carry an ordered `metricResultIds` list for the
-selected results. The response echoes only positive, distinct IDs; this is a preview
-selection and does not create a report. The monthly generation request must carry the
-same IDs, and generation rechecks each ID against the tenant, period, published version,
-scope and metric definition instead of falling back to a newer result.
+Chapters are composed by the deterministic rule engine (ADR 0008); there is no AS writing
+path, outline confirm/suggest channel, template management, ranking drill or HTML export.
+Export is the browser print of the in-app report view (ADR 0007). Legacy three-perspective
+reports were purged by migration V92 (ADR 0009). Progress is polled through
+`GET /reports/{id}` (`jsonBody.chapters[].status`); missing inputs stay `MISSING_INPUT`
+with 待取数 presentation, never zero-filled.
 
-For an [approved outline assistant](runbook.md#outline-suggestions-off-by-default),
-`POST /reports/outline/suggest` accepts a nonblank `instruction` (up to 500 characters),
-`period`, `datasetVersionId`, `perspective`, the optional pair `templateId` and
-`templateVersion`, and a `current` object. Example `current`:
-`{"sections":["ORDER_VALUE"],"sectionTitles":{},"salesRankings":[]}`.
-The response repeats the month, version, perspective and template reference and supplies
-`before` and `after` in the same format. Only `before` can have no chapters. Titles are
-plain text overrides of at most 120 characters for selected sections only. Ranking
-rules must be available for that release and perspective. The result is not a saved
-report or permission to generate one. Discard it after any context or draft change.
-Apply rechecks the proposed sections and rankings via `/reports/outline/confirm` before
-editing the local checklist; final outline confirmation remains a distinct action.
-Invalid input or an obsolete selection returns 400. Missing write or AS authorization
-returns 401/403. Unconfigured AS, timeout, empty or invalid content and upstream errors
-return 503 with a stable reason code and no partial suggestion.
-
-For a monthly report, send the confirmed `period`, `datasetVersionId`, `scope: ALL`,
-`perspective: SALES` and `sections: [ORDER_VALUE]` to `/reports/generate`, along with
-`packCode`, `metricResultIds` containing the single reviewed AOV result ID, and a fresh
-UUID `requestId` per confirmation. Reuse that UUID on transport retries. Optional
-`templateId` and `templateVersion` must identify the same tenant's Sales template;
-`sectionTitles` holds final title overrides. The server ignores caller identity fields.
-Read the returned report ID via `GET /reports/{id}`. `GENERATING` has no downloadable
-HTML. `DRAFT` with `jsonBody.chapter.status=VERIFIED` has saved HTML. `FAILED` has
-only a draft with a failure reason (`jsonBody.chapter.error`); it cannot be reviewed or
-published. `jsonBody` is a JSON string with a `jobId` and immutable `metrics` references.
-Each chapter is written by one AS agent task; the snapshot persists the submitter's SSO
-`subject` (an identity reference, never a token) and per-chapter `taskId`/`taskSubmittedAt`
-so any worker resumes polling after a restart. Chapters run in parallel under a per-chapter
-wall-clock deadline; cancel, expiry and failure stop the AS tasks best-effort.
-See [the AS deployment prerequisites](runbook.md#monthly-report-writing-off-by-default).
-
-Sales rankings are optional. Send the final ordered `salesRankings` rules to **both**
-confirmation and generation, for example
-`[{"metricCode":"REFUND_RATE","dimension":"sales_channel","limit":5}]`.
-A Sales template stores only reusable rules in `displayParams.salesRankings`; it does
-not override the final selection. Combine `SALES_REVENUE` or `REFUND_RATE` with an
-available `product_code` or `sales_channel` once each. Limits are integers from 1 to 20.
-The snapshot freezes the rules, sales table version, metric definition and aggregate
-groups, sorted by decreasing value then group key, with undefined ratios last. The
-saved HTML includes group totals and calculation rules, never individual orders.
-
-The online orders endpoint accepts only the report ID and positions. For example,
-`/reports/58/rankings/1/groups/2/orders` reads the second group of the first saved
-ranking. It resolves the original monthly version and sales table from the report,
-not the current selection, checks the tenant and detail role, then reconciles the
-participating lines with the frozen totals. Each line contains only `rowNo` (original
-worksheet row), `orderNo`, `grossGmv` and `refundAmount` in CNY. The response must not
-be cached. Reading a report or its HTML does not retrieve these lines.
-
-Legacy report sections: `SUMMARY`, `METRICS`, `FINDINGS`, `ACTIONS`. Generated reports keep
-the template version, section list, metric values, and findings at generation time;
-template updates do not rewrite history.
-
+Phase 2/3 adds the specialty layouts: D01 sales (8 chapters / 16 pages), D06 manufacturing
+(5 chapters / 19 pages) and the three sector boards (metric chapters + cross-month review).
+Specialty chapters carry `facts.pages[]` (pageKey/title/conclusion/facts); each series declares
+`chartType` (bar/line/columns/bars/ring/stack/pair/delta/waterfall/rank) rendered as ECharts SVG.
+Presentation tables trim landed binary floating-point tails (scale > 6) to two decimals;
+deliberate precision (rates, unit prices) and the read-only drill rows stay untouched.
+The sales review reconciles prior-month overdue recovery against current collections
+(`computed:overdue-recovery`) with a per-receivable cap. All 16 perspectives are enabled.
 ## Actions and audit
 
 | Method | Path | Purpose |

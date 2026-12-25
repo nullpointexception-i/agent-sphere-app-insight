@@ -1,0 +1,1788 @@
+.insight-report-print-only {
+  display: none;
+}
+
+.insight-chart-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.insight-report-cover {
+  margin-bottom: 16px;
+}
+
+.insight-report-editing [contenteditable="true"] {
+  border-radius: 2px;
+  outline: 1px dashed #1677ff;
+  outline-offset: 2px;
+}
+
+.insight-report-editing [contenteditable="true"]:hover,
+.insight-report-editing [contenteditable="true"]:focus {
+  background: rgba(22, 119, 255, 0.06);
+  outline: 2px solid #1677ff;
+}
+
+@media print {
+  /* Keep only the chain from body to the report; host shells can use any class names. */
+  :global(html:has([data-insight-report-print-root])),
+  :global(body:has([data-insight-report-print-root])),
+  :global(body :has([data-insight-report-print-root])) {
+    /* biome-ignore lint/complexity/noImportantStyles: print must neutralize host layout */
+    display: block !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print flattens the host shell */
+    position: static !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print uses the printable page width */
+    width: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print uses the printable page width */
+    max-width: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print must unclip the report */
+    height: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print must unclip the report */
+    min-height: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print must unclip the report */
+    max-height: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host spacing */
+    margin: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host spacing */
+    padding: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host chrome */
+    border: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print must unclip the report */
+    overflow: visible !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host chrome */
+    background: transparent !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host chrome */
+    box-shadow: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host positioning */
+    transform: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print must unclip the report */
+    contain: none !important;
+  }
+
+  :global(
+    body:has([data-insight-report-print-root])
+      > *:not(:has([data-insight-report-print-root]))
+  ),
+  :global(
+    body
+      :has([data-insight-report-print-root])
+      > *:not([data-insight-report-print-root]):not(
+        :has([data-insight-report-print-root])
+      )
+  ) {
+    /* biome-ignore lint/complexity/noImportantStyles: print shows only the report branch */
+    display: none !important;
+  }
+
+  [data-insight-report-print-root] {
+    /* biome-ignore lint/complexity/noImportantStyles: print fills the printable page */
+    width: 100% !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes host width limits */
+    max-width: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes card spacing */
+    margin: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes card chrome */
+    border: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes card chrome */
+    border-radius: 0 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print removes card chrome */
+    box-shadow: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: print uses a white paper surface */
+    background: #fff !important;
+  }
+
+  .insight-report-screen {
+    /* biome-ignore lint/complexity/noImportantStyles: print must beat antd layout */
+    display: none !important;
+  }
+
+  .insight-report-no-print {
+    /* biome-ignore lint/complexity/noImportantStyles: print must beat antd layout */
+    display: none !important;
+  }
+
+  .insight-report-print-only {
+    /* biome-ignore lint/complexity/noImportantStyles: print must beat antd layout */
+    display: block !important;
+  }
+
+  .insight-report-chapter {
+    page-break-after: always;
+  }
+
+  .insight-report-root :global(.ant-table) {
+    break-inside: auto;
+  }
+
+  .insight-chart-button {
+    break-inside: avoid;
+  }
+
+  .insight-report-root :global(.ant-card-head) {
+    /* biome-ignore lint/complexity/noImportantStyles: print must beat antd layout */
+    display: none !important;
+  }
+}
+
+.insight-report-page {
+  margin-top: 16px;
+  break-inside: auto;
+}
+
+/* Monthly report studio: restrained business blues, clear metric hierarchy, print-safe. */
+.insight-report-root[class] {
+  overflow: hidden;
+  border-color: #dce8f2;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(24, 69, 130, 0.06);
+  color: #12395a;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-report-root :global(.ant-card-head) {
+  min-height: 52px;
+  padding: 0 24px;
+  border-bottom: 1px solid #e7eef5;
+  background: linear-gradient(100deg, #f8fbff, #fff);
+}
+
+.insight-report-root :global(.ant-card-head-title) {
+  color: #173d5e;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.insight-report-root :global(.ant-card-body) {
+  padding: 20px 24px 22px;
+}
+
+.insight-report-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 0 0 14px;
+  padding: 15px 20px 14px 22px;
+  border: 1px solid #d4e6f1;
+  border-left: 4px solid #0077b5;
+  border-radius: 0;
+  background:
+    radial-gradient(
+      circle at 92% -25%,
+      rgba(13, 153, 140, 0.13) 0 62px,
+      transparent 63px
+    ),
+    linear-gradient(105deg, #edf6fd 0%, #f4f9fc 55%, #eef8f5 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  color: #12395a;
+  line-height: 1.5;
+}
+
+.insight-cover-value {
+  max-width: 100%;
+  color: #315a78;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.insight-cover-title-value {
+  color: #062e4b;
+  font-size: clamp(23px, 1.75vw, 28px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: 0.01em;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+
+.insight-cover-date-value {
+  color: #075f96;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-cover-prepared-value {
+  color: #315a78;
+}
+
+.insight-cover-reporter-value {
+  color: #0b6f6a;
+}
+
+.insight-report-signature-input {
+  width: 140px;
+}
+
+.insight-report-tabs :global(.ant-tabs-nav) {
+  margin: 0 0 18px;
+}
+
+.insight-report-tabs :global(.ant-tabs-nav::before) {
+  border-bottom-color: #d9e7f1;
+}
+
+.insight-report-tabs :global(.ant-tabs-tab) {
+  margin: 0 28px 0 0;
+  padding: 11px 2px;
+  color: #315a78;
+  font-size: 14px;
+}
+
+.insight-report-tabs :global(.ant-tabs-tab:first-child) {
+  margin-right: 0;
+}
+
+.insight-report-tabs :global(.ant-tabs-tab:hover) {
+  color: #0070aa;
+}
+
+.insight-report-tabs :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+  color: #006daa;
+  font-weight: 700;
+}
+
+.insight-report-tabs :global(.ant-tabs-ink-bar) {
+  height: 2px;
+  background: #0077b5;
+}
+
+.insight-report-tabs :global(.ant-tabs-tabpane) {
+  outline: none;
+}
+
+.insight-chapter {
+  min-width: 0;
+  color: #12395a;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  container-name: insight-chapter;
+  container-type: inline-size;
+}
+
+.insight-chapter-heading {
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #8fbdd9;
+}
+
+.insight-chapter-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin-bottom: 5px;
+  color: #006daa;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+}
+
+.insight-chapter-eyebrow span + span::before {
+  margin: 0 9px;
+  color: #4f91bc;
+  content: "/";
+  font-weight: 500;
+}
+
+.insight-chapter-lead {
+  color: #062e4b;
+  font-size: clamp(23px, 1.85vw, 30px);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.insight-chapter-lead[data-long="true"] {
+  font-size: clamp(21px, 1.55vw, 26px);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.insight-headline-text {
+  box-decoration-break: clone;
+}
+
+.insight-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.insight-kpi-card {
+  min-width: 0;
+  padding: 11px 14px 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid #d1e4f0;
+  border-top: 3px solid #0075ae;
+  border-radius: 0;
+  background: #f3f8fc;
+}
+
+.insight-kpi-card:nth-child(3n + 2) {
+  border-top-color: #099877;
+}
+
+.insight-kpi-card:nth-child(3n) {
+  border-top-color: #ed8b23;
+}
+
+.insight-kpi-card[data-tone="risk"] {
+  border-top-color: #e84158;
+  background: linear-gradient(180deg, #fff7f8, #f5f9fc 78%);
+}
+
+.insight-kpi-card[data-tone="risk"] .insight-kpi-number,
+.insight-kpi-card[data-tone="risk"] .insight-kpi-delta {
+  color: #c8374a;
+}
+
+.insight-kpi-card[data-tone="unavailable"] {
+  border-top-color: #d8922f;
+  background: #fffaf2;
+}
+
+.insight-kpi-card[data-tone="unavailable"] .insight-kpi-number {
+  color: #a55b12;
+}
+
+.insight-kpi-label {
+  color: #35648a;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.insight-kpi-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 4px 0 2px;
+  white-space: nowrap;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: risk and unavailable tones override this base color */
+.insight-kpi-number {
+  color: #12395a;
+  font-size: clamp(23px, 1.65vw, 29px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-kpi-unit {
+  color: #35648a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.insight-kpi-card[data-unit="%"] .insight-kpi-unit,
+.insight-kpi-card[data-unit="％"] .insight-kpi-unit {
+  margin-left: -4px;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: risk tone overrides this base color */
+.insight-kpi-delta {
+  color: #416d90;
+  font-size: 12px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-kpi-reason {
+  margin-top: 2px;
+  color: #9a5a16;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.insight-ribbon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px 14px;
+  margin: 16px 0 18px;
+}
+
+.insight-ribbon-item {
+  min-width: 0;
+  padding: 8px 12px 7px;
+  overflow-wrap: anywhere;
+  border-top: 2px solid #1783ad;
+  background: linear-gradient(180deg, #f7fbfe, rgba(255, 255, 255, 0) 78%);
+}
+
+.insight-ribbon-item:last-child {
+  border-top-color: #ed9127;
+}
+
+.insight-ribbon-label {
+  color: #35648a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.insight-ribbon-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.insight-ribbon-value strong {
+  color: #0b3455;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-ribbon-unit {
+  color: #416d90;
+  font-size: 11px;
+}
+
+.insight-report-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 2px;
+}
+
+.insight-report-primary,
+.insight-report-aside {
+  min-width: 0;
+}
+
+.insight-report-stack {
+  display: grid;
+  gap: 16px;
+  margin-top: 2px;
+}
+
+.insight-forecast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.insight-forecast-card {
+  min-width: 0;
+  padding: 12px 15px 11px;
+  border: 1px solid #d6e5ef;
+  border-top: 3px solid #1783ad;
+  background: linear-gradient(160deg, #f5faff, #fff);
+}
+
+.insight-forecast-card:nth-child(3n + 2) {
+  border-top-color: #0d998c;
+}
+
+.insight-forecast-card:nth-child(3n) {
+  border-top-color: #ed8b23;
+}
+
+.insight-forecast-label {
+  color: #35648a;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.insight-forecast-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 4px 0 5px;
+  white-space: nowrap;
+}
+
+.insight-forecast-value strong {
+  color: #12395a;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-forecast-value span {
+  color: #35648a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.insight-forecast-meta {
+  color: #6b839a;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.insight-profit-flow-block,
+.insight-profit-cost-block {
+  min-width: 0;
+}
+
+.insight-profit-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.insight-profit-flow-step {
+  display: flex;
+  min-width: 0;
+  min-height: 84px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 10px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.insight-profit-flow-step strong {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 3px;
+  color: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.insight-profit-flow-step small {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.insight-profit-flow-step span {
+  color: #476f8b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.insight-profit-flow-revenue {
+  border-color: #d9e8f3;
+  background: linear-gradient(135deg, #eff6fc, #f8fbfe);
+  color: #146f9f;
+}
+
+.insight-profit-flow-cost {
+  border-color: #d5ecdf;
+  background: linear-gradient(135deg, #edf8f2, #f8fcf9);
+  color: #0b8471;
+}
+
+.insight-profit-flow-cost span {
+  color: #46786c;
+}
+
+.insight-profit-flow-profit {
+  border-color: #d2e9ed;
+  background: linear-gradient(135deg, #ecf6f8, #f5fbfb);
+  color: #116f91;
+}
+
+.insight-profit-flow-profit[data-negative="true"] {
+  border-color: #f1d5d9;
+  background: linear-gradient(135deg, #fff4f5, #fcf9fa);
+  color: #c8374a;
+}
+
+.insight-profit-cost-block {
+  margin: 0 0 14px;
+}
+
+.insight-profit-cost-list {
+  margin: 0;
+  padding: 0;
+}
+
+.insight-profit-cost-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 1px;
+  border-bottom: 1px solid #e1edf4;
+}
+
+.insight-profit-cost-row dt {
+  min-width: 0;
+  color: #35648a;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.insight-profit-cost-row dd {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+  color: #12395a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-profit-cost-row strong {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.insight-profit-cost-row small {
+  color: #35648a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.insight-target-actual-block,
+.insight-target-review-block {
+  min-width: 0;
+}
+
+.insight-target-review-block {
+  margin: 0 0 14px;
+}
+
+.insight-target-review-list {
+  margin: 0;
+  padding: 0;
+}
+
+.insight-target-review-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 1px;
+  border-bottom: 1px solid #e1edf4;
+}
+
+.insight-target-review-row dt {
+  min-width: 0;
+  color: #35648a;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.insight-target-review-row dd {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  margin: 0;
+  color: #12395a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-target-review-row strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.insight-target-review-row small {
+  color: #416d90;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.insight-target-guidance {
+  margin: 0;
+  color: #315674;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.insight-chart-block,
+.insight-table-block {
+  min-width: 0;
+  margin: 0 0 16px;
+}
+
+.insight-chart-block:last-child,
+.insight-table-block:last-child,
+.insight-report-aside > :last-child {
+  margin-bottom: 0;
+}
+
+.insight-block-title {
+  display: flex;
+  align-items: center;
+  margin: 0 0 9px;
+  color: #133b64;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.insight-block-title::before {
+  width: 4px;
+  height: 15px;
+  margin-right: 8px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+  background: #1492a2;
+  content: "";
+}
+
+.insight-block-title small {
+  color: #52718b;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: pre;
+}
+
+.insight-chart-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.insight-chart-button:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 3px;
+}
+
+.insight-chart-canvas {
+  width: 100%;
+  height: 268px;
+}
+
+.insight-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #dbe8f1;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.insight-facts-table {
+  width: 100%;
+  min-width: 310px;
+  border-collapse: collapse;
+  color: #365b7e;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-facts-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid #d5e5ef;
+  background: #eaf4fa;
+  color: #254e70;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.insight-facts-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e7eff6;
+  color: #365b7e;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.insight-facts-table[data-readable="true"] th[data-long-text="true"],
+.insight-facts-table[data-readable="true"] td[data-long-text="true"] {
+  width: 240px;
+  min-width: 240px;
+  max-width: 240px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.insight-facts-table th[data-numeric="true"],
+.insight-facts-table td[data-numeric="true"] {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-facts-table tbody tr:nth-child(even) td {
+  background: #f8fbfe;
+}
+
+.insight-facts-table tbody tr:hover td {
+  background: #eff7fc;
+}
+
+.insight-facts-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.insight-facts-table td.insight-table-empty {
+  padding: 24px 12px;
+  color: #6b839a;
+  text-align: center;
+}
+
+.insight-table-note {
+  margin-top: 5px;
+  color: #6b839a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.insight-issues {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.insight-report-aside > .insight-table-block + .insight-issues {
+  margin-top: 0;
+}
+
+.insight-issue {
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+  border-left: 4px solid #079877;
+  background: #f5f9fc;
+  color: #315674;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.insight-issue strong {
+  margin-right: 12px;
+  color: #008269;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.insight-issue-analysis {
+  border-left-color: #e84158;
+  background: #fff6f7;
+}
+
+.insight-issue-analysis strong {
+  color: #c8374a;
+}
+
+.insight-issue-recommendation {
+  border-left-color: #079877;
+}
+
+.insight-issue-text {
+  min-width: 1em;
+}
+
+.insight-issue-count {
+  padding: 0 2px;
+  color: #6b839a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.insight-report-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid #e5eef5;
+  color: #6b839a;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.insight-report-sources span:first-child {
+  color: #52718b;
+  font-weight: 600;
+}
+
+.insight-specialty-page {
+  margin-top: 18px;
+}
+
+.insight-specialty-page + .insight-specialty-page {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #dce8f1;
+}
+
+.insight-page-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.insight-page-index {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: #e7f1fa;
+  color: #176892;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.insight-page-title {
+  margin: 1px 0 6px;
+  color: #133b64;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.insight-page-conclusion {
+  color: #315674;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.insight-report-stack > .insight-chart-block,
+.insight-report-stack > .insight-table-block,
+.insight-report-stack > .insight-forecast-grid {
+  margin-bottom: 0;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: stack spacing override intentionally follows base blocks */
+.insight-report-stack > .insight-issues {
+  margin-top: 0;
+}
+
+.insight-ops-title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.insight-ops-title-button:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid #2a7fb3;
+  outline-offset: 3px;
+}
+
+.insight-ops-guidance {
+  margin: 0;
+  color: #315674;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.insight-ops-hint {
+  margin: 10px 0 0;
+  color: #6b839a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.insight-evidence-distribution,
+.insight-evidence-objects,
+.insight-cash-outlook,
+.insight-cash-compare-block,
+.insight-followup-progress,
+.insight-followup-items {
+  min-width: 0;
+}
+
+.insight-evidence-bars {
+  display: grid;
+  gap: 13px;
+  padding: 3px 0 2px;
+}
+
+.insight-evidence-bar-row {
+  display: grid;
+  grid-template-columns: minmax(125px, 1.25fr) minmax(120px, 2fr) minmax(
+      48px,
+      auto
+    );
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.insight-evidence-bar-label {
+  color: #315674;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.insight-evidence-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #e8f1f8;
+}
+
+.insight-evidence-track i {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  background: linear-gradient(90deg, #1b67bd, #327bd1);
+}
+
+.insight-evidence-bar-row > strong {
+  color: #12395a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-evidence-objects {
+  margin-bottom: 14px;
+}
+
+.insight-evidence-object-list,
+.insight-followup-list {
+  margin: 0;
+  padding: 0;
+}
+
+.insight-evidence-object-row,
+.insight-followup-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 1px;
+  border-bottom: 1px solid #e1edf4;
+}
+
+.insight-evidence-object-row dt {
+  min-width: 0;
+  color: #1767ad;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.insight-evidence-object-row dd {
+  margin: 0;
+  color: #12395a;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-evidence-object-row small {
+  color: #35648a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.insight-cash-chart {
+  width: 100%;
+  height: 258px;
+}
+
+.insight-cash-minimum {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 3px;
+  padding: 11px 2px 0;
+  border-top: 1px solid #e1edf4;
+  color: #35648a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.insight-cash-minimum strong {
+  color: #0b6691;
+  font-size: 15px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-cash-compare-block {
+  margin-bottom: 12px;
+}
+
+.insight-cash-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.insight-cash-compare-card {
+  min-width: 0;
+  padding: 13px 14px 12px;
+  border: 1px solid #d6e5ef;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #f7fbff, #fff);
+}
+
+.insight-cash-compare-label {
+  color: #35648a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.insight-cash-compare-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 5px 0 3px;
+  color: #12395a;
+  white-space: nowrap;
+}
+
+.insight-cash-compare-value strong {
+  font-size: 23px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-cash-compare-value span {
+  color: #35648a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.insight-cash-compare-meta {
+  color: #52718b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.insight-cash-measures {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 2px;
+  border: 0;
+  border-top: 1px solid #e1edf4;
+  border-bottom: 1px solid #e1edf4;
+  background: transparent;
+  color: #1767ad;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insight-cash-measures:disabled {
+  cursor: default;
+}
+
+.insight-cash-measures:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 2px;
+}
+
+.insight-cash-measures strong {
+  color: #12395a;
+  font-size: 14px;
+}
+
+.insight-cash-measure-list {
+  display: grid;
+  gap: 8px;
+  padding: 11px 2px 1px;
+}
+
+.insight-cash-measure-row {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.insight-cash-measure-row strong {
+  color: #315674;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.insight-cash-measure-row span {
+  color: #6b839a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.insight-followup-list {
+  margin-bottom: 3px;
+}
+
+.insight-followup-row dt {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: #35648a;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.insight-followup-row dd {
+  min-width: 0;
+  margin: 0;
+  color: #1767ad;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.55;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.insight-sector-band {
+  display: grid;
+  grid-template-columns: minmax(128px, 1.25fr) repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  margin: 15px 0 17px;
+}
+
+.insight-sector-band-cell {
+  min-width: 0;
+  padding: 7px 6px 6px;
+  border: 0;
+  border-top: 2px solid #1783ad;
+  border-radius: 0;
+  background: linear-gradient(180deg, #f8fbfe, rgba(255, 255, 255, 0) 88%);
+  color: #0a324e;
+  font: inherit;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insight-sector-band-cell:disabled {
+  cursor: default;
+}
+
+.insight-sector-band-cell:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 2px;
+}
+
+.insight-sector-band-cell:not(:disabled):hover {
+  background: #edf6fc;
+}
+
+.insight-sector-band-item:last-child {
+  border-top-color: #ed9127;
+}
+
+.insight-sector-band-cell small {
+  display: block;
+  color: #376386;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.insight-sector-band-lead b {
+  display: block;
+  color: #0a324e;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.insight-sector-band-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.insight-sector-band-value strong,
+.insight-sector-band-change {
+  color: #0b3455;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: aligns the unit within the band's numeric value */
+.insight-sector-band-value > span {
+  color: #416d90;
+  font-size: 11px;
+}
+
+.insight-sector-band-change {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.insight-sector-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.insight-sector-trend-panel,
+.insight-sector-side,
+.insight-sector-ranking-panel {
+  min-width: 0;
+}
+
+.insight-sector-trend-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #e0ebf3;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #f3f8fc, #f8fbfe);
+  cursor: pointer;
+}
+
+.insight-sector-trend-button:disabled {
+  cursor: default;
+}
+
+.insight-sector-trend-button:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 3px;
+}
+
+.insight-sector-trend-canvas {
+  width: 100%;
+  height: 250px;
+  padding: 2px 3px 0;
+}
+
+.insight-sector-ranking {
+  display: grid;
+  gap: 2px;
+  margin-top: 5px;
+}
+
+.insight-sector-rank-row {
+  display: grid;
+  grid-template-columns: minmax(38px, auto) minmax(74px, 1fr) minmax(78px, auto);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #315674;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insight-sector-rank-row:disabled {
+  cursor: default;
+}
+
+.insight-sector-rank-row:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 2px;
+}
+
+.insight-sector-rank-row:not(:disabled):hover {
+  background: #eff7fc;
+}
+
+.insight-sector-rank-row > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.insight-sector-rank-track {
+  height: 11px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #eaf2f8;
+}
+
+.insight-sector-rank-track i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2d70c6, #3f85d8);
+}
+
+.insight-sector-rank-row[data-negative="true"] .insight-sector-rank-track i {
+  background: linear-gradient(90deg, #d66a44, #e18a5c);
+}
+
+.insight-sector-rank-row > strong {
+  color: #12395a;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-sector-rank-row > strong small {
+  margin-left: 3px;
+  color: #35648a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: adds spacing only inside the sector side column */
+.insight-sector-side .insight-issues {
+  margin-top: 16px;
+}
+
+.insight-sector-side .insight-issue-analysis {
+  background: #f5f9fc;
+}
+
+.insight-ops-title-button:disabled {
+  cursor: default;
+}
+
+.insight-sector-review-card {
+  display: block;
+  width: 100%;
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insight-sector-review-card:disabled {
+  cursor: default;
+}
+
+.insight-sector-review-card:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 2px;
+}
+
+.insight-sector-review-card:not(:disabled):hover {
+  background: #eef6fb;
+}
+
+.insight-sector-review-card > .insight-kpi-label {
+  display: block;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: restores block flow for the card delta */
+.insight-sector-review-card > .insight-kpi-delta {
+  display: block;
+}
+
+.insight-sector-review-card > .insight-kpi-reason {
+  display: block;
+}
+
+.insight-sector-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+  margin-top: 4px;
+}
+
+.insight-sector-review-panel,
+.insight-sector-review-side {
+  min-width: 0;
+}
+
+.insight-sector-review-rows {
+  display: grid;
+  margin-top: 8px;
+}
+
+.insight-sector-review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid #e7eff7;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.insight-sector-review-row:disabled {
+  cursor: default;
+}
+
+.insight-sector-review-row:focus-visible {
+  outline: 2px solid #2a7fb3;
+  outline-offset: 2px;
+}
+
+.insight-sector-review-row:not(:disabled):hover {
+  background: #f2f8fc;
+}
+
+.insight-sector-review-label {
+  min-width: 0;
+  color: #204f7e;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.insight-sector-review-values {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  color: #315674;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: keeps each period amount together */
+.insight-sector-review-values > span {
+  white-space: nowrap;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: keeps the unit adjacent to its amount */
+.insight-sector-review-values small {
+  margin-left: 3px;
+  color: #35648a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: styles the arrow between the two periods */
+.insight-sector-review-values i {
+  margin: 0 8px;
+  color: #6b8daa;
+  font-size: 16px;
+  font-style: normal;
+}
+
+.insight-sector-review-delta {
+  color: #1767ad;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: spaces the shared narrative below review rows */
+.insight-sector-review-side .insight-issues {
+  margin-top: 34px;
+}
+
+.insight-sector-review-side .insight-issue-analysis {
+  background: #f5f9fc;
+}
+
+@container insight-chapter (max-width: 700px) {
+  .insight-report-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .insight-kpi-grid,
+  .insight-ribbon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insight-chart-canvas {
+    height: 248px;
+  }
+
+  .insight-sector-spread {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .insight-sector-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .insight-sector-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insight-sector-band-lead {
+    grid-column: 1 / -1;
+  }
+
+  .insight-chapter-lead {
+    font-size: 23px;
+  }
+}
+
+@container insight-chapter (max-width: 520px) {
+  .insight-profit-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .insight-profit-flow-step {
+    min-height: 0;
+  }
+
+  .insight-evidence-bar-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px 12px;
+  }
+
+  .insight-evidence-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .insight-cash-compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .insight-followup-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .insight-followup-row dd {
+    text-align: left;
+  }
+
+  .insight-target-actual-block .insight-facts-table {
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .insight-target-actual-block .insight-facts-table th,
+  .insight-target-actual-block .insight-facts-table td {
+    padding: 7px 6px;
+  }
+
+  .insight-target-actual-block .insight-facts-table td[data-numeric="true"] {
+    white-space: normal;
+  }
+}
+
+@container insight-chapter (max-width: 430px) {
+  .insight-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .insight-ribbon {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .insight-ribbon-item {
+    padding-left: 10px;
+  }
+
+  .insight-issue strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+}
+
+@media print {
+  .insight-report-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .insight-report-root,
+  .insight-report-cover,
+  .insight-kpi-card,
+  .insight-facts-table th,
+  .insight-issue,
+  .insight-evidence-bar-row,
+  .insight-cash-compare-card,
+  .insight-cash-minimum,
+  .insight-followup-row,
+  .insight-profit-flow-step,
+  .insight-specialty-page,
+  .insight-sector-band-cell,
+  .insight-sector-rank-row,
+  .insight-sector-review-card,
+  .insight-sector-review-row {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .insight-kpi-card,
+  .insight-chart-block,
+  .insight-table-block,
+  .insight-profit-flow-step,
+  .insight-profit-cost-block,
+  .insight-evidence-object-row,
+  .insight-cash-compare-card,
+  .insight-cash-measures,
+  .insight-followup-row,
+  .insight-issue,
+  .insight-sector-band-cell,
+  .insight-sector-rank-row,
+  .insight-sector-review-card,
+  .insight-sector-review-row {
+    break-inside: avoid;
+  }
+
+  .insight-specialty-page,
+  .insight-table-wrap,
+  .insight-facts-table tr {
+    break-inside: avoid;
+  }
+}

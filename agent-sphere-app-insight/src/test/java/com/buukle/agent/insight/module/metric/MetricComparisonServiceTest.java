@@ -109,8 +109,8 @@ class MetricComparisonServiceTest {
                 .thenReturn(List.of(new MetricBenchmarkVO(9L, "REV", "ALL", null, "INTERNAL",
                         "Approved standard", BigDecimal.valueOf(90), "source-register", "2026-01", null, "ACTIVE")));
         when(goals.approved(1L, "REV", "2026-12")).thenReturn(List.of(
-                new MetricGoalVO(5L, "REV", "2026-12", null, BigDecimal.valueOf(90), "CNY", "budget-a", "APPROVED", null),
-                new MetricGoalVO(6L, "REV", "2026-12", null, BigDecimal.valueOf(100), "CNY", "budget-b", "APPROVED", null)));
+                new MetricGoalVO(5L, "REV", "2026-12", null, BigDecimal.valueOf(90), "CNY", "budget-a", null, "APPROVED", null),
+                new MetricGoalVO(6L, "REV", "2026-12", null, BigDecimal.valueOf(100), "CNY", "budget-b", null, "APPROVED", null)));
 
         var comparison = service.resolve(1L, "manufacturing", "REV", "v1",
                 "sum(revenue)", "CNY", "2026-12", "ALL", null,

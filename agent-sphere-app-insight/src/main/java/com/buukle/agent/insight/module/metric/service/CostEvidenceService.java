@@ -8,12 +8,9 @@ import com.buukle.agent.insight.module.datasource.dto.ImportSourceVO;
 import com.buukle.agent.insight.module.metric.dto.CostRowsVO;
 import com.buukle.agent.insight.security.dto.AsClaims;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
-import java.util.List;
 
 /** Resolve the ledger through the frozen result. Clients cannot select independent source versions. */
 @Service
@@ -24,14 +21,8 @@ public class CostEvidenceService {
     private final DatasetService datasets;
     private final ManufacturingCostService costs;
 
-    @Value("${insight.security.cost-detail-roles:}")
-    private List<String> detailRoles = List.of();
-
     @Transactional(readOnly = true)
     public CostRowsVO rows(AsClaims claims, Long resultId, int page, int size) {
-        if (claims.userId() == null || claims.roles().stream().filter(StringUtils::hasText).noneMatch(detailRoles::contains)) {
-            throw new SecurityException("cost detail not authorized");
-        }
         if (page < 1 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("invalid cost detail page");
         }

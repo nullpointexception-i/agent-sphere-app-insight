@@ -47,11 +47,7 @@ mybatis-plus:
 
 insight:
   security:
-    cost-detail-roles: ${INSIGHT_COST_DETAIL_ROLES:}
-    expense-detail-roles: ${INSIGHT_EXPENSE_DETAIL_ROLES:}
-    after-sales-detail-roles: ${INSIGHT_AFTER_SALES_DETAIL_ROLES:}
     write-roles: ${INSIGHT_WRITE_ROLES:ADMIN,TENANT_ADMIN,ANALYST,USER}
-    order-detail-roles: ${INSIGHT_ORDER_DETAIL_ROLES:}
   as:
     base-url: ${AS_BASE_URL:http://localhost:8080}
     service-token: ${AS_SERVICE_TOKEN:dev-service-token}

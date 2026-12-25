@@ -1,0 +1,121 @@
+# Topic analysis tabs: KPI metrics (with drill keys) and a list of typed charts.
+# Chart types: bar / donut / dualbar (comparePrior) / heatmap / waterfall / compare / line /
+# stackedbar / composedonut / contrib / oee / capacity / planbar / abnormal / efficiency /
+# otif / pricediff / monthbar / claimshare / fpyrank / defectbar / stockbar / sign /
+# duebar / cashbar.
+topics:
+  - key: sales
+    name: 销售与订单
+    kpis:
+      - {code: REV, drill: gm-cur}
+      - {code: NEW, drill: orders-10}
+      - {code: GM, drill: gm-cur}
+      - {code: BACKLOG, drill: orders-10}
+    minis:
+      - {code: ledger-6, drill: orders-10}
+      - {code: ledger-7, drill: orders-10}
+      - {code: ledger-8, drill: flow-4}
+      - {code: ledger-11, drill: gm-cur}
+      - {code: ledger-12, drill: gm-cur}
+    charts:
+      - {type: compare, title: 签收收入与目标对比, code: REV, drill: gm-cur}
+      - {type: dualbar, title: 客户签收收入, sheet: 订单贡献核算, groupField: 客户编码, valueField: 净收入_元, monthColumn: 期间, drill: gm-cur, comparePrior: true, joinCustomer: true, note: 万元 · 左为上月，右为本月，按签收月}
+      - {type: donut, title: 新接订单结构, sheet: 销售订单明细, groupField: 客户编码, valueField: 订单金额_元, monthColumn: 期间, drill: orders-10, note: 按下单月 · 不含已取消订单}
+      - {type: line, title: 有效新接订单额, code: NEW, window: 5, drill: orders-10, note: 万元 · 按下单月归集}
+  - key: profit
+    name: 盈利与成本
+    kpis:
+      - {code: GMR, drill: gm-cur}
+      - {code: GM, drill: gm-cur}
+      - {code: COGS, drill: uc-all}
+      - {code: OP, drill: op-decomp}
+      - {code: UNIT_MFG, drill: uc-all}
+    minis:
+      - {code: ledger-3, drill: fee-18}
+      - {code: ledger-4, drill: fee-18}
+      - {code: ledger-13, drill: op-decomp}
+    charts:
+      - {type: waterfall, title: 毛利为什么变化, sheet: 订单贡献核算, drill: gm-cur, note: 万元 · 绿色增加，橙色减少，蓝色为两期毛利}
+      - {type: stackedbar, title: 产品单位制造成本, drill: uc-all, note: 元/台 · 同一产品按合格产量加权}
+      - {type: composedonut, title: 每一元收入的去向, codes: [COGS, ledger-3, ADMIN, RD_COST, OP], drill: op-decomp, note: 万元 · 成本、费用与经营利润合计为签收净收入}
+      - {type: contrib, title: 客户毛利与订单贡献, drill: contrib-C001, note: 万元 · 毛利扣除渠道与履约费用得到订单贡献}
+      - {type: heatmap, title: 各客户的产品毛利率, drill: gm-cur, drillPrefix: hm, note: 同一客户、同一产品的签收毛利合计 ÷ 签收净收入合计 · 点击查看两期订单}
+  - key: production
+    name: 生产与效率
+    kpis:
+      - {code: OEE, drill: oee-all, basis: oee}
+      - {code: MFG_OUTPUT, drill: plan-all}
+      - {code: WAIT_HOURS, drill: wait-4}
+      - {code: PLAN_RATE, drill: plan-all, basis: plan}
+      - {code: BOTTLENECK, drill: load-L01-q, basis: bottleneck}
+    charts:
+      - {type: oee, title: 设备综合效率（OEE）, drill: oee-all, drillPrefix: oee, note: 按效率从低到高排列 · 综合效率 = 可用率 × 性能效率 × 质量率}
+      - {type: capacity, title: 各工序产能使用率, drill: load-L01-q, drillPrefix: load, note: 模拟工位 · 需求工时 ÷ 可用工时，竖线表示满负荷}
+      - {type: planbar, title: 各产线计划与完工, sheet: 生产工单与成本, groupField: 产线编码, valueField: 最终合格产量_台, numField: 计划数量_台, monthColumn: 期间, drill: plan-all, drillPrefix: plan, note: 台 · 按完工工单统计，左右分别为计划和合格产量}
+      - {type: abnormal, title: 各产线异常工时, drill: wait-4, drillPrefix: abn, colLabels: {缺料等待: 待料, 赶工加班: 加班, 质量返工: 返工}, totalLabel: 合计, note: 小时 · 按原因拆分，颜色越深表示用时越多}
+      - {type: efficiency, title: 产线人工效率, drill: plan-all, drillPrefix: eff, note: 标准工时 ÷ 实际工时（含加班） · 100% 表示实际用时与标准相同}
+  - key: procurement
+    name: 采购与供应
+    kpis:
+      - {code: SUP_OTD, drill: otif-V002, basis: supplierOtif}
+      - {code: WAIT_HOURS, drill: wait-4, name: 缺料等待, basis: momDelta}
+      - {code: SHORT_QTY, drill: short-all, basis: limitation}
+      - {code: PPV, drill: price-V001, basis: priceTone}
+    charts:
+      - {type: otif, title: 供应商准交率, drill: otif-V002, drillPrefix: otif, note: 按承诺月统计 · 按期足量验收行数 / 到期采购行数}
+      - {type: pricediff, title: 各供应商采购价差, drill: price-V001, drillPrefix: price, note: （采购净单价 − 参考单价）× 验收数量 · 元}
+      - {type: monthbar, title: 缺料等待工时, code: WAIT_HOURS, window: 5, drill: wait-4, drillPrefix: wait, note: 小时 · 按发生月}
+      - {type: donut, title: 缺料构成, sheet: 缺料齐套跟踪, groupField: 订单行编码, valueField: 缺口数量_件, monthColumn: 要求到料日期, drill: short-all, unit: 件, note: M0202 · 蒸烤一体机S60控制总成 · 按订单行拆分（件）}
+  - key: quality
+    name: 质量管理
+    kpis:
+      - {code: CLAIM_LOSS, drill: claim-all, basis: claimFee}
+      - {code: FPY, drill: fpy-all, basis: fpyBasis}
+      - {code: REWORK_LABOR, drill: loss-in, basis: momDelta}
+      - {code: SCRAP, drill: fpy-all, basis: scrapRate}
+      - {code: FAIL_RATE, drill: loss-in, basis: failCost}
+    charts:
+      - {type: claimshare, title: 客户索赔占售后费的比例, drill: claim-all, drillPrefix: claim, note: 按核定月归集 · 核准索赔已包含在售后费中}
+      - {type: donut, title: 质量损失构成, sheet: 质量损失率依据, groupField: 类别, valueField: 金额, monthColumn: 业务月, drill: loss-in, unit: 元, colors: ['#1677ff', '#fa8c16'], groupOrder: [内部失败, 外部失败], note: 元 · 不含预防和鉴定费}
+      - {type: defectbar, title: 产品首检不良量, sheet: 制程与成品检验, groupField: 产品编码, valueField: 首次不良数量_台, monthColumn: 检验日期, drill: fpy-all, drillPrefix: def, note: 台 · 按不良数量从高到低排列}
+      - {type: fpyrank, title: 产品首次合格率, drill: fpy-all, drillPrefix: fpy, note: 按首次合格率从低到高排列 · 合格台数 / 投检台数}
+      - {type: line, title: 首检不良率变化, code: FPY, window: 5, complement: true, unit: '%', drill: qctrend-4, drillPrefix: qctrend, note: '% · 按投检量加权'}
+  - key: inventory
+    name: 库存与交付
+    kpis:
+      - {code: DUE_LINE_OTIF, drill: otif-4, basis: deliveryOtif, name: 按时足量率}
+      - {code: INV, drill: stock-4, basis: momDelta}
+      - {code: ledger-9, drill: stock-4, basis: prior}
+      - {code: SLOW_RATE, drill: stock-4, basis: slowAmount}
+    minis:
+      - {code: ledger-10, drill: pick-all}
+    charts:
+      - {type: otifmonth, title: 按时足量交付率, window: 5, drill: otif-4, drillPrefix: otif, note: 按承诺月统计 · 达标订单行数 / 到期订单行数}
+      - {type: stockbar, title: 月末库存与呆滞金额, window: 5, drill: stock-4, drillPrefix: stock, note: 万元 · 月末库存包含呆滞金额，按批次需求复核结果认定}
+      - {type: sign, title: 各产品按期签收量, drill: sign-P002, drillPrefix: sign, note: 台 · 按承诺月统计，未按期数量含后续补签}
+  - key: cash
+    name: 资金与回款
+    kpis:
+      - {code: PAID, drill: flow-4, basis: momDelta}
+      - {code: AR_OVERDUE, drill: overdue-C001, basis: momDelta}
+      - {code: AR, drill: overdue-C001, basis: ar}
+      - {code: OVERDUE_RATE, drill: aging-3160, basis: overdue}
+      - {code: DUE_CASH, drill: due-C002, basis: due}
+    charts:
+      - {type: dualbar, title: 客户逾期余额, sheet: 月末应收账龄, groupField: 客户编码, valueField: 逾期余额_元, monthColumn: 期间, drill: overdue-C001, drillPrefix: overdue, comparePrior: true, note: 万元 · 对比上月末和本月末，差额为本月减上月}
+      - {type: duebar, title: 到期应收与按期核销, sheet: 到期应收回款率依据, groupField: 客户编码, valueField: 按期核销, numField: 应收原额, monthColumn: 业务月, drill: due-C002, drillPrefix: due, note: 万元 · 竖线为到期原额，按到期月归集}
+      - {type: donut, title: 逾期账龄结构, sheet: 月末应收账龄, groupField: 账龄分组, valueField: 逾期余额_元, monthColumn: 期间, drill: aging-3160, colors: ['#fa8c16', '#faad14'], groupOrder: [逾期31-60天, 逾期1-30天], note: 按月末逾期金额}
+      - {type: cashbar, title: 实际回款与现金支出, code: PAID, window: 5, sheet: 现金收支流水, valueField: 流出_元, monthColumn: 期间, drill: flow-4, drillPrefix: flow, note: 万元 · 演示期现金流入均为销售回款，按入账月统计}
+      - {type: line, title: 月末现金余额, code: CASH, window: 5, wide: true, drill: bal-4, drillPrefix: bal, note: 万元 · 月末时点}
+  - key: rd
+    name: 研发与创新
+    kpis:
+      - {code: TRIAL_CONV, drill: trial-conv, basis: trialConv}
+      - {code: RD_COST, drill: rd-4, basis: momDelta, name: 研发投入}
+      - {code: RD_PROJECTS, drill: rd-4, basis: rdProjects, name: 本月投入项目}
+      - {code: RD_QTD, drill: rd-4, basis: rdQtd}
+      - {code: RD_ONTIME, drill: rdplan-all, basis: rdOtime}
+    charts:
+      - {type: donut, title: 试产批次去向, sheet: 试产最终合格数量依据, groupField: 已转量产, monthColumn: 业务月, drill: trial-conv, countRows: true, unit: 批, groupOrder: ['1', '0'], groupLabels: {'1': 已转量产, '0': 试产中}, note: 按月末状态 · 55 / 60 台最终合格}
+      - {type: rdplan, title: 研发项目放行进度, drill: rdplan-all, drillPrefix: rdplan, note: 按计划放行月归集 · 点击项目查看试产批次}
+      - {type: monthbar, title: 研发投入变化, code: RD_COST, window: 5, drill: rd-4, drillPrefix: rd, unit: 元, wide: true, note: 万元}

@@ -15,13 +15,11 @@ jest.mock('@umijs/max', () => ({
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { request } from '@umijs/max';
+import { LedgerTopicsPanel } from '@/components/ledger/LedgerTopicsPanel';
 import { ReportEvidence } from '@/components/MetricEvidence';
-import { PeriodProvider } from '@/context/PeriodContext';
-import MetricsPage from '@/pages/metrics';
 
 const period = '2026-11';
 const asOf = '2026-11-01';
-const release = { id: 13, version: '2026-11-v1', asOf };
 const margin = {
   id: 45, period, asOf, datasetVersionId: 13, packCode: 'manufacturing',
   metricCode: 'GROSS_MARGIN', metricVersion: '1.0.0', scopeType: 'ALL',
@@ -59,42 +57,47 @@ beforeAll(() => {
   window.getComputedStyle = (element) => compute(element);
 });
 
-it('runs gross margin on the reviewed month and reveals only the original cost worksheet on demand', async () => {
-  request.mockImplementation(async (url, options) => {
-    if (url.endsWith('/datasets/periods')) return { data: { periods: [period], latest: period,
-      items: [{ period, asOf, datasetVersionId: 13, versions: [release] }] } };
-    if (url.endsWith('/pack-metrics/definitions')) return { data: [{
-      code: 'GROSS_MARGIN', name: '毛利率', unit: 'RATIO', version: '1.0.0', formula: margin.formulaSnapshot,
-    }] };
-    if (url.endsWith('/pack-metrics/GROSS_MARGIN/execute') && options.params.datasetVersionId === 13
-        && options.params.period === period) return { data: margin };
-    if (url.endsWith('/pack-metrics/results/45')) return { data: margin };
-    if (url.endsWith('/pack-metrics/results/45/cost-rows')) return { data: ledger };
-    if (url.endsWith('/state')) return { data: { available: true } };
-    if (url.endsWith('/series')) return { data: { points: [] } };
-    return { data: [] };
+it('opens gross margin with its formula and the original cost worksheet rows', async () => {
+  const costTopic = {
+    key: 'profit',
+    name: '利润表现',
+    kpis: [{
+      code: 'GROSS_MARGIN', name: '毛利率', value: 0.225626, unit: '比例', status: 'COMPUTED',
+      priorValue: 0.2, direction: 'U', drill: 'cost-detail', basisKind: null,
+      basisA: null, basisB: null, basisName: null, basisC: null,
+    }],
+    minis: [],
+    charts: [],
+  };
+  const drill = {
+    key: 'cost-detail',
+    title: '毛利率计算依据',
+    formula: '毛利率 = (营业收入 − 直接成本) ÷ 营业收入',
+    columns: ['产品编号', '产品', '来源', '材料成本_元', '人工成本_元', '制造费用_元'],
+    rows: [
+      { 产品编号: 'Part-5', 产品: '执行器', 来源: 'factory.xlsx / Factory', 材料成本_元: '4500', 人工成本_元: '500', 制造费用_元: '1500' },
+      { 产品编号: 'Part-6', 产品: '控制器', 来源: 'factory.xlsx / Factory', 材料成本_元: '6296', 人工成本_元: '810', 制造费用_元: '1446' },
+    ],
+    rowCount: 2,
+  };
+  request.mockImplementation(async (url) => {
+    if (url.endsWith('/ledger/topics')) return { data: [costTopic] };
+    if (url.endsWith('/metric-goals')) return { data: [] };
+    if (url.endsWith('/ledger/drill/cost-detail')) return { data: drill };
+    throw new Error(`Unexpected request: ${url}`);
   });
-  render(<PeriodProvider><MetricsPage /></PeriodProvider>);
+
+  render(<LedgerTopicsPanel token="reviewer" period={period} />);
   fireEvent.click(await screen.findByText('毛利率'));
-  const drawer = within(await screen.findByRole('dialog'));
-  fireEvent.click(await drawer.findByRole('button', { name: /执\s*行/ }));
-  expect((await screen.findAllByText('22.56%')).length).toBeGreaterThan(0);
-  expect(await screen.findByText('营业收入（去税取整）: 61,407 元')).toBeTruthy();
-  expect(screen.getByText('直接成本: 47,552 元')).toBeTruthy();
-  expect(screen.getByText('材料成本: 33,296 元')).toBeTruthy();
-  expect(screen.getByText('人工成本: 3,810 元')).toBeTruthy();
-  expect(screen.getByText('制造费用: 10,446 元')).toBeTruthy();
-  expect(screen.getByText('#11')).toBeTruthy();
-  expect(screen.getByText('#12')).toBeTruthy();
-  expect(screen.getByText('sales.xlsx')).toBeTruthy();
-  expect(screen.queryByText('Part-6')).toBeNull();
-  fireEvent.click(drawer.getByRole('button', { name: '查看料工费明细' }));
-  expect(await screen.findByText('Part-6')).toBeTruthy();
-  expect(screen.getByText(/factory.xlsx.*Factory/)).toBeTruthy();
-  expect(screen.getByText('9')).toBeTruthy();
-  expect(screen.getByText('6,296')).toBeTruthy();
-  expect(screen.getByText('810')).toBeTruthy();
-  expect(screen.getByText('1,446')).toBeTruthy();
+
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByText(drill.formula)).toBeTruthy();
+  expect(dialog.getAllByText('factory.xlsx / Factory')).toHaveLength(2);
+  expect(dialog.getByText('Part-6')).toBeTruthy();
+  expect(dialog.getByText('6,296.00')).toBeTruthy();
+  expect(dialog.getByText('810.00')).toBeTruthy();
+  expect(dialog.getByText('1,446.00')).toBeTruthy();
+  expect(dialog.getByText('共 2 条记录')).toBeTruthy();
 });
 
 it.each([
