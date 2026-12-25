@@ -1,0 +1,1291 @@
+# Named read-only drills into ledger sheets. monthColumn attributes rows to the business month.
+drills:
+  - key: orders-10
+    sheet: 销售订单明细
+    title: 有效新接订单额
+    formula: 按下单月统计有效订单，剔除已取消行。
+    monthColumn: 期间
+    filter: exclude_cancelled
+    columns: [订单行编码, 下单日期, 客户编码, 产品编码, 数量_台, 订单金额_元, 订单状态]
+  - key: cust-C001
+    sheet: 订单贡献核算
+    title: 客户签收收入 · 华东经销商
+    formula: 按签收月汇总订单行净收入，明细含上月与本月。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: gm-cur
+    sheet: 订单贡献核算
+    title: 签收订单毛利
+    formula: 毛利 = 净收入 − 销售成本，按签收期间同订单行范围汇总。
+    monthColumn: 期间
+    columns: [订单行编码, 产品编码, 净收入_元, 销售成本_元, 毛利_元]
+  - key: uc-all
+    sheet: 生产工单与成本
+    title: 单位制造成本
+    formula: 完工工单实际材料、人工及制造费用合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: op-decomp
+    sheet: 订单贡献核算
+    title: 经营利润分解
+    formula: 经营利润 = 订单贡献 − 管理费用 − 研发费用。
+    monthColumn: 期间
+    columns: [订单行编码, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: oee-all
+    sheet: 设备 OEE依据
+    title: 设备综合效率 OEE
+    formula: 综合效率 = 良品理想小时合计 ÷ 计划小时合计。
+    monthColumn: 业务月
+    columns: [设备编码, 产线编码, 计划小时, 运行小时, 理论小时, 良品理想小时, 维修小时, 换模分钟]
+  - key: plan-all
+    sheet: 生产工单与成本
+    title: 各产线计划与完工
+    formula: 按完工工单统计计划数量与最终合格产量。
+    monthColumn: 期间
+    columns: [生产工单号, 产线编码, 计划数量_台, 最终合格产量_台]
+  - key: wait-0
+    sheet: 异常工时
+    title: 缺料等待工时
+    formula: 按发生日期归集缺料等待工时，不能用加班冲抵。
+    monthColumn: 发生日期
+    filter: shortage_wait
+    monthOffset: -4
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时, 工时成本_元]
+  - key: wait-1
+    sheet: 异常工时
+    title: 缺料等待工时
+    formula: 按发生日期归集缺料等待工时，不能用加班冲抵。
+    monthColumn: 发生日期
+    filter: shortage_wait
+    monthOffset: -3
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时, 工时成本_元]
+  - key: wait-2
+    sheet: 异常工时
+    title: 缺料等待工时
+    formula: 按发生日期归集缺料等待工时，不能用加班冲抵。
+    monthColumn: 发生日期
+    filter: shortage_wait
+    monthOffset: -2
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时, 工时成本_元]
+  - key: wait-3
+    sheet: 异常工时
+    title: 缺料等待工时
+    formula: 按发生日期归集缺料等待工时，不能用加班冲抵。
+    monthColumn: 发生日期
+    filter: shortage_wait
+    monthOffset: -1
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时, 工时成本_元]
+  - key: wait-4
+    sheet: 异常工时
+    title: 缺料等待工时
+    formula: 按发生日期归集缺料等待工时，不能用加班冲抵。
+    monthColumn: 发生日期
+    filter: shortage_wait
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时, 工时成本_元]
+  - key: otif-V002
+    sheet: 供应商整体准交率依据
+    title: 供应商准交率 · V002
+    formula: 按承诺月统计，分子为按期足量验收行数，分母为全部到期采购行。准交 1 代表达标。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V002"
+    columns: [供应商编码, 采购订单行编码, 物料编码, 承诺日, 验收日, 约定件数, 接收件数, 准交, 缺料单号, 检验单号, 采购批次编码]
+  - key: price-V001
+    sheet: 采购价格差异额依据
+    title: 采购价格差异 · V001
+    formula: 实际净价减物料参考单价，乘验收件数。按同编码物料比较。正数表示成本增加。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V001"
+    columns: [物料编码, 采购订单行编码, 供应商编码, 验收件数, 参考价, 核算单价, 采购额, 价差额, 取价]
+  - key: short-all
+    sheet: 缺料齐套跟踪
+    title: 登记缺口
+    formula: 按要求到料日归月统计登记缺口数量。
+    monthColumn: 要求到料日期
+    columns: [缺料单号, 生产工单号, 订单行编码, 物料编码, 缺口数量_件, 要求到料日期, 实际到料日期, 说明]
+  - key: claim-all
+    sheet: 售后索赔损失依据
+    title: 售后索赔损失
+    formula: 按核定月汇总核准损失，客诉赔偿按保修工单费用占比分摊。
+    monthColumn: 业务月
+    columns: [索赔单号, 客户编码, 核定日, 维修台数, 核准损失, 其他售后费, 原售后费]
+  - key: fpy-all
+    sheet: 制程与成品检验
+    title: 首次合格率
+    formula: 首次合格数量合计 ÷ 投检数量合计，返工合格不回填。
+    monthColumn: 检验日期
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: loss-in
+    sheet: 质量损失率依据
+    title: 质量损失构成
+    formula: 内部失败与外部失败成本之和 ÷ 签收净收入，排除预防鉴定费用。
+    monthColumn: 业务月
+    filterColumn: 类别
+    filterOp: EQ
+    filterValue: "内部失败"
+    columns: [类别, 子项目, 金额, 成本池]
+  - key: stock-0
+    sheet: 月末库存快照
+    title: 月末库存与呆滞
+    formula: 月末库存包含呆滞金额，按批次需求复核结果认定。
+    monthColumn: 期间
+    monthOffset: -4
+    columns: [期间, 仓库编码, 存货类型, 对象编码, 结存数量, 结存金额_元]
+  - key: stock-1
+    sheet: 月末库存快照
+    title: 月末库存与呆滞
+    formula: 月末库存包含呆滞金额，按批次需求复核结果认定。
+    monthColumn: 期间
+    monthOffset: -3
+    columns: [期间, 仓库编码, 存货类型, 对象编码, 结存数量, 结存金额_元]
+  - key: stock-2
+    sheet: 月末库存快照
+    title: 月末库存与呆滞
+    formula: 月末库存包含呆滞金额，按批次需求复核结果认定。
+    monthColumn: 期间
+    monthOffset: -2
+    columns: [期间, 仓库编码, 存货类型, 对象编码, 结存数量, 结存金额_元]
+  - key: stock-3
+    sheet: 月末库存快照
+    title: 月末库存与呆滞
+    formula: 月末库存包含呆滞金额，按批次需求复核结果认定。
+    monthColumn: 期间
+    monthOffset: -1
+    columns: [期间, 仓库编码, 存货类型, 对象编码, 结存数量, 结存金额_元]
+  - key: stock-4
+    sheet: 月末库存快照
+    title: 月末库存与呆滞
+    formula: 月末库存包含呆滞金额，按批次需求复核结果认定。
+    monthColumn: 期间
+    columns: [期间, 仓库编码, 存货类型, 对象编码, 结存数量, 结存金额_元]
+  - key: otif-0
+    sheet: 发货签收与物流费
+    title: 按时足量交付率
+    formula: 按承诺日归属，比较按期签收量与订货量。
+    monthColumn: 承诺签收日期
+    monthOffset: -4
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: otif-1
+    sheet: 发货签收与物流费
+    title: 按时足量交付率
+    formula: 按承诺日归属，比较按期签收量与订货量。
+    monthColumn: 承诺签收日期
+    monthOffset: -3
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: otif-2
+    sheet: 发货签收与物流费
+    title: 按时足量交付率
+    formula: 按承诺日归属，比较按期签收量与订货量。
+    monthColumn: 承诺签收日期
+    monthOffset: -2
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: otif-3
+    sheet: 发货签收与物流费
+    title: 按时足量交付率
+    formula: 按承诺日归属，比较按期签收量与订货量。
+    monthColumn: 承诺签收日期
+    monthOffset: -1
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: otif-4
+    sheet: 发货签收与物流费
+    title: 按时足量交付率
+    formula: 按承诺日归属，比较按期签收量与订货量。
+    monthColumn: 承诺签收日期
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: overdue-C001
+    sheet: 月末应收账龄
+    title: 客户逾期余额
+    formula: 月末快照，到期日早于快照日且余额为正计逾期。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [应收记录编码, 客户编码, 到期日期, 应收原额_元, 期末余额_元, 逾期天数, 账龄分组, 逾期余额_元]
+  - key: due-C002
+    sheet: 到期应收回款率依据
+    title: 到期应收与按期核销
+    formula: 当月到期且到期日内核销金额 ÷ 当月到期原额，含提前核销。
+    monthColumn: 业务月
+    columns: [订单行编码, 客户编码, 到期日, 应收原额, 按期核销, 核销日]
+  - key: aging-3160
+    sheet: 月末应收账龄
+    title: 逾期账龄结构
+    formula: 按月末逾期金额的账龄分组汇总。
+    monthColumn: 期间
+    columns: [应收记录编码, 客户编码, 逾期天数, 账龄分组, 逾期余额_元]
+  - key: flow-4
+    sheet: 现金收支流水
+    title: 实际回款与现金支出
+    formula: 流入 − 流出 = 净变动，按入账月统计。
+    monthColumn: 期间
+    columns: [收支编码, 日期, 业务类型, 关联单号, 流入_元, 流出_元, 活动类别]
+  - key: bal-4
+    sheet: 月度现金滚动
+    title: 月末现金余额
+    formula: 期初现金 + 流入 − 流出 = 期末现金。
+    monthColumn: 期间
+    columns: [期间, 期初现金_元, 流入_元, 流出_元, 期末现金_元]
+  - key: trial-conv
+    sheet: 试产最终合格数量依据
+    title: 试产批次去向
+    formula: 月末前放行且有首月量产验证投检才计为转化。
+    monthColumn: 业务月
+    filterColumn: 已转量产
+    filterOp: EQ
+    filterValue: "1"
+    columns: [试产批次, 研发项目编码, 产品编码, 试产数量_台, 最终合格数_台, 结论, 放行日, 量产验证投检, 已转量产]
+  - key: rd-4
+    sheet: 研发项目月度投入
+    title: 研发投入
+    formula: 按期间汇总项目投入，区分资本化与费用化。
+    monthColumn: 期间
+    columns: [研发项目编码, 产品编码, 投入_元, 工作内容, 会计处理, 部门编码]
+  - key: rdplan-0
+    sheet: 研发里程碑按期达成率依据
+    title: 研发项目放行进度
+    formula: 按原计划放行月归集，按期放行数 ÷ 当月到期数。
+    monthColumn: 业务月
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P001"
+    columns: [试产批次, 研发项目编码, 产品编码, 计划放行日, 实际放行日, 按期]
+  - key: fee-18
+    sheet: 订单贡献核算
+    title: 渠道与履约费用
+    formula: 平台费 + 推广费 + 普通运费 + 加急运费 + 售后费。
+    monthColumn: 期间
+    columns: [订单行编码, 平台费_元, 推广费_元, 普通运费_元, 加急运费_元, 售后费_元]
+  - key: cust-C002
+    sheet: 订单贡献核算
+    title: 客户签收收入 · 直营商城
+    formula: 按签收月汇总订单行净收入，明细含上月与本月。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: cust-C003
+    sheet: 订单贡献核算
+    title: 客户签收收入 · 折扣渠道商
+    formula: 按签收月汇总订单行净收入，明细含上月与本月。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: gm-prev
+    sheet: 订单贡献核算
+    title: 上期毛利
+    formula: 上期签收毛利，按签收期间同订单行范围汇总。
+    monthColumn: 期间
+    columns: [订单行编码, 产品编码, 净收入_元, 销售成本_元, 毛利_元]
+  - key: gm-mat
+    sheet: 订单贡献核算
+    title: 毛利变动 · 材料
+    formula: 材料成本变动对毛利的影响，联查两期工单成本。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 产品编码, 期间, 材料成本_元, 净收入_元, 毛利_元]
+  - key: gm-labor
+    sheet: 订单贡献核算
+    title: 毛利变动 · 人工
+    formula: 人工成本变动对毛利的影响。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 产品编码, 期间, 人工成本_元, 净收入_元, 毛利_元]
+  - key: gm-oh
+    sheet: 订单贡献核算
+    title: 毛利变动 · 制造费用
+    formula: 制造费用变动对毛利的影响。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 产品编码, 期间, 制造费用_元, 净收入_元, 毛利_元]
+  - key: contrib-C001
+    sheet: 订单贡献核算
+    title: 客户毛利与订单贡献 · 华东经销商
+    formula: 订单贡献 = 毛利 − 渠道与履约费用（平台＋推广＋普通运费＋加急＋售后）。
+    monthColumn: 期间
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    columns: [订单行编码, 产品编码, 毛利_元, 平台费_元, 推广费_元, 普通运费_元, 加急运费_元, 售后费_元, 订单贡献_元]
+  - key: contrib-C002
+    sheet: 订单贡献核算
+    title: 客户毛利与订单贡献 · 直营商城
+    formula: 订单贡献 = 毛利 − 渠道与履约费用（平台＋推广＋普通运费＋加急＋售后）。
+    monthColumn: 期间
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    columns: [订单行编码, 产品编码, 毛利_元, 平台费_元, 推广费_元, 普通运费_元, 加急运费_元, 售后费_元, 订单贡献_元]
+  - key: contrib-C003
+    sheet: 订单贡献核算
+    title: 客户毛利与订单贡献 · 折扣渠道商
+    formula: 订单贡献 = 毛利 − 渠道与履约费用（平台＋推广＋普通运费＋加急＋售后）。
+    monthColumn: 期间
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    columns: [订单行编码, 产品编码, 毛利_元, 平台费_元, 推广费_元, 普通运费_元, 加急运费_元, 售后费_元, 订单贡献_元]
+  - key: hm-P001-C001
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C001 × P001 洗碗机D12
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P001
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P001-C002
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C002 × P001 洗碗机D12
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P001
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P001-C003
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C003 × P001 洗碗机D12
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P001
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P002-C001
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C001 × P002 蒸烤一体机S60
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P002
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P002-C002
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C002 × P002 蒸烤一体机S60
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P002
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P002-C003
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C003 × P002 蒸烤一体机S60
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P002
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P003-C001
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C001 × P003 65寸电视T65
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P003
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P003-C002
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C002 × P003 65寸电视T65
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P003
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P003-C003
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C003 × P003 65寸电视T65
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P003
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P004-C001
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C001 × P004 洗衣机W10
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P004
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P004-C002
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C002 × P004 洗衣机W10
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P004
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P004-C003
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C003 × P004 洗衣机W10
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P004
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P005-C001
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C001 × P005 空气炸锅A6
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P005
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P005-C002
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C002 × P005 空气炸锅A6
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P005
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P005-C003
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C003 × P005 空气炸锅A6
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P005
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P006-C001
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C001 × P006 净水器R8
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P006
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C001
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P006-C002
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C002 × P006 净水器R8
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P006
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C002
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: hm-P006-C003
+    sheet: 订单贡献核算
+    title: 各客户的产品毛利率 · C003 × P006 净水器R8
+    formula: 订单毛利率 = 签收毛利 ÷ 签收净收入，本月与上月订单行对照。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: P006
+    joinSheet: 销售订单明细
+    joinOn: 订单行编码
+    joinFilterColumn: 客户编码
+    joinFilterValue: C003
+    priorMonth: true
+    columns: [订单行编码, 期间, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元, 订单贡献_元]
+  - key: loss-out
+    sheet: 质量损失率依据
+    title: 质量损失 · 外部失败
+    formula: 外部失败成本，客诉赔偿只计一次。
+    monthColumn: 业务月
+    filterColumn: 类别
+    filterOp: EQ
+    filterValue: "外部失败"
+    columns: [类别, 子项目, 金额, 成本池]
+  - key: claim-C001
+    sheet: 售后索赔损失依据
+    title: 客户索赔 · 华东经销商
+    formula: 按核定月，客诉赔偿按保修工单费用占比分摊。
+    monthColumn: 业务月
+    columns: [索赔单号, 客户编码, 核定日, 核准损失, 其他售后费, 原售后费]
+  - key: fpy-P003
+    sheet: 制程与成品检验
+    title: 产品首次合格率 · 65寸电视T65
+    formula: 首次合格数量 ÷ 投检数量，返工合格不回填。
+    monthColumn: 检验日期
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台]
+  - key: overdue-C002
+    sheet: 月末应收账龄
+    title: 客户逾期余额 · 直营商城
+    formula: 月末快照逾期余额。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [应收记录编码, 客户编码, 到期日期, 期末余额_元, 逾期天数, 账龄分组, 逾期余额_元]
+  - key: overdue-C003
+    sheet: 月末应收账龄
+    title: 客户逾期余额 · 折扣渠道商
+    formula: 月末快照逾期余额。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [应收记录编码, 客户编码, 到期日期, 期末余额_元, 逾期天数, 账龄分组, 逾期余额_元]
+  - key: aging-130
+    sheet: 月末应收账龄
+    title: 逾期账龄 · 1-30天
+    formula: 按月末逾期金额的账龄分组汇总。
+    monthColumn: 期间
+    filterColumn: 账龄分组
+    filterOp: EQ
+    filterValue: 逾期1-30天
+    columns: [应收记录编码, 客户编码, 逾期天数, 账龄分组, 逾期余额_元]
+  - key: due-C001
+    sheet: 到期应收回款率依据
+    title: 到期应收与按期核销 · 华东经销商
+    formula: 当月到期且到期日内核销金额 ÷ 当月到期原额。
+    monthColumn: 业务月
+    columns: [订单行编码, 客户编码, 到期日, 应收原额, 按期核销, 核销日]
+  - key: trial-ing
+    sheet: 试产最终合格数量依据
+    title: 试产中批次
+    formula: 月末尚未转量产的验证批次。
+    monthColumn: 业务月
+    filterColumn: 已转量产
+    filterOp: EQ
+    filterValue: "0"
+    columns: [试产批次, 研发项目编码, 产品编码, 试产数量_台, 最终合格数_台, 结论, 放行日, 已转量产]
+  - key: rdplan-1
+    sheet: 研发里程碑按期达成率依据
+    title: 研发放行 · 蒸烤一体机S60
+    formula: 按原计划放行月归集。
+    monthColumn: 业务月
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P002"
+    columns: [试产批次, 研发项目编码, 产品编码, 计划放行日, 实际放行日, 按期]
+  - key: rdplan-2
+    sheet: 研发里程碑按期达成率依据
+    title: 研发放行 · 65寸电视T65
+    formula: 按原计划放行月归集，未放行计未达。
+    monthColumn: 业务月
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P003"
+    columns: [试产批次, 研发项目编码, 产品编码, 计划放行日, 实际放行日, 按期]
+  - key: otif-V001
+    sheet: 供应商整体准交率依据
+    title: 供应商准交率 · V001
+    formula: 按承诺月统计，分子为按期足量验收行数，分母为全部到期采购行。准交 1 代表达标。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V001"
+    columns: [供应商编码, 采购订单行编码, 物料编码, 承诺日, 验收日, 约定件数, 接收件数, 准交, 缺料单号, 检验单号, 采购批次编码]
+  - key: uc-P001
+    sheet: 生产工单与成本
+    title: 单位制造成本 · P001
+    formula: 完工工单实际料工费合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P001"
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: uc-P002
+    sheet: 生产工单与成本
+    title: 单位制造成本 · P002
+    formula: 完工工单实际料工费合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P002"
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: uc-P003
+    sheet: 生产工单与成本
+    title: 单位制造成本 · P003
+    formula: 完工工单实际料工费合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P003"
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: uc-P004
+    sheet: 生产工单与成本
+    title: 单位制造成本 · P004
+    formula: 完工工单实际料工费合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P004"
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: uc-P005
+    sheet: 生产工单与成本
+    title: 单位制造成本 · P005
+    formula: 完工工单实际料工费合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P005"
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: uc-P006
+    sheet: 生产工单与成本
+    title: 单位制造成本 · P006
+    formula: 完工工单实际料工费合计 ÷ 最终合格产量。
+    monthColumn: 期间
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P006"
+    columns: [生产工单号, 产品编码, 最终合格产量_台, 实际材料成本_元, 实际人工成本_元, 实际制造费用_元, 实际总成本_元]
+  - key: def-P001
+    sheet: 制程与成品检验
+    title: 产品首检不良量 · P001
+    formula: 按检验月统计首次不良数量。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P001"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: def-P002
+    sheet: 制程与成品检验
+    title: 产品首检不良量 · P002
+    formula: 按检验月统计首次不良数量。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P002"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: def-P003
+    sheet: 制程与成品检验
+    title: 产品首检不良量 · P003
+    formula: 按检验月统计首次不良数量。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P003"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: def-P004
+    sheet: 制程与成品检验
+    title: 产品首检不良量 · P004
+    formula: 按检验月统计首次不良数量。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P004"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: def-P005
+    sheet: 制程与成品检验
+    title: 产品首检不良量 · P005
+    formula: 按检验月统计首次不良数量。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P005"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: def-P006
+    sheet: 制程与成品检验
+    title: 产品首检不良量 · P006
+    formula: 按检验月统计首次不良数量。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P006"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: fpy-P001
+    sheet: 制程与成品检验
+    title: 产品首次合格率 · P001
+    formula: 首次合格数量 ÷ 投检数量，返工合格不回填。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P001"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: fpy-P002
+    sheet: 制程与成品检验
+    title: 产品首次合格率 · P002
+    formula: 首次合格数量 ÷ 投检数量，返工合格不回填。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P002"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: fpy-P004
+    sheet: 制程与成品检验
+    title: 产品首次合格率 · P004
+    formula: 首次合格数量 ÷ 投检数量，返工合格不回填。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P004"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: fpy-P005
+    sheet: 制程与成品检验
+    title: 产品首次合格率 · P005
+    formula: 首次合格数量 ÷ 投检数量，返工合格不回填。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P005"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: fpy-P006
+    sheet: 制程与成品检验
+    title: 产品首次合格率 · P006
+    formula: 首次合格数量 ÷ 投检数量，返工合格不回填。
+    monthColumn: 检验日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P006"
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台]
+  - key: sign-P001
+    sheet: 发货签收与物流费
+    title: 各产品按期签收量 · P001
+    formula: 按承诺月统计按期签收量与订货量。
+    monthColumn: 实际签收日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P001"
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: sign-P002
+    sheet: 发货签收与物流费
+    title: 各产品按期签收量 · P002
+    formula: 按承诺月统计按期签收量与订货量。
+    monthColumn: 实际签收日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P002"
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: sign-P003
+    sheet: 发货签收与物流费
+    title: 各产品按期签收量 · P003
+    formula: 按承诺月统计按期签收量与订货量。
+    monthColumn: 实际签收日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P003"
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: sign-P004
+    sheet: 发货签收与物流费
+    title: 各产品按期签收量 · P004
+    formula: 按承诺月统计按期签收量与订货量。
+    monthColumn: 实际签收日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P004"
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: sign-P005
+    sheet: 发货签收与物流费
+    title: 各产品按期签收量 · P005
+    formula: 按承诺月统计按期签收量与订货量。
+    monthColumn: 实际签收日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P005"
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: sign-P006
+    sheet: 发货签收与物流费
+    title: 各产品按期签收量 · P006
+    formula: 按承诺月统计按期签收量与订货量。
+    monthColumn: 实际签收日期
+    filterColumn: 产品编码
+    filterOp: EQ
+    filterValue: "P006"
+    columns: [交付单号, 订单行编码, 产品编码, 客户编码, 承诺签收日期, 实际签收日期, 交付数量_台]
+  - key: oee-EQ01
+    sheet: 设备 OEE依据
+    title: 设备综合效率 · EQ01
+    formula: 综合效率 = 良品理想小时 ÷ 计划小时。
+    monthColumn: 业务月
+    filterColumn: 设备编码
+    filterOp: EQ
+    filterValue: "EQ01"
+    columns: [设备编码, 产线编码, 计划小时, 运行小时, 理论小时, 良品理想小时, 维修小时, 换模分钟]
+  - key: oee-EQ02
+    sheet: 设备 OEE依据
+    title: 设备综合效率 · EQ02
+    formula: 综合效率 = 良品理想小时 ÷ 计划小时。
+    monthColumn: 业务月
+    filterColumn: 设备编码
+    filterOp: EQ
+    filterValue: "EQ02"
+    columns: [设备编码, 产线编码, 计划小时, 运行小时, 理论小时, 良品理想小时, 维修小时, 换模分钟]
+  - key: oee-EQ03
+    sheet: 设备 OEE依据
+    title: 设备综合效率 · EQ03
+    formula: 综合效率 = 良品理想小时 ÷ 计划小时。
+    monthColumn: 业务月
+    filterColumn: 设备编码
+    filterOp: EQ
+    filterValue: "EQ03"
+    columns: [设备编码, 产线编码, 计划小时, 运行小时, 理论小时, 良品理想小时, 维修小时, 换模分钟]
+  - key: otif-V003
+    sheet: 供应商整体准交率依据
+    title: 供应商准交率 · V003
+    formula: 按承诺月统计，分子为按期足量验收行数，分母为全部到期采购行。准交 1 代表达标。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V003"
+    columns: [供应商编码, 采购订单行编码, 物料编码, 承诺日, 验收日, 约定件数, 接收件数, 准交, 缺料单号, 检验单号, 采购批次编码]
+  - key: otif-V004
+    sheet: 供应商整体准交率依据
+    title: 供应商准交率 · V004
+    formula: 按承诺月统计，分子为按期足量验收行数，分母为全部到期采购行。准交 1 代表达标。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V004"
+    columns: [供应商编码, 采购订单行编码, 物料编码, 承诺日, 验收日, 约定件数, 接收件数, 准交, 缺料单号, 检验单号, 采购批次编码]
+  - key: price-V002
+    sheet: 采购价格差异额依据
+    title: 采购价格差异 · V002
+    formula: 实际净价减物料参考单价，乘验收件数。按同编码物料比较。正数表示成本增加。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V002"
+    columns: [物料编码, 采购订单行编码, 供应商编码, 验收件数, 参考价, 核算单价, 采购额, 价差额, 取价]
+  - key: price-V003
+    sheet: 采购价格差异额依据
+    title: 采购价格差异 · V003
+    formula: 实际净价减物料参考单价，乘验收件数。按同编码物料比较。正数表示成本增加。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V003"
+    columns: [物料编码, 采购订单行编码, 供应商编码, 验收件数, 参考价, 核算单价, 采购额, 价差额, 取价]
+  - key: price-V004
+    sheet: 采购价格差异额依据
+    title: 采购价格差异 · V004
+    formula: 实际净价减物料参考单价，乘验收件数。按同编码物料比较。正数表示成本增加。
+    monthColumn: 业务月
+    filterColumn: 供应商编码
+    filterOp: EQ
+    filterValue: "V004"
+    columns: [物料编码, 采购订单行编码, 供应商编码, 验收件数, 参考价, 核算单价, 采购额, 价差额, 取价]
+  - key: claim-C002
+    sheet: 售后索赔损失依据
+    title: 客户索赔 · C002
+    formula: 按核定月，客诉赔偿按保修工单费用占比分摊。
+    monthColumn: 业务月
+    filterColumn: 客户编码
+    filterOp: EQ
+    filterValue: "C002"
+    columns: [索赔单号, 客户编码, 核定日, 核准损失, 其他售后费, 原售后费]
+  - key: claim-C003
+    sheet: 售后索赔损失依据
+    title: 客户索赔 · C003
+    formula: 按核定月，客诉赔偿按保修工单费用占比分摊。
+    monthColumn: 业务月
+    filterColumn: 客户编码
+    filterOp: EQ
+    filterValue: "C003"
+    columns: [索赔单号, 客户编码, 核定日, 核准损失, 其他售后费, 原售后费]
+  - key: due-C003
+    sheet: 到期应收回款率依据
+    title: 到期应收与按期核销 · 折扣渠道商
+    formula: 当月到期且到期日内核销金额 ÷ 当月到期原额。
+    monthColumn: 业务月
+    filterColumn: 客户编码
+    filterOp: EQ
+    filterValue: "C003"
+    columns: [订单行编码, 客户编码, 到期日, 应收原额, 按期核销, 核销日]
+  - key: load-L01-a
+    sheet: 瓶颈工序负荷率依据
+    title: 工序产能使用率 · L01装配
+    formula: 需求工时 ÷ 可用工时。
+    monthColumn: 业务月
+    filterColumn: 工序
+    filterOp: EQ
+    filterValue: "L01装配"
+    columns: [工序, 需求小时, 可用小时, 负荷百分比, 计划小时]
+  - key: load-L01-q
+    sheet: 瓶颈工序负荷率依据
+    title: 工序产能使用率 · L01检测
+    formula: 需求工时 ÷ 可用工时。
+    monthColumn: 业务月
+    filterColumn: 工序
+    filterOp: EQ
+    filterValue: "L01检测"
+    columns: [工序, 需求小时, 可用小时, 负荷百分比, 计划小时]
+  - key: plan-L01
+    sheet: 生产工单与成本
+    title: 各产线计划与完工 · L01
+    formula: 按完工工单统计计划数量与合格产量。
+    monthColumn: 期间
+    filterColumn: 产线编码
+    filterOp: EQ
+    filterValue: "L01"
+    columns: [生产工单号, 产线编码, 计划数量_台, 最终合格产量_台]
+  - key: eff-L01
+    sheet: 生产工单与成本
+    title: 产线人工效率 · L01
+    formula: 标准工时 ÷ 实际工时（含加班）。
+    monthColumn: 期间
+    filterColumn: 产线编码
+    filterOp: EQ
+    filterValue: "L01"
+    columns: [生产工单号, 产线编码, 标准人工工时_小时, 实际普通工时_小时, 实际加班工时_小时]
+  - key: load-L02-a
+    sheet: 瓶颈工序负荷率依据
+    title: 工序产能使用率 · L02装配
+    formula: 需求工时 ÷ 可用工时。
+    monthColumn: 业务月
+    filterColumn: 工序
+    filterOp: EQ
+    filterValue: "L02装配"
+    columns: [工序, 需求小时, 可用小时, 负荷百分比, 计划小时]
+  - key: load-L02-q
+    sheet: 瓶颈工序负荷率依据
+    title: 工序产能使用率 · L02检测
+    formula: 需求工时 ÷ 可用工时。
+    monthColumn: 业务月
+    filterColumn: 工序
+    filterOp: EQ
+    filterValue: "L02检测"
+    columns: [工序, 需求小时, 可用小时, 负荷百分比, 计划小时]
+  - key: plan-L02
+    sheet: 生产工单与成本
+    title: 各产线计划与完工 · L02
+    formula: 按完工工单统计计划数量与合格产量。
+    monthColumn: 期间
+    filterColumn: 产线编码
+    filterOp: EQ
+    filterValue: "L02"
+    columns: [生产工单号, 产线编码, 计划数量_台, 最终合格产量_台]
+  - key: eff-L02
+    sheet: 生产工单与成本
+    title: 产线人工效率 · L02
+    formula: 标准工时 ÷ 实际工时（含加班）。
+    monthColumn: 期间
+    filterColumn: 产线编码
+    filterOp: EQ
+    filterValue: "L02"
+    columns: [生产工单号, 产线编码, 标准人工工时_小时, 实际普通工时_小时, 实际加班工时_小时]
+  - key: load-L03-a
+    sheet: 瓶颈工序负荷率依据
+    title: 工序产能使用率 · L03装配
+    formula: 需求工时 ÷ 可用工时。
+    monthColumn: 业务月
+    filterColumn: 工序
+    filterOp: EQ
+    filterValue: "L03装配"
+    columns: [工序, 需求小时, 可用小时, 负荷百分比, 计划小时]
+  - key: load-L03-q
+    sheet: 瓶颈工序负荷率依据
+    title: 工序产能使用率 · L03检测
+    formula: 需求工时 ÷ 可用工时。
+    monthColumn: 业务月
+    filterColumn: 工序
+    filterOp: EQ
+    filterValue: "L03检测"
+    columns: [工序, 需求小时, 可用小时, 负荷百分比, 计划小时]
+  - key: plan-L03
+    sheet: 生产工单与成本
+    title: 各产线计划与完工 · L03
+    formula: 按完工工单统计计划数量与合格产量。
+    monthColumn: 期间
+    filterColumn: 产线编码
+    filterOp: EQ
+    filterValue: "L03"
+    columns: [生产工单号, 产线编码, 计划数量_台, 最终合格产量_台]
+  - key: eff-L03
+    sheet: 生产工单与成本
+    title: 产线人工效率 · L03
+    formula: 标准工时 ÷ 实际工时（含加班）。
+    monthColumn: 期间
+    filterColumn: 产线编码
+    filterOp: EQ
+    filterValue: "L03"
+    columns: [生产工单号, 产线编码, 标准人工工时_小时, 实际普通工时_小时, 实际加班工时_小时]
+  - key: short-21
+    sheet: 缺料齐套跟踪
+    title: 缺料构成 · SO202610021-01
+    formula: 仅统计登记缺料数量。
+    monthColumn: 要求到料日期
+    filterColumn: 订单行编码
+    filterOp: EQ
+    filterValue: "SO202610021-01"
+    columns: [缺料单号, 生产工单号, 订单行编码, 物料编码, 缺口数量_件, 要求到料日期, 实际到料日期, 说明]
+  - key: short-22
+    sheet: 缺料齐套跟踪
+    title: 缺料构成 · SO202610022-01
+    formula: 仅统计登记缺料数量。
+    monthColumn: 要求到料日期
+    filterColumn: 订单行编码
+    filterOp: EQ
+    filterValue: "SO202610022-01"
+    columns: [缺料单号, 生产工单号, 订单行编码, 物料编码, 缺口数量_件, 要求到料日期, 实际到料日期, 说明]
+  - key: short-23
+    sheet: 缺料齐套跟踪
+    title: 缺料构成 · SO202610023-01
+    formula: 仅统计登记缺料数量。
+    monthColumn: 要求到料日期
+    filterColumn: 订单行编码
+    filterOp: EQ
+    filterValue: "SO202610023-01"
+    columns: [缺料单号, 生产工单号, 订单行编码, 物料编码, 缺口数量_件, 要求到料日期, 实际到料日期, 说明]
+  - key: gm-qty
+    sheet: 订单贡献核算
+    title: 毛利变动 · 签收量
+    formula: 量差按上期单价计算，联查两期订单。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元]
+  - key: gm-price
+    sheet: 订单贡献核算
+    title: 毛利变动 · 销售单价
+    formula: 价差按本期数量计算，联查两期订单。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元]
+  - key: gm-entry
+    sheet: 订单贡献核算
+    title: 毛利变动 · 新增退出
+    formula: 新增/退出产品的完整毛利。
+    monthColumn: 期间
+    priorMonth: true
+    columns: [订单行编码, 产品编码, 销售数量_台, 净收入_元, 销售成本_元, 毛利_元]
+  - key: pick-all
+    sheet: 出库拣货复核
+    title: 拣货准确率依据
+    formula: 首次复核准确的拣货行 ÷ 全部拣货行，按业务月归集。
+    monthColumn: 业务月
+    columns: [拣货行, 首次复核, 业务月]
+  - key: abn-L01
+    sheet: 异常工时
+    title: 各产线异常工时 · L01
+    formula: 按发生日期归集异常工时，按生产工单归属产线。
+    monthColumn: 发生日期
+    joinSheet: 生产工单与成本
+    joinOn: 生产工单号
+    joinFilterColumn: 产线编码
+    joinFilterValue: L01
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时]
+  - key: abn-L02
+    sheet: 异常工时
+    title: 各产线异常工时 · L02
+    formula: 按发生日期归集异常工时，按生产工单归属产线。
+    monthColumn: 发生日期
+    joinSheet: 生产工单与成本
+    joinOn: 生产工单号
+    joinFilterColumn: 产线编码
+    joinFilterValue: L02
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时]
+  - key: abn-L03
+    sheet: 异常工时
+    title: 各产线异常工时 · L03
+    formula: 按发生日期归集异常工时，按生产工单归属产线。
+    monthColumn: 发生日期
+    joinSheet: 生产工单与成本
+    joinOn: 生产工单号
+    joinFilterColumn: 产线编码
+    joinFilterValue: L03
+    columns: [异常记录编码, 生产工单号, 发生日期, 工时类型, 异常工时_小时]
+  - key: qctrend-0
+    sheet: 制程与成品检验
+    title: 首检不良率变化
+    formula: 首检不良率 · 按检验月份归集投检与首次不良数量。
+    monthColumn: 检验日期
+    monthOffset: -4
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台, 最终合格数量_台]
+  - key: qctrend-1
+    sheet: 制程与成品检验
+    title: 首检不良率变化
+    formula: 首检不良率 · 按检验月份归集投检与首次不良数量。
+    monthColumn: 检验日期
+    monthOffset: -3
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台, 最终合格数量_台]
+  - key: qctrend-2
+    sheet: 制程与成品检验
+    title: 首检不良率变化
+    formula: 首检不良率 · 按检验月份归集投检与首次不良数量。
+    monthColumn: 检验日期
+    monthOffset: -2
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台, 最终合格数量_台]
+  - key: qctrend-3
+    sheet: 制程与成品检验
+    title: 首检不良率变化
+    formula: 首检不良率 · 按检验月份归集投检与首次不良数量。
+    monthColumn: 检验日期
+    monthOffset: -1
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台, 最终合格数量_台]
+  - key: qctrend-4
+    sheet: 制程与成品检验
+    title: 首检不良率变化
+    formula: 首检不良率 · 按检验月份归集投检与首次不良数量。
+    monthColumn: 检验日期
+    monthOffset: 0
+    columns: [检验单号, 生产工单号, 产品编码, 检验日期, 投检数量_台, 首次合格数量_台, 首次不良数量_台, 最终报废数量_台, 最终合格数量_台]
+  - key: flow-0
+    sheet: 现金收支流水
+    title: 实际回款与现金支出
+    formula: 流入 − 流出 = 净变动，按入账月统计。
+    monthColumn: 期间
+    monthOffset: -4
+    columns: [收支编码, 日期, 业务类型, 关联单号, 流入_元, 流出_元, 活动类别]
+  - key: bal-0
+    sheet: 月度现金滚动
+    title: 月末现金余额
+    formula: 期初现金 + 流入 − 流出 = 期末现金。
+    monthColumn: 期间
+    monthOffset: -4
+    columns: [期间, 期初现金_元, 流入_元, 流出_元, 期末现金_元]
+  - key: flow-1
+    sheet: 现金收支流水
+    title: 实际回款与现金支出
+    formula: 流入 − 流出 = 净变动，按入账月统计。
+    monthColumn: 期间
+    monthOffset: -3
+    columns: [收支编码, 日期, 业务类型, 关联单号, 流入_元, 流出_元, 活动类别]
+  - key: bal-1
+    sheet: 月度现金滚动
+    title: 月末现金余额
+    formula: 期初现金 + 流入 − 流出 = 期末现金。
+    monthColumn: 期间
+    monthOffset: -3
+    columns: [期间, 期初现金_元, 流入_元, 流出_元, 期末现金_元]
+  - key: flow-2
+    sheet: 现金收支流水
+    title: 实际回款与现金支出
+    formula: 流入 − 流出 = 净变动，按入账月统计。
+    monthColumn: 期间
+    monthOffset: -2
+    columns: [收支编码, 日期, 业务类型, 关联单号, 流入_元, 流出_元, 活动类别]
+  - key: bal-2
+    sheet: 月度现金滚动
+    title: 月末现金余额
+    formula: 期初现金 + 流入 − 流出 = 期末现金。
+    monthColumn: 期间
+    monthOffset: -2
+    columns: [期间, 期初现金_元, 流入_元, 流出_元, 期末现金_元]
+  - key: flow-3
+    sheet: 现金收支流水
+    title: 实际回款与现金支出
+    formula: 流入 − 流出 = 净变动，按入账月统计。
+    monthColumn: 期间
+    monthOffset: -1
+    columns: [收支编码, 日期, 业务类型, 关联单号, 流入_元, 流出_元, 活动类别]
+  - key: bal-3
+    sheet: 月度现金滚动
+    title: 月末现金余额
+    formula: 期初现金 + 流入 − 流出 = 期末现金。
+    monthColumn: 期间
+    monthOffset: -1
+    columns: [期间, 期初现金_元, 流入_元, 流出_元, 期末现金_元]
+  - key: rdplan-all
+    sheet: 研发里程碑按期达成率依据
+    title: 研发里程碑按期达成率
+    formula: 按原计划放行月归集，按期放行数 ÷ 当月到期数，未放行计未达。
+    monthColumn: 业务月
+    columns: [试产批次, 研发项目编码, 产品编码, 计划放行日, 实际放行日, 按期]
+  - key: rd-0
+    sheet: 研发项目月度投入
+    title: 研发投入
+    formula: 按期间汇总项目投入，区分资本化与费用化。
+    monthColumn: 期间
+    monthOffset: -4
+    columns: [研发项目编码, 产品编码, 投入_元, 工作内容, 会计处理, 部门编码]
+  - key: rd-1
+    sheet: 研发项目月度投入
+    title: 研发投入
+    formula: 按期间汇总项目投入，区分资本化与费用化。
+    monthColumn: 期间
+    monthOffset: -3
+    columns: [研发项目编码, 产品编码, 投入_元, 工作内容, 会计处理, 部门编码]
+  - key: rd-2
+    sheet: 研发项目月度投入
+    title: 研发投入
+    formula: 按期间汇总项目投入，区分资本化与费用化。
+    monthColumn: 期间
+    monthOffset: -2
+    columns: [研发项目编码, 产品编码, 投入_元, 工作内容, 会计处理, 部门编码]
+  - key: rd-3
+    sheet: 研发项目月度投入
+    title: 研发投入
+    formula: 按期间汇总项目投入，区分资本化与费用化。
+    monthColumn: 期间
+    monthOffset: -1
+    columns: [研发项目编码, 产品编码, 投入_元, 工作内容, 会计处理, 部门编码]

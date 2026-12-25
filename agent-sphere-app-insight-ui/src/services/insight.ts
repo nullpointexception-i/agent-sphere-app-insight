@@ -1,14 +1,12 @@
-import { request } from '@umijs/max';
 import { insightApiBase } from '@/shell/runtimeConfig';
 import { api } from './apiClient';
 import type { PublishedVersion } from './monthlyReleaseApi';
 
+export * from './ledgerApi';
 // Domain clients live in sibling modules; re-exports keep existing callers unchanged.
 export * from './monthlyReleaseApi';
-export * from './outlineApi';
-export * from './rankingApi';
-export * from './reportTemplateApi';
-
+export * from './reportApi';
+export * from './reportCatalogApi';
 export interface OverviewMetric {
   code: string;
   unit: string;
@@ -187,48 +185,6 @@ export interface ReportMetricSnapshot {
   comparison?: ReportMetricComparison | null;
 }
 
-export interface ReportItem {
-  id: number;
-  period: string;
-  scope: string;
-  status: string;
-  perspective?: string;
-  datasetVersionId?: number | null;
-  createdByName?: string | null;
-  sectionTitles?: Record<string, string>;
-  datasetVersion?: string;
-  templateId?: number | null;
-  templateName?: string | null;
-  templateVersion?: number | null;
-  sections?: string[] | null;
-  jsonBody?: string;
-  createdAt?: string;
-  reviewStatus?: string | null;
-  reviewedAt?: string | null;
-  publishedAt?: string | null;
-}
-
-export interface ReportChapterReview {
-  section: string;
-  status: string;
-  requiredMetricCodes: string[];
-  missingMetricCodes: string[];
-  reason?: string | null;
-  remediation?: string | null;
-}
-
-export interface ReportReview {
-  reportId: number;
-  generationStatus: string;
-  reviewStatus: string;
-  decision: 'READY' | 'DRAFT_ONLY' | 'PROCESSING' | 'BLOCKED';
-  hasValidFacts: boolean;
-  canSubmitReview: boolean;
-  canPublish: boolean;
-  chapters: ReportChapterReview[];
-  blockingReasons: string[];
-}
-
 export interface ReportMetricReference {
   resultId?: number | null;
   status?: string | null;
@@ -249,27 +205,6 @@ export interface ReportMetricDelta {
     | 'MISSING_VALUE'
     | 'INCOMPARABLE_DEFINITION'
     | null;
-}
-
-export type ReportSummary = Pick<
-  ReportItem,
-  | 'id'
-  | 'period'
-  | 'perspective'
-  | 'templateName'
-  | 'templateVersion'
-  | 'datasetVersion'
-  | 'datasetVersionId'
-  | 'sections'
-  | 'sectionTitles'
->;
-
-export interface ReportCompare {
-  base: ReportSummary;
-  target: ReportSummary;
-  metrics: ReportMetricDelta[];
-  baseFindingCount: number;
-  targetFindingCount: number;
 }
 
 export interface FieldMapping {
@@ -1059,108 +994,6 @@ export function assignFinding(
   );
 }
 
-export const REPORT_HISTORY_LIMIT = 50;
-export type ReportHistoryQuery = {
-  period?: string;
-  perspective?: string;
-  reviewStatus?: string;
-  beforeId?: number;
-};
-
-export function getReports(token: string, query: ReportHistoryQuery = {}) {
-  return api<ReportItem[]>(`${insightApiBase()}/reports`, {
-    method: 'GET',
-    params: query,
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export function createReport(
-  token: string,
-  body: {
-    period: string;
-    datasetVersionId?: number;
-    scope?: string;
-    templateId?: number;
-    sections?: string[];
-    knowledgeIds?: number[];
-    packCode?: string;
-    metricResultIds?: number[];
-  },
-) {
-  return api<ReportItem>(`${insightApiBase()}/reports`, {
-    method: 'POST',
-    data: body,
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export const REPORT_PERSPECTIVES = [
-  'ENTERPRISE',
-  'SALES',
-  'MANUFACTURING',
-] as const;
-
-export interface ReportPerspective {
-  code: (typeof REPORT_PERSPECTIVES)[number];
-  sections: string[];
-}
-
-export async function getReportPerspectives(token: string) {
-  const catalog = await api<ReportPerspective[]>(
-    `${insightApiBase()}/reports/perspectives`,
-    {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-      skipErrorHandler: true,
-    },
-  );
-  return REPORT_PERSPECTIVES.map((code) => {
-    const view = catalog.find((item) => item.code === code);
-    if (
-      !view ||
-      !Array.isArray(view.sections) ||
-      !view.sections.length ||
-      !view.sections.every((item) => typeof item === 'string' && item.trim()) ||
-      new Set(view.sections).size !== view.sections.length
-    ) {
-      throw new Error('Invalid monthly report catalog');
-    }
-    return view;
-  });
-}
-
-export function getReport(token: string, id: number) {
-  return api<ReportItem>(`${insightApiBase()}/reports/${id}`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export function getReportReview(token: string, id: number) {
-  return api<ReportReview>(`${insightApiBase()}/reports/${id}/review`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export function compareReport(
-  token: string,
-  reportId: number,
-  againstId: number,
-) {
-  return api<ReportCompare>(`${insightApiBase()}/reports/${reportId}/compare`, {
-    method: 'GET',
-    params: { againstId },
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
 export interface PageCapability {
   pageKey: string;
   available: boolean;
@@ -1484,30 +1317,6 @@ export function saveMappings(
       skipErrorHandler: true,
     },
   );
-}
-
-export function getReportHtml(token: string, reportId: number) {
-  return request<string>(`${insightApiBase()}/reports/${reportId}/html`, {
-    method: 'GET',
-    responseType: 'text',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export function downloadReportHtml(
-  token: string,
-  reportId: number,
-  reporter?: string,
-) {
-  const name = reporter?.trim();
-  return request<Blob>(`${insightApiBase()}/reports/${reportId}/html`, {
-    method: 'GET',
-    params: name ? { reporter: name } : undefined,
-    responseType: 'blob',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
 }
 
 export function getJobs(token: string, status?: string) {
@@ -2144,11 +1953,11 @@ export interface PackManifestDataset {
 export interface PackReportChapter {
   code: string;
   title: string;
-  description?: string | null;
-  renderer?: string | null;
-  metricCodes?: string[];
-  defaultSelected?: boolean | null;
-  sort?: number | null;
+  description: string;
+  renderer: string;
+  metricCodes: string[];
+  defaultSelected: boolean;
+  sort: number;
 }
 
 export interface PackManifestView {
@@ -2168,15 +1977,6 @@ export interface PackManifestView {
 export function getPackManifest(token: string, packCode: string) {
   return api<PackManifestView>(`${insightApiBase()}/packs/${packCode}`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-    skipErrorHandler: true,
-  });
-}
-
-export function reviewReport(token: string, id: number, status: string) {
-  return api<ReportItem>(`${insightApiBase()}/reports/${id}/review`, {
-    method: 'PATCH',
-    data: { status },
     headers: { Authorization: `Bearer ${token}` },
     skipErrorHandler: true,
   });

@@ -11,8 +11,10 @@ public final class JobTypes {
     public static final String MONTHLY_REPORT = "MONTHLY_REPORT";
     public static final String JDBC_SYNC = "JDBC_SYNC";
     public static final String EXCEL_IMPORT = "EXCEL_IMPORT";
+    // Internal only: triggered by a ledger monthly release, never by generic submission.
+    public static final String METRIC_COMPUTE = "METRIC_COMPUTE";
 
-    public static final Set<String> ALL = Set.of(FINDING_SCAN, REPORT_BUILD, JDBC_SYNC, EXCEL_IMPORT);
+    public static final Set<String> ALL = Set.of(FINDING_SCAN, JDBC_SYNC, EXCEL_IMPORT);
 
     private JobTypes() {
     }

@@ -1,12 +1,7 @@
 import type { ChatTimelineRow } from './chat';
 
 export type ChatRunStatus =
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'waiting'
-  | 'awaiting';
+  'running' | 'completed' | 'failed' | 'cancelled' | 'waiting' | 'awaiting';
 
 export type NormalizedChatEvent =
   | {

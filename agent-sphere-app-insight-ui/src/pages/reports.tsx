@@ -1,23 +1,30 @@
-import { useIntl, useNavigate } from '@umijs/max';
-import type { TableColumnsType } from 'antd';
-import { Button, Space, Tag, Typography } from 'antd';
-import { useState } from 'react';
-import { PageShell } from '@/components/PageShell';
-import { ReportExportButton } from '@/components/ReportExportDialog';
-import { ReportHistory } from '@/components/ReportHistory';
-import { ReportHistoryComparison } from '@/components/ReportHistoryComparison';
-import { ReportHistoryPreview } from '@/components/ReportHistoryPreview';
-import { ReportOutline } from '@/components/ReportOutline';
-import { ReportReviewPanel } from '@/components/ReportReviewPanel';
-import { chapterError, chapterOf } from '@/hooks/useMonthlyReport';
-import { useReportHistory } from '@/hooks/useReportHistory';
+import { useIntl } from '@umijs/max';
 import {
-  getReportReview,
-  type ReportItem,
-  type ReportReview,
-  reviewReport,
+  Alert,
+  Button,
+  Drawer,
+  Empty,
+  List,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+} from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageShell } from '@/components/PageShell';
+import { ReportView } from '@/components/report/ReportView';
+import { ReportConfigCard } from '@/components/reportConfig/ReportConfigCard';
+import { useApiErrorText } from '@/hooks/useApiErrorText';
+import {
+  generateReport,
+  getReport,
+  listReports,
+  retryReport,
 } from '@/services/insight';
+import type { ReportMeta } from '@/services/reportApi';
 import { useShell } from '@/shell/context';
+
+const POLL_MS = 1200;
 
 export default function ReportsPage() {
   const shell = useShell();
@@ -28,165 +35,202 @@ export default function ReportsPage() {
 
 function ReportsWorkspace() {
   const intl = useIntl();
-  const navigate = useNavigate();
   const shell = useShell();
   const token = shell.getToken();
-  const history = useReportHistory(token);
-  const { reports, download } = history;
-  const [detail, setDetail] = useState<ReportItem>();
-  const [reviewTarget, setReviewTarget] = useState<ReportItem | null>(null);
-  const [reviewCheck, setReviewCheck] = useState<ReportReview>();
-  const [reviewLoading, setReviewLoading] = useState(false);
-  const [reviewBusy, setReviewBusy] = useState(false);
-  const [reviewError, setReviewError] = useState<string>();
-  const t = (id: string) => intl.formatMessage({ id });
+  const apiErrorText = useApiErrorText();
+  const t = (key: string, values?: Record<string, string | number>) =>
+    intl.formatMessage({ id: `pages.reports.view.${key}` }, values);
+  const [meta, setMeta] = useState<ReportMeta | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<ReportMeta[]>([]);
+  const pollRef = useRef<number | null>(null);
 
-  const load = () => {
-    history.refresh();
+  const stopPoll = useCallback(() => {
+    if (pollRef.current !== null) {
+      window.clearTimeout(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => stopPoll, [stopPoll]);
+
+  const poll = useCallback(
+    (id: number) => {
+      stopPoll();
+      const tick = async () => {
+        if (!token) return;
+        try {
+          const next = await getReport(token, id);
+          setMeta(next);
+          if (next.status === 'GENERATING') {
+            pollRef.current = window.setTimeout(() => void tick(), POLL_MS);
+          } else {
+            setBusy(false);
+          }
+        } catch (e) {
+          setBusy(false);
+          setError(apiErrorText(e));
+        }
+      };
+      void tick();
+    },
+    [token, stopPoll, apiErrorText],
+  );
+
+  const generate = async (selection: {
+    perspective: string;
+    period: string;
+    sections: string[];
+  }) => {
+    if (!token || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await generateReport(token, selection);
+      setMeta(created);
+      poll(created.id);
+    } catch (e) {
+      setBusy(false);
+      setError(apiErrorText(e));
+    }
   };
 
-  const openReviewCheck = async (row: ReportItem) => {
+  const retry = async () => {
+    if (!token || !meta) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await retryReport(token, meta.id, []);
+      setMeta(next);
+      setBusy(false);
+    } catch (e) {
+      setBusy(false);
+      setError(apiErrorText(e));
+    }
+  };
+
+  const openHistory = async () => {
+    setHistoryOpen(true);
     if (!token) return;
-    setReviewTarget(row);
-    setReviewCheck(undefined);
-    setReviewError(undefined);
-    setReviewLoading(true);
     try {
-      setReviewCheck(await getReportReview(token, row.id));
-    } catch {
-      setReviewError('pages.reports.reviewCheck.failed');
-    } finally {
-      setReviewLoading(false);
+      setHistory(await listReports(token));
+    } catch (e) {
+      setError(apiErrorText(e));
     }
   };
 
-  const closeReviewCheck = () => {
-    setReviewTarget(null);
-    setReviewCheck(undefined);
-    setReviewError(undefined);
-  };
-
-  const review = async (status: 'REVIEWED' | 'PUBLISHED') => {
-    if (!token || !reviewTarget || reviewBusy) return;
-    setReviewBusy(true);
-    setReviewError(undefined);
+  const openReport = async (id: number) => {
+    if (!token) return;
+    stopPoll();
+    setBusy(false);
     try {
-      const check = await getReportReview(token, reviewTarget.id);
-      setReviewCheck(check);
-      const allowed =
-        status === 'REVIEWED' ? check.canSubmitReview : check.canPublish;
-      if (!allowed) return;
-      await reviewReport(token, reviewTarget.id, status);
-      load();
-      closeReviewCheck();
-    } catch {
-      setReviewError('pages.reports.reviewCheck.failed');
-    } finally {
-      setReviewBusy(false);
+      setMeta(await getReport(token, id));
+      setHistoryOpen(false);
+    } catch (e) {
+      setError(apiErrorText(e));
     }
   };
 
-  const columns: TableColumnsType<ReportItem> = [
-    {
-      title: t('pages.reports.status'),
-      dataIndex: 'status',
-      width: 100,
-      render: (value: string, row) =>
-        value === 'FAILED' || value === 'GENERATING' ? (
-          <Space orientation="vertical" size={0}>
-            <Tag color={value === 'FAILED' ? 'error' : 'processing'}>
-              {t(`pages.reports.monthly.${value}`)}
-            </Tag>
-            {value === 'FAILED' && (
-              <Typography.Text type="danger">
-                {t(chapterError(chapterOf(row)?.error))}
-              </Typography.Text>
-            )}
-          </Space>
-        ) : (
-          <Tag>{value}</Tag>
-        ),
-    },
-    {
-      title: t('pages.reports.review'),
-      dataIndex: 'reviewStatus',
-      width: 120,
-      render: (value: string | null | undefined) => (
-        <Tag>{value ?? 'DRAFT'}</Tag>
-      ),
-    },
-    {
-      title: '',
-      width: 280,
-      render: (_, row) =>
-        row.status === 'GENERATING' ? (
-          <Button type="link" size="small" onClick={load}>
-            {t('pages.reports.monthly.reload')}
-          </Button>
-        ) : (
-          <Space size={0}>
-            <Button type="link" size="small" onClick={() => setDetail(row)}>
-              {t('pages.reports.view')}
-            </Button>
-            {row.perspective === 'LEGACY' ? (
-              <Button
-                type="link"
-                size="small"
-                onClick={() => void download(row)}
-              >
-                {t('pages.reports.download')}
-              </Button>
-            ) : (
-              <ReportExportButton report={row} />
-            )}
-            <Button
-              type="link"
-              size="small"
-              onClick={() => void openReviewCheck(row)}
-            >
-              {t('pages.reports.reviewCheck.open')}
-            </Button>
-          </Space>
-        ),
-    },
-  ];
+  const chapters = meta ? (JSON.parse(meta.jsonBody).chapters ?? []) : [];
+  const done = chapters.filter(
+    (chapter: { status: string }) =>
+      chapter.status !== 'PENDING' && chapter.status !== 'PROCESSING',
+  ).length;
 
   return (
     <PageShell
-      title={t('menu.reports')}
-      description={t('pages.reports.description')}
+      title={intl.formatMessage({ id: 'menu.reports' })}
+      description={intl.formatMessage({ id: 'pages.reports.description' })}
     >
-      <ReportOutline onSaved={load} />
-      <ReportHistory history={history} columns={columns}>
-        {detail && (
-          <ReportHistoryPreview
-            selected={detail}
-            reports={reports}
-            onSelect={setDetail}
-          />
-        )}
-        <Button onClick={() => navigate('/deliveries')}>
-          {t('menu.deliveries')}
-        </Button>
-        <Button onClick={() => navigate('/budgets')}>
-          {t('menu.budgets')}
-        </Button>
-      </ReportHistory>
-
-      <ReportHistoryComparison reports={reports} />
-
-      {reviewTarget ? (
-        <ReportReviewPanel
-          open
-          report={reviewTarget}
-          review={reviewCheck}
-          loading={reviewLoading}
-          busy={reviewBusy}
-          error={reviewError}
-          onClose={closeReviewCheck}
-          onAction={(status) => void review(status)}
+      <div className="insight-reports-no-print">
+        <ReportConfigCard
+          onGenerate={(selection) => void generate(selection)}
         />
+        {error ? (
+          <Alert
+            type="error"
+            showIcon
+            message={error}
+            style={{ marginBottom: 16 }}
+          />
+        ) : null}
+        {busy && meta ? (
+          <Alert
+            type="info"
+            showIcon
+            message={t('generating', { done, total: chapters.length })}
+            style={{ marginBottom: 16 }}
+          />
+        ) : null}
+        {meta && meta.status === 'FAILED' ? (
+          <Alert
+            type="error"
+            showIcon
+            message={t('failed')}
+            action={
+              <Button size="small" onClick={() => void retry()}>
+                {t('retry')}
+              </Button>
+            }
+            style={{ marginBottom: 16 }}
+          />
+        ) : null}
+      </div>
+      {meta && meta.status !== 'GENERATING' ? (
+        <ReportView key={meta.id} meta={meta} token={token ?? ''} />
       ) : null}
+      <div className="insight-reports-no-print">
+        {!meta ? (
+          <Space style={{ marginTop: 16 }}>
+            <Button onClick={() => void openHistory()}>{t('history')}</Button>
+          </Space>
+        ) : (
+          <Space style={{ marginTop: 16 }}>
+            <Button onClick={() => void openHistory()}>{t('history')}</Button>
+          </Space>
+        )}
+        <Drawer
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          width={640}
+          title={t('history')}
+        >
+          {history.length ? (
+            <List
+              dataSource={history}
+              renderItem={(item) => (
+                <List.Item
+                  actions={[
+                    <Button
+                      key="open"
+                      type="link"
+                      onClick={() => void openReport(item.id)}
+                    >
+                      {t('open')}
+                    </Button>,
+                  ]}
+                >
+                  <List.Item.Meta
+                    title={
+                      <Space>
+                        <Typography.Text>{item.templateName}</Typography.Text>
+                        <Tag>{item.period}</Tag>
+                        <Tag>{item.status}</Tag>
+                      </Space>
+                    }
+                    description={`${item.createdAt} · ${item.createdByName}`}
+                  />
+                </List.Item>
+              )}
+            />
+          ) : (
+            <Empty description={t('empty')} />
+          )}
+        </Drawer>
+        {busy && !meta ? <Spin style={{ marginTop: 24 }} /> : null}
+      </div>
     </PageShell>
   );
 }

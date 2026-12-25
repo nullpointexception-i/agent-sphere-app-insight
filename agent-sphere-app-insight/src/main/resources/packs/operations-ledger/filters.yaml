@@ -1,0 +1,50 @@
+# Named row filters referenced by operations-ledger metric formulas.
+filters:
+  - code: exclude_cancelled
+    column: 订单状态
+    op: NE
+    value: 已取消
+  - code: dept_d03
+    column: 部门编码
+    op: EQ
+    value: D03
+  - code: dept_not_d03
+    column: 部门编码
+    op: NE
+    value: D03
+  - code: sales_receipt
+    column: 业务类型
+    op: EQ
+    value: 销售回款
+  - code: shortage_wait
+    column: 工时类型
+    op: EQ
+    value: 缺料等待
+  - code: eq_yes
+    column: 是否复购
+    op: EQ
+    value: 是
+  - code: supplier_on_time
+    column: 准交
+    op: EQ
+    value: "1"
+  - code: trial_converted
+    column: 已转量产
+    op: EQ
+    value: "1"
+  - code: milestone_on_time
+    column: 按期
+    op: EQ
+    value: "1"
+  - code: pick_accurate
+    column: 首次复核
+    op: EQ
+    value: 准确
+  - code: loss_internal
+    column: 类别
+    op: EQ
+    value: 内部失败
+  - code: loss_external
+    column: 类别
+    op: EQ
+    value: 外部失败

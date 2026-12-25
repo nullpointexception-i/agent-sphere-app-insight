@@ -1,4 +1,4 @@
-﻿import {
+import {
   ApartmentOutlined,
   ApiOutlined,
   BarChartOutlined,
@@ -297,20 +297,27 @@ function InsightLayoutInner() {
       <Layout style={{ height: '100%', overflow: 'hidden' }}>
         <Layout.Header
           style={{
-            flex: '0 0 56px',
+            flex: '0 0 auto',
             background: '#fff',
             borderBottom: '1px solid #f0f0f0',
-            padding: '0 20px',
-            height: 56,
-            lineHeight: '56px',
+            padding: '8px 20px',
+            minHeight: 56,
+            height: 'auto',
+            lineHeight: '22px',
             display: 'flex',
             alignItems: 'center',
+            flexWrap: 'wrap',
             gap: 12,
+            rowGap: 8,
           }}
         >
-          <Typography.Text type="secondary">{appName}</Typography.Text>
+          <Typography.Text type="secondary" style={{ whiteSpace: 'nowrap' }}>
+            {appName}
+          </Typography.Text>
           <Typography.Text type="secondary">/</Typography.Text>
-          <Typography.Text strong>{t(current.titleKey)}</Typography.Text>
+          <Typography.Text strong style={{ whiteSpace: 'nowrap' }}>
+            {t(current.titleKey)}
+          </Typography.Text>
           <span style={{ flex: 1 }} />
           {current.path === CHAT_PATH ? (
             <>

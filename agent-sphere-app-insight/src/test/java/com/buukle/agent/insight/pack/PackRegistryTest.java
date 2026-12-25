@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -93,5 +95,29 @@ class PackRegistryTest {
         assertEquals(3, manifest.metrics().size());
         assertTrue(manifest.pages().stream()
                 .anyMatch(page -> "retail_home".equals(page.key())));
+    }
+
+    @Test
+    void ledgerLibraryClassificationMatchesTheApprovedDemoCatalog() {
+        PackManifest manifest = registry.require("operations-ledger");
+        List<String> categories = List.of("销售与订单", "盈利与成本", "生产与效率", "采购与供应",
+                "质量管理", "库存与交付", "资金与回款", "研发与创新", "信息化");
+        Set<String> departments = Set.of("D00", "D01", "D02", "D03", "D04", "D05", "D06",
+                "D07", "D08", "D09", "D10", "D11", "D12");
+
+        // 缺料等待工时 is a procurement concern in the demo library, not production.
+        PackManifest.Metric waitHours = manifest.metrics().stream()
+                .filter(metric -> "WAIT_HOURS".equals(metric.code()))
+                .findFirst().orElseThrow();
+        assertThat(waitHours.tags().get(0)).isEqualTo("采购与供应");
+        assertThat(waitHours.department()).isEqualTo("D06");
+
+        // Every library metric carries one responsibility department and one business category.
+        assertThat(manifest.metrics()).allSatisfy(metric -> {
+            assertThat(departments).contains(metric.department());
+            assertThat(categories).contains(metric.tags().get(0));
+        });
+        assertThat(manifest.metrics().stream().map(metric -> metric.tags().get(0)).distinct())
+                .containsExactlyInAnyOrderElementsOf(categories);
     }
 }

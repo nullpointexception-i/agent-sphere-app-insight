@@ -12,5 +12,6 @@ public record MetricGoalCreateDTO(
         String department,
         @NotNull BigDecimal targetValue,
         String unit,
-        String source) {
+        String source,
+        String direction) {
 }

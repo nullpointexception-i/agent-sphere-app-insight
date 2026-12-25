@@ -5,14 +5,12 @@ import {
   Alert,
   Button,
   Card,
-  Col,
   Descriptions,
   Drawer,
   Empty,
   Input,
   InputNumber,
   Modal,
-  Row,
   Segmented,
   Select,
   Space,
@@ -27,21 +25,15 @@ import {
   resultUnit,
   resultValue,
 } from '@/components/MetricEvidence';
-import { MetricPerformanceSummary } from '@/components/MetricPerformanceSummary';
-import { MetricVersionPicker } from '@/components/MetricVersionPicker';
 import { PageCapabilityAlert } from '@/components/PageCapabilityAlert';
 import { PageShell } from '@/components/PageShell';
-import {
-  useMetricPeriod,
-  usePeriod,
-  useReportSelection,
-} from '@/context/PeriodContext';
+import { PerformanceSubViews } from '@/components/PerformanceSubViews';
+import { useMetricPeriod, usePeriod } from '@/context/PeriodContext';
 import { usePageCapability } from '@/hooks/usePageCapability';
 import {
   approvedMetricTarget,
   filterMetricDefinitions,
   getMetricCategories,
-  getStaleMetricFavorites,
   getTrendPeriods,
   METRIC_FILTER_MODES,
   type MetricFilterMode,
@@ -71,7 +63,6 @@ import {
   removeMetricFavorite,
   updateMetricDefinition,
 } from '@/services/insight';
-import { reportPerspectivesForMetric } from '@/services/reportMetrics';
 import { useShell } from '@/shell/context';
 
 const TREND_WINDOWS = [3, 6, 12] as const;
@@ -183,11 +174,20 @@ export default function MetricsPage() {
   const intl = useIntl();
   const navigate = useNavigate();
   const shell = useShell();
-  const { includeResult } = useReportSelection();
   const token = shell.getToken();
   const { period, items } = usePeriod();
-  const { version, results, remember } = useMetricPeriod();
+  const { version, versions, chooseVersion, results, remember } =
+    useMetricPeriod();
   const datasetVersionId = version?.id;
+  // The picker is hidden on this page: default to the newest published
+  // release of the selected month (version ids grow with each release).
+  useEffect(() => {
+    if (version || versions.length === 0) return;
+    const newest = versions.reduce((best, item) =>
+      item.id > best.id ? item : best,
+    );
+    chooseVersion(newest.id);
+  }, [version, versions, chooseVersion]);
   const current = useMemo(() => indexResults(results ?? []), [results]);
   const capability = usePageCapability('metrics');
   const packCode = String(shell.appConfig?.packCode ?? 'manufacturing');
@@ -195,16 +195,19 @@ export default function MetricsPage() {
   const [previous, setPrevious] = useState<Record<string, PackMetricResult>>(
     {},
   );
-  const [query, setQuery] = useState('');
-  const [department, setDepartment] = useState('');
-  const [category, setCategory] = useState('');
-  const [filterMode, setFilterMode] = useState<MetricFilterMode>(
+  const [query, _setQuery] = useState('');
+  const [department, _setDepartment] = useState('');
+  const [category, _setCategory] = useState('');
+  const [filterMode, _setFilterMode] = useState<MetricFilterMode>(
     METRIC_FILTER_MODES.ALL,
   );
-  const [view, setView] = useState<MetricView>('card');
+  const [_view, _setView] = useState<MetricView>('card');
   const [favorites, setFavorites] = useState<string[]>([]);
   const favoriteRequest = useRef(0);
   const [tab, setTab] = useState('performance');
+  // Management is an auxiliary view entered from the title-bar button;
+  // the previously active tab is kept so "back" restores it.
+  const [managing, setManaging] = useState(false);
   const [selected, setSelected] = useState<PackMetricDefinition | null>(null);
   const [series, setSeries] = useState<PackMetricSeries | null>(null);
   const [seriesError, setSeriesError] = useState<string>();
@@ -330,7 +333,7 @@ export default function MetricsPage() {
     };
   }, [token, packCode, period, items]);
 
-  const departments = useMemo(
+  const _departments = useMemo(
     () =>
       Array.from(
         new Set(
@@ -341,7 +344,7 @@ export default function MetricsPage() {
       ).sort(),
     [definitions],
   );
-  const categories = useMemo(
+  const _categories = useMemo(
     () => getMetricCategories(definitions),
     [definitions],
   );
@@ -368,12 +371,8 @@ export default function MetricsPage() {
       query,
     ],
   );
-  const staleFavorites = useMemo(
-    () => getStaleMetricFavorites(favorites, definitions),
-    [definitions, favorites],
-  );
 
-  const toggleFavorite = async (code: string) => {
+  const _toggleFavorite = async (code: string) => {
     if (!token) return;
     const request = ++favoriteRequest.current;
     try {
@@ -384,13 +383,6 @@ export default function MetricsPage() {
     } catch {
       if (request === favoriteRequest.current) setFailed(true);
     }
-  };
-
-  const openDetail = (definition: PackMetricDefinition) => {
-    setSelected(definition);
-    setBenchmarks([]);
-    setSeries(null);
-    setHistorical(undefined);
   };
 
   useEffect(() => {
@@ -668,7 +660,7 @@ export default function MetricsPage() {
     },
   ];
 
-  const exportCsv = () => {
+  const _exportCsv = () => {
     const header = ['code', 'name', 'department', 'unit', 'value', 'mom'];
     const lines = filtered.map((definition) => {
       const value = current[definition.code]?.value ?? null;
@@ -699,212 +691,6 @@ export default function MetricsPage() {
     link.click();
     URL.revokeObjectURL(url);
   };
-
-  const performance = (
-    <>
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Input.Search
-          allowClear
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('pages.metrics.search')}
-          style={{ width: 280 }}
-        />
-        <Select
-          value={department}
-          onChange={setDepartment}
-          options={[
-            { value: '', label: t('pages.metrics.allDepartments') },
-            ...departments.map((item) => ({ value: item, label: item })),
-          ]}
-          style={{ width: 180 }}
-        />
-        <Select
-          allowClear
-          value={category || undefined}
-          onChange={(value) => setCategory(value ?? '')}
-          options={categories.map((item) => ({ value: item, label: item }))}
-          placeholder={t('pages.metrics.categories')}
-          style={{ width: 160 }}
-        />
-        <Segmented
-          value={filterMode}
-          onChange={(value) => setFilterMode(value as MetricFilterMode)}
-          options={[
-            {
-              label: t('pages.metrics.allMetrics'),
-              value: METRIC_FILTER_MODES.ALL,
-            },
-            {
-              label: t('pages.metrics.favorites'),
-              value: METRIC_FILTER_MODES.FAVORITE,
-            },
-            {
-              label: t('pages.metrics.belowGoal'),
-              value: METRIC_FILTER_MODES.BELOW_GOAL,
-            },
-          ]}
-        />
-        <Segmented
-          value={view}
-          onChange={(value) => setView(value as MetricView)}
-          options={[
-            { label: t('pages.metrics.cardView'), value: 'card' },
-            { label: t('pages.metrics.listView'), value: 'list' },
-          ]}
-        />
-        <Button onClick={exportCsv}>{t('pages.metrics.export')}</Button>
-      </Space>
-      {!filtered.length ? (
-        <Empty description={t('pages.metrics.filterEmpty')} />
-      ) : view === 'list' ? (
-        <Table
-          size="small"
-          rowKey="code"
-          pagination={false}
-          dataSource={filtered}
-          onRow={(record) => ({
-            onClick: () => openDetail(record),
-          })}
-          columns={[
-            {
-              title: t('pages.metrics.name'),
-              dataIndex: 'name',
-              render: (value: string, record: PackMetricDefinition) => (
-                <Button type="link" onClick={() => openDetail(record)}>
-                  {value}
-                </Button>
-              ),
-            },
-            { title: t('pages.metrics.code'), dataIndex: 'code', width: 130 },
-            {
-              title: t('pages.metrics.categories'),
-              dataIndex: 'tags',
-              render: (value: string[] | undefined) =>
-                value?.length ? value.join(', ') : '-',
-            },
-            {
-              title: t('pages.metrics.department'),
-              dataIndex: 'department',
-              render: (value: string | null | undefined) => value ?? '-',
-            },
-            {
-              title: t('pages.metrics.value'),
-              render: (_, record: PackMetricDefinition) =>
-                resultValue(current[record.code], t),
-            },
-            {
-              title: t('pages.metrics.mom'),
-              render: (_, record: PackMetricDefinition) => {
-                const value = current[record.code]?.value ?? null;
-                const previousValue = previous[record.code]?.value ?? null;
-                const delta =
-                  value != null && previousValue != null
-                    ? value - previousValue
-                    : null;
-                return formatDelta(delta, record.unit);
-              },
-            },
-            {
-              title: '',
-              width: 64,
-              render: (_, record: PackMetricDefinition) => (
-                <Button
-                  type="text"
-                  aria-label={
-                    favorites.includes(record.code)
-                      ? t('pages.metrics.unfavorite')
-                      : t('pages.metrics.favorite')
-                  }
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void toggleFavorite(record.code);
-                  }}
-                >
-                  {favorites.includes(record.code) ? '★' : '☆'}
-                </Button>
-              ),
-            },
-          ]}
-        />
-      ) : (
-        <Row gutter={[16, 16]}>
-          {filtered.map((definition) => {
-            const value = current[definition.code]?.value ?? null;
-            const previousValue = previous[definition.code]?.value ?? null;
-            const delta =
-              value != null && previousValue != null
-                ? value - previousValue
-                : null;
-            return (
-              <Col xs={24} md={12} xl={8} key={definition.code}>
-                <Card
-                  size="small"
-                  hoverable
-                  onClick={() => openDetail(definition)}
-                  extra={
-                    <Button
-                      size="small"
-                      type="text"
-                      aria-label={
-                        favorites.includes(definition.code)
-                          ? t('pages.metrics.unfavorite')
-                          : t('pages.metrics.favorite')
-                      }
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void toggleFavorite(definition.code);
-                      }}
-                    >
-                      {favorites.includes(definition.code) ? '★' : '☆'}
-                    </Button>
-                  }
-                  title={
-                    <Space>
-                      <Typography.Text strong>
-                        {definition.name}
-                      </Typography.Text>
-                      <Tag>{definition.code}</Tag>
-                    </Space>
-                  }
-                >
-                  <Typography.Title level={4} style={{ margin: 0 }}>
-                    {resultValue(current[definition.code], t)}
-                  </Typography.Title>
-                  {current[definition.code] && (
-                    <Typography.Text type="secondary">
-                      {t('pages.metrics.resultId')} #
-                      {current[definition.code].id} ·{' '}
-                      {current[definition.code].asOf}
-                    </Typography.Text>
-                  )}
-                  <Typography.Paragraph type="secondary">
-                    {t('pages.metrics.mom')}:{' '}
-                    {formatDelta(delta, definition.unit)}
-                  </Typography.Paragraph>
-                  <Space size={[4, 4]} wrap>
-                    {(definition.tags ?? []).map((tag) => (
-                      <Tag key={tag}>{tag}</Tag>
-                    ))}
-                  </Space>
-                  <Typography.Paragraph
-                    type="secondary"
-                    ellipsis={{ rows: 2 }}
-                    style={{ marginTop: 8, marginBottom: 0 }}
-                  >
-                    {definition.definition ?? definition.formula}
-                  </Typography.Paragraph>
-                  <Typography.Link style={{ marginTop: 8, display: 'block' }}>
-                    {t('pages.metrics.detailOpen')} →
-                  </Typography.Link>
-                </Card>
-              </Col>
-            );
-          })}
-        </Row>
-      )}
-    </>
-  );
 
   const goalsTab = (
     <>
@@ -990,9 +776,17 @@ export default function MetricsPage() {
     <PageShell
       title={t('menu.metrics')}
       description={t('pages.metrics.description')}
+      extra={
+        <Button onClick={() => setManaging((value) => !value)}>
+          {t(
+            managing
+              ? 'pages.metrics.backToMetrics'
+              : 'pages.metrics.tab.management',
+          )}
+        </Button>
+      }
     >
       <PageCapabilityAlert capability={capability} />
-      <MetricVersionPicker />
       {conflict && <Alert type="warning" title={t('pages.metrics.conflict')} />}
       {failed ? (
         <Alert
@@ -1010,42 +804,27 @@ export default function MetricsPage() {
           }
         />
       ) : null}
-      {staleFavorites.length > 0 ? (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={t('pages.metrics.legacyFavorites', {
-            codes: staleFavorites.join(', '),
-          })}
-        />
-      ) : null}
-      <MetricPerformanceSummary
-        period={period}
-        definitions={definitions}
-        current={current}
-        previous={previous}
-        onOpen={openDetail}
-        t={t}
-      />
       <Tabs
-        activeKey={tab}
-        onChange={setTab}
+        activeKey={managing ? 'performance' : tab}
+        onChange={(key) => {
+          // Switching a tab leaves the management view.
+          setManaging(false);
+          setTab(key);
+        }}
         items={[
           {
             key: 'performance',
             label: t('pages.metrics.tab.performance'),
-            children: performance,
+            children: managing ? (
+              management
+            ) : (
+              <PerformanceSubViews token={token} period={period} />
+            ),
           },
           {
             key: 'goals',
             label: t('pages.metrics.tab.goals'),
             children: goalsTab,
-          },
-          {
-            key: 'management',
-            label: t('pages.metrics.tab.management'),
-            children: management,
           },
         ]}
       />
@@ -1216,34 +995,6 @@ export default function MetricsPage() {
                       result={result}
                       goals={goals}
                     />
-                    {result.value != null &&
-                      result.status === 'COMPUTED' &&
-                      result.scopeType === 'ALL' &&
-                      result.scopeKey == null &&
-                      reportPerspectivesForMetric(result.metricCode).map(
-                        (perspective) => (
-                          <Button
-                            key={perspective}
-                            type="primary"
-                            onClick={() => {
-                              includeResult(result, perspective);
-                              // Stay inside the slave's memory router under
-                              // basename; the host navigate would push AS
-                              // global history and unmount this app (F4).
-                              navigate('/reports');
-                            }}
-                          >
-                            {perspective === 'SALES' &&
-                            result.metricCode === 'AOV'
-                              ? t('pages.metrics.includeReport')
-                              : t('pages.metrics.includeReportFor', {
-                                  view: t(
-                                    `pages.reports.outline.${perspective}`,
-                                  ),
-                                })}
-                          </Button>
-                        ),
-                      )}
                   </Space>
                 )}
               </MetricEvidence>

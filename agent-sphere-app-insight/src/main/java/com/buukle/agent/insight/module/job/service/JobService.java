@@ -87,6 +87,22 @@ public class JobService {
         return job.getId();
     }
 
+    /** Enqueues a ledger metric recomputation for a released business month. */
+    public Long enqueueMetricCompute(String period, Long releaseId, Long tenantId,
+                                     Long userId, String username) {
+        Job job = new Job();
+        job.setTenantId(tenantId);
+        job.setType(JobTypes.METRIC_COMPUTE);
+        job.setStatus(JobStatuses.QUEUED);
+        job.setPayload(objectMapper.createObjectNode()
+                .put("period", period).put("datasetVersionId", releaseId).toString());
+        job.setMaxAttempts(1);
+        job.setCreatedBy(userId);
+        job.setCreatedByName(username);
+        jobMapper.insert(job);
+        return job.getId();
+    }
+
     public List<JobVO> list(Long tenantId, String status) {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenant is required");

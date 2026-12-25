@@ -8,7 +8,9 @@ module.exports = {
   testTimeout: 60000,
   setupFilesAfterEnv: ['<rootDir>/test/cleanupStyles.js', '<rootDir>/test/testingLibrary.js'],
   moduleNameMapper: {
+    '^echarts(/.*)?$': '<rootDir>/test/echartsMock.js',
     '\\.module\\.less$': '<rootDir>/test/styleMock.js',
+    '\\.module\\.css$': '<rootDir>/test/styleMock.js',
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   transform: { '^.+\\.tsx?$': '<rootDir>/test/typescriptTransform.js' },

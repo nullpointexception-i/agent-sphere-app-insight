@@ -17,6 +17,7 @@ import {
   Upload,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { LedgerImportPanel } from '@/components/LedgerImportPanel';
 import { MonthlyReleasePanel } from '@/components/MonthlyReleasePanel';
 import { PageShell } from '@/components/PageShell';
 import {
@@ -984,6 +985,11 @@ export default function DataSourcesPage() {
             key: 'jdbc',
             label: t('pages.datasources.tab.jdbc'),
             children: jdbcPanel,
+          },
+          {
+            key: 'ledger',
+            label: t('pages.datasources.tab.ledger'),
+            children: <LedgerImportPanel />,
           },
         ]}
       />

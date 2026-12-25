@@ -1,15 +1,17 @@
 import './public-path';
-import { ConfigProvider } from 'antd';
+// Register Chinese month and weekday names used by Ant Design's month picker.
+import 'dayjs/locale/zh-cn';
+import { App, ConfigProvider } from 'antd';
 import type { ReactNode } from 'react';
 
 /**
- * Insight runs inside the AS workspace, whose modules use a compact 12px base
- * type scale. Align antd components with the host instead of the 14px default.
+ * Design baseline (2026-12-22 review): antd default 14px type scale. The compact
+ * 12px scale read too tight; align with the design spec fontSize 14 / SM 12.
  */
 export function rootContainer(container: ReactNode) {
   return (
-    <ConfigProvider theme={{ token: { fontSize: 12, fontSizeSM: 11 } }}>
-      {container}
+    <ConfigProvider theme={{ token: { fontSize: 14, fontSizeSM: 12 } }}>
+      <App>{container}</App>
     </ConfigProvider>
   );
 }

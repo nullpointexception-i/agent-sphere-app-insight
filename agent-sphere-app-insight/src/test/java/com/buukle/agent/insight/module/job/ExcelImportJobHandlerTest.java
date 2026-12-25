@@ -54,7 +54,7 @@ class ExcelImportJobHandlerTest {
         when(excelImportService.importWorkbook(any(byte[].class), any(), any(), any(), any(),
                 any(), any(), any(), any())).thenReturn(new ImportResultVO(1L, 2L, "v1", 1, List.of()));
         PackManifest.DatasetBinding binding = new PackManifest.DatasetBinding(
-                "order_line", "Orders", "order_line", "period");
+                "order_line", "Orders", "order_line", "period", null);
         PackManifest manifest = new PackManifest("manufacturing", "Manufacturing",
                 "1.0.0", ">=1.0 <2.0", "ACTIVE", List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(binding));
