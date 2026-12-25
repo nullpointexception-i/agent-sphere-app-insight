@@ -23,7 +23,7 @@ export default defineConfig({
   // same image can mount under /apps/<key>, a subdomain, or any host path.
   runtimePublicPath: {},
   routes: [
-    { path: '/', component: 'index' },
+    { path: '/', redirect: '/ask' },
     { path: '/profit', component: 'profit' },
     { path: '/worklist', component: 'worklist' },
     { path: '/opportunities', component: 'opportunities' },

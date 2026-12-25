@@ -11,7 +11,6 @@ import {
   FileTextOutlined,
   FundProjectionScreenOutlined,
   HistoryOutlined,
-  HomeOutlined,
   MessageOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -53,7 +52,6 @@ const CHAT_PATH = '/ask';
 const ACTION_CLOSED = 'CLOSED';
 
 const ICONS: Record<string, ReactNode> = {
-  home: <HomeOutlined />,
   profit: <FundProjectionScreenOutlined />,
   worklist: <UnorderedListOutlined />,
   opportunities: <CompassOutlined />,
